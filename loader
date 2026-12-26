@@ -399,15 +399,50 @@ for i, x in ipairs({ 20, 46, 70, 98, 122, 150, 176, 204, 220 }) do
 		false, (i * 0.37) % 1.9, Enum.EasingStyle.Linear)
 end
 
-local badan = kotak(panggung, 0, -14, 240, 260, nil, nil, 2)
-ulang(badan, 1.5, { Position = UDim2.fromOffset(0, -22) }, true)
+local bayangan = kotak(panggung, 0, 0, 92, 14, rgb(40, 44, 68), 7)
+bayangan.AnchorPoint = Vector2.new(0.5, 0.5)
+bayangan.Position = UDim2.fromOffset(120, 232)
 
-local kepalaMini = kotak(badan, 98, 38, 44, 44, rgb(217, 171, 138), 13)
+local badan = kotak(panggung, 0, -10, 240, 260, nil, nil, 2)
+local KULIT = rgb(240, 196, 164)
+
+local torso = kotak(badan, 120, 128, 64, 80, rgb(94, 104, 146), 14)
+torso.AnchorPoint = Vector2.new(0.5, 0.5)
+tulisan(torso, NAMA_PANEL, 0, 0, 64, 80, 17, TEKS, Enum.Font.GothamBlack, TENGAH).Size = UDim2.fromScale(1, 1)
+
+-- lengan diputar dari bahu: wadahnya dipusatkan di titik bahu
+local function lengan(x)
+	local poros = kotak(badan, x, 16, 18, 156)
+	kotak(poros, 0, 72, 18, 74, rgb(72, 80, 116), 9)
+	kotak(poros, 1, 136, 16, 16, KULIT, 8)
+	return poros
+end
+local lenganKiri, lenganKanan = lengan(66), lengan(156)
+
+local kakiMini = {
+	Kiri = { f = kotak(badan, 89, 172, 30, 78, PUTIH, 9), biasa = 89, korblox = 97 },
+	Kanan = { f = kotak(badan, 121, 172, 30, 78, PUTIH, 9), biasa = 121, korblox = 129 },
+}
+
+local kepalaGrup = kotak(badan, 88, 28, 64, 64, nil, nil, 3)
+local kepalaMini = kotak(kepalaGrup, 10, 10, 44, 44, KULIT, 16)
 local garisMini = tepi(kepalaMini, rgb(108, 116, 148), 2, 1)
 
+-- muka (ikut hilang kalau headless)
+local wajah = {}
+local function bagianWajah(x, y, w, h, warna, r, transparan)
+	local f = kotak(kepalaMini, x, y, w, h, warna, r)
+	f.AnchorPoint = Vector2.new(0.5, 0.5)
+	f.BackgroundTransparency = transparan or 0
+	table.insert(wajah, { f, transparan or 0 })
+	return f
+end
+local RAMBUT = rgb(92, 66, 84)
+bagianWajah(22, 6, 48, 18, RAMBUT, 9)
+local jambul = bagianWajah(25, -6, 7, 16, RAMBUT, 4)
 local apiMini = {}
-for i, x in ipairs({ 113, 129 }) do
-	local a = kotak(badan, x, 65, 9, 17, PUTIH, 5, 3)
+for i, x in ipairs({ 15, 31 }) do
+	local a = kotak(kepalaMini, x, 29, 9, 17, PUTIH, 5, 2)
 	a.AnchorPoint = Vector2.new(0.5, 1)
 	ikutWarna(a, "BackgroundColor3")
 	ikutWarna(tepi(a, PUTIH, 4, 0.65), "Color")
@@ -415,13 +450,112 @@ for i, x in ipairs({ 113, 129 }) do
 	apiMini[i] = a
 end
 
-kotak(badan, 88, 88, 64, 80, rgb(84, 92, 125), 9)
-kotak(badan, 66, 88, 18, 78, rgb(67, 74, 104), 7)
-kotak(badan, 156, 88, 18, 78, rgb(67, 74, 104), 7)
-local kakiMini = {
-	Kiri = { f = kotak(badan, 89, 172, 30, 78, PUTIH, 7), biasa = 89, korblox = 97 },
-	Kanan = { f = kotak(badan, 121, 172, 30, 78, PUTIH, 7), biasa = 121, korblox = 129 },
-}
+local mataKiri = bagianWajah(15, 23, 6, 9, HITAM, 3)
+local mataKanan = bagianWajah(31, 23, 6, 9, HITAM, 3)
+mataKiri.ZIndex, mataKanan.ZIndex = 3, 3
+bagianWajah(8, 31, 9, 5, rgb(255, 112, 144), 3, 0.3)
+bagianWajah(38, 31, 9, 5, rgb(255, 112, 144), 3, 0.3)
+local mulut = bagianWajah(23, 34, 8, 4, rgb(138, 62, 76), 3)
+
+-- balon kata
+local balon = buat("TextLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(48, 32),
+	Size = UDim2.fromOffset(60, 28), BackgroundColor3 = TEKS, BorderSizePixel = 0, Text = "hai!",
+	TextColor3 = HITAM, TextSize = 14, Font = Enum.Font.GothamBlack, Visible = false, ZIndex = 3 }, panggung)
+bulat(balon, 14)
+local skalaBalon = buat("UIScale", { Scale = 0 }, balon)
+
+-- hati yang terbang waktu senang
+local hati = {}
+for i, x in ipairs({ 66, 174, 82, 160 }) do
+	local h = tulisan(panggung, "♥", x, 90, 20, 20, i > 2 and 14 or 19, rgb(255, 112, 150), Enum.Font.GothamBlack, TENGAH)
+	h.Visible = false
+	hati[i] = { label = h, x = x }
+end
+
+-- karakter bisa dicolek
+local colek = buat("TextButton", { Position = UDim2.fromOffset(62, 24), Size = UDim2.fromOffset(116, 204),
+	BackgroundTransparency = 1, Text = "", AutoButtonColor = false, ZIndex = 2 }, panggung)
+
+local lompatMulai, sedihMulai = -10, -10
+local function reaksi(senang)
+	local kini = os.clock()
+	if senang then
+		sedihMulai = -10
+		if kini - lompatMulai > 0.75 then lompatMulai = kini end
+	else
+		lompatMulai, sedihMulai = -10, kini
+	end
+end
+colek.Activated:Connect(function() reaksi(true) end)
+
+-- perpindahan gerak dihaluskan biar tidak patah waktu dipotong reaksi lain
+local posisi = {}
+local function lembut(kunci, target, dt)
+	local v = posisi[kunci] or target
+	v = v + (target - v) * (1 - math.exp(-dt * 18))
+	posisi[kunci] = v
+	return v
+end
+
+local function gerakMini(dt)
+	local t = os.clock()
+	local napas = math.sin(t * 2.4)
+
+	local p = (t - lompatMulai) / 0.7
+	local loncat = (p >= 0 and p < 1) and math.sin(p * math.pi) or 0
+	local d = (t - lompatMulai - 0.7) / 0.3
+	local penyet = (d >= 0 and d < 1) and math.sin(d * math.pi) or 0
+	local s = (t - sedihMulai) / 1.4
+	local sedih = (s >= 0 and s < 1) and math.min(1, math.sin(s * math.pi) * 1.8) or 0
+	-- dadah tiap 7 detik
+	local f = t % 7
+	local lambai = (f > 4 and f < 6) and math.min(1, math.sin((f - 4) / 2 * math.pi) * 1.8) or 0
+	lambai = lambai * (1 - loncat) * (1 - sedih)
+
+	badan.Position = UDim2.fromOffset(0, lembut("y", -10 + napas * 3 - loncat * 18 + penyet * 5, dt))
+	torso.Size = UDim2.fromOffset(lembut("lebar", 64 + napas * 1.5 + penyet * 12, dt),
+		lembut("tinggi", 80 - napas * 1.5 - penyet * 8, dt))
+
+	local ayun = (7 + napas * 4) * (1 - sedih * 0.8)
+	lenganKiri.Rotation = lembut("kiri", ayun + loncat * 158, dt)
+	local kanan = -ayun - loncat * 158
+	lenganKanan.Rotation = lembut("kanan", kanan + (-162 + math.sin(t * 11) * 11 - kanan) * lambai, dt)
+
+	kepalaGrup.Rotation = lembut("miring", math.sin(t * 1.1) * 5 + lambai * 9 - sedih * 12, dt)
+	kepalaGrup.Position = UDim2.fromOffset(88,
+		lembut("kepala", 28 + math.sin(t * 2.4 - 0.7) * 1.5 + penyet * 5 + sedih * 6, dt))
+	jambul.Rotation = 28 + math.sin(t * 3) * 9 + loncat * 22 - sedih * 40
+
+	-- kedip, mata senang, mata sedih
+	local kedip = t % 3.4
+	local tinggiMata = 9 * (kedip < 0.18 and math.abs(kedip - 0.09) / 0.09 or 1)
+	if loncat > 0.1 then tinggiMata = 3 elseif sedih > 0.1 then tinggiMata = 4 end
+	mataKiri.Size = UDim2.fromOffset(6, math.max(1.5, tinggiMata))
+	mataKanan.Size = mataKiri.Size
+	-- api ikut "kedip", jadi tetap hidup walaupun lagi headless
+	local tinggiApi = 17 * state.skala * (0.55 + 0.45 * tinggiMata / 9)
+	for _, api in ipairs(apiMini) do
+		api.Size = UDim2.fromOffset(9 * state.skala, tinggiApi)
+	end
+	mulut.Size = UDim2.fromOffset(loncat > 0.1 and 11 or 8, loncat > 0.1 and 9 or sedih > 0.1 and 2 or 4)
+
+	bayangan.Size = UDim2.fromOffset(92 - loncat * 40 + penyet * 12 - napas * 3, 14 - loncat * 5)
+	bayangan.BackgroundTransparency = loncat * 0.45
+
+	local kata = (t - lompatMulai < 1.3 and "yay!") or (sedih > 0 and "yah..") or (lambai > 0.15 and "hai!")
+	if kata then balon.Text = kata end
+	skalaBalon.Scale = lembut("balon", kata and 1 or 0, dt)
+	balon.Visible = skalaBalon.Scale > 0.05
+
+	for i, h in ipairs(hati) do
+		local q = (t - lompatMulai - (i - 1) * 0.08) / 1.1
+		h.label.Visible = q >= 0 and q < 1
+		if h.label.Visible then
+			h.label.Position = UDim2.fromOffset(h.x + math.sin(q * 6 + i) * 7, 92 - q * 66)
+			h.label.TextTransparency = q * q
+		end
+	end
+end
 
 -- titik warna api (nempel di sisi kanan preview)
 local wadahWarna = kotak(panggung, 198, 12, 34, 202, nil, nil, 3)
@@ -528,6 +662,9 @@ local function catUI()
 
 	halus(kepalaMini, { BackgroundTransparency = state.headless and 1 or 0 }, 0.3)
 	halus(garisMini, { Transparency = state.headless and 0.2 or 1 }, 0.3)
+	for _, w in ipairs(wajah) do
+		halus(w[1], { BackgroundTransparency = state.headless and 1 or w[2] }, 0.3)
+	end
 	for sisi, k in pairs(kakiMini) do
 		local nyala = state[sisi]
 		halus(k.f, {
@@ -561,6 +698,7 @@ for i, e in ipairs(DAFTAR_EFEK) do
 		end
 		state[kunci] = not state[kunci]
 		catUI()
+		reaksi(state[kunci])
 		notif(label .. (state[kunci] and " aktif" or " dimatikan"))
 	end)
 end
@@ -692,9 +830,10 @@ end
 kecilkan.Activated:Connect(function() tampil(false) end)
 buka.Activated:Connect(function() tampil(true) end)
 
--- cincin titik di bawah karakter
-sambung(RunService.RenderStepped, function()
+-- animasi karakter mini + cincin titik di bawahnya
+sambung(RunService.RenderStepped, function(dt)
 	if not panel.Visible or tabAktif ~= 1 then return end
+	gerakMini(dt)
 	local geser = os.clock() * 0.7
 	for i, t in ipairs(titikCincin) do
 		local a = geser + i / #titikCincin * math.pi * 2
@@ -732,6 +871,7 @@ for i, w in ipairs(WARNA) do
 		state.api = true
 		catWarna()
 		ulangApi()
+		reaksi(true)
 		notif("Api " .. string.lower(w.nama) .. " dipasang")
 	end)
 end
@@ -742,6 +882,7 @@ local function aturSemua(nyala)
 end
 semua.Activated:Connect(function()
 	aturSemua(true)
+	reaksi(true)
 	notif(pakaiR6() and "Aktif semua, api mati di R6" or "Semua efek aktif")
 end)
 reset.Activated:Connect(function()
@@ -750,6 +891,7 @@ reset.Activated:Connect(function()
 	catWarna()
 	catSlider()
 	ulangApi()
+	reaksi(false)
 	notif("Efek direset")
 end)
 
