@@ -58,6 +58,7 @@ local function salin(c)
 end
 local function adaEfek(c)
 	return c.headless or c.api or c.Kiri or c.Kanan or (c.aks ~= nil and next(c.aks) ~= nil)
+		or (c.baju ~= nil and next(c.baju) ~= nil) or c.polos == true
 end
 
 -- yang langsung aktif pas execute: headless, api Deathwalker, korblox kanan
@@ -239,6 +240,43 @@ local function updateKaki(char, humanoid, sisi, cfg, simpan)
 	kaki.Parent = char
 end
 
+-- kepala polos: sembunyikan rambut & aksesoris kepala bawaan avatar.
+-- Aksesoris dari Larp accessories bukan class Accessory, jadi tetap muncul
+local KEPALA_JENIS = { Hat = true, Hair = true, Face = true, Eyebrow = true, Eyelash = true }
+
+local function updatePolos(char, cfg, simpan, efekMati)
+	if not cfg.polos then
+		pulihkan(simpan)
+		for obj in pairs(efekMati) do obj.Enabled = true end
+		table.clear(efekMati)
+		return
+	end
+	local head = char:FindFirstChild("Head")
+	for _, acc in ipairs(char:GetChildren()) do
+		local handle = acc:IsA("Accessory") and acc:FindFirstChild("Handle")
+		if handle then
+			local jenis = acc.AccessoryType.Name
+			local diKepala = KEPALA_JENIS[jenis] == true
+			if not diKepala and jenis == "Unknown" and head then -- topi model lama
+				for _, a in ipairs(handle:GetChildren()) do
+					if a:IsA("Attachment") and head:FindFirstChild(a.Name) then diKepala = true end
+				end
+			end
+			if diKepala then
+				sembunyi(simpan, handle)
+				for _, v in ipairs(handle:GetDescendants()) do
+					if v:IsA("Decal") or v:IsA("BasePart") then
+						sembunyi(simpan, v)
+					elseif (v:IsA("ParticleEmitter") or v:IsA("Trail") or v:IsA("Beam")) and v.Enabled then
+						efekMati[v] = true
+						v.Enabled = false
+					end
+				end
+			end
+		end
+	end
+end
+
 -- pasang / lepas efek di satu pemain
 local function pasang(p, cfg)
 	local c = catatan[p]
@@ -250,13 +288,14 @@ local function pasang(p, cfg)
 	local char = p.Character
 	if not char then return end
 	if c.char ~= char then
-		c.char, c.simpan = char, { head = {}, Kiri = {}, Kanan = {} }
+		c.char, c.simpan, c.efekMati = char, { head = {}, Kiri = {}, Kanan = {}, polos = {} }, {}
 	end
 	local humanoid = char:FindFirstChildOfClass("Humanoid")
 	if not humanoid then return end
 	updateKepala(char, humanoid, cfg, c.simpan.head)
 	updateKaki(char, humanoid, "Kiri", cfg, c.simpan.Kiri)
 	updateKaki(char, humanoid, "Kanan", cfg, c.simpan.Kanan)
+	updatePolos(char, cfg, c.simpan.polos, c.efekMati)
 	if not adaEfek(cfg) then catatan[p] = nil end -- sudah bersih
 end
 
@@ -705,7 +744,11 @@ larp.Visible = false
 local emotePanel = kotak(halaman[1], 266, 32, 462, 264)
 emotePanel.Visible = false
 
+local bajuPanel = kotak(halaman[1], 266, 32, 462, 264)
+bajuPanel.Visible = false
+
 local function bukaPanel(p)
+	bajuPanel.Visible = p == bajuPanel
 	emotePanel.Visible = p == emotePanel
 	kartu.Visible, daftar.Visible, larp.Visible = p == kartu, p == daftar, p == larp
 	p.Position = UDim2.fromOffset(290, 32)
@@ -713,6 +756,7 @@ local function bukaPanel(p)
 end
 
 local catDaftar = function() end
+local catPolos = function() end
 local catWarna -- isinya di bagian WARNA
 
 local function pakaiR6()
@@ -754,6 +798,7 @@ local function catUI()
 	end
 	status.Text = jumlah .. "/4 aktif. RightShift buka / tutup"
 	catDaftar()
+	catPolos()
 
 	halus(kepalaMini, { BackgroundTransparency = cfg.headless and 1 or 0 }, 0.3)
 	halus(garisMini, { Transparency = cfg.headless and 0.2 or 1 }, 0.3)
@@ -809,17 +854,18 @@ do
 		b.Activated:Connect(aksi)
 		return b
 	end
-	local function menu(y, judul, aksi)
-		local b = tombol(kartu, 4, y, 448, 32, "", KARTU, 12)
+	local function menu(x, y, judul, aksi)
+		local b = tombol(kartu, x, y, 220, 38, "", KARTU, 12)
 		tepi(b, BLURPLE, 2)
-		tulisan(b, judul, 16, 0, 300, 32, 13, TEKS, Enum.Font.GothamBlack)
-		tulisan(b, "Buka  ›", 360, 0, 72, 32, 12, REDUP, Enum.Font.GothamBlack, Enum.TextXAlignment.Right)
+		tulisan(b, judul, 14, 0, 172, 38, 13, TEKS, Enum.Font.GothamBlack)
+		tulisan(b, "›", 190, 0, 16, 38, 16, REDUP, Enum.Font.GothamBlack, Enum.TextXAlignment.Right)
 		b.Activated:Connect(aksi)
 	end
 
-	menu(162, "Larp accessories", function() bukaPanel(larp) end)
-	menu(196, "Pasang ke pemain lain", function() bukaPanel(daftar) end)
-	menu(230, "Emote", function() bukaPanel(emotePanel) end)
+	menu(4, 166, "Larp accessories", function() bukaPanel(larp) end)
+	menu(232, 166, "Pasang ke pemain lain", function() bukaPanel(daftar) end)
+	menu(4, 214, "Baju", function() bukaPanel(bajuPanel) end)
+	menu(232, 214, "Emote", function() bukaPanel(emotePanel) end)
 	kecil(daftar, 4, 4, 100, "‹ Kembali", function() bukaPanel(kartu) end)
 	kecil(larp, 4, 4, 100, "‹ Kembali", function() bukaPanel(kartu) end)
 	tulisan(larp, "LARP ACCESSORIES", 116, 4, 300, 28, 12, TEKS, Enum.Font.GothamBlack)
@@ -1184,6 +1230,279 @@ do
 	end)
 end
 
+---------------------------------------------------------------- BAJU (visual, cuma di layar lu)
+local bersihBaju -- dipakai waktu panel dimatikan
+
+do
+	local Katalog = game:GetService("AvatarEditorService")
+	local Toko = game:GetService("MarketplaceService")
+
+	local TEMPLATE = { Shirt = "ShirtTemplate", Pants = "PantsTemplate", ShirtGraphic = "Graphic" }
+	-- baju 3D bawaan avatar yang disembunyikan biar baju barunya kelihatan
+	local TUTUP = {
+		Shirt = { Shirt = true, TShirt = true, Jacket = true, Sweater = true, DressSkirt = true },
+		ShirtGraphic = { TShirt = true, Jacket = true, Sweater = true },
+		Pants = { Pants = true, Shorts = true, DressSkirt = true },
+	}
+
+	local terpasang = {} -- [Player] = { char, baju = { [kelas] = { obj, data, asli } }, tutup = {} }
+
+	local function lepasKelas(t, kelas)
+		local x = t.baju[kelas]
+		if not x then return end
+		x.obj:Destroy()
+		for _, asli in ipairs(x.asli) do
+			pcall(function() asli.Parent = t.char end)
+		end
+		t.baju[kelas] = nil
+	end
+
+	local function urus(pemain)
+		local char = pemain.Character
+		local mau = cfgUntuk(pemain).baju
+		local t = terpasang[pemain]
+		if t and t.char ~= char then
+			terpasang[pemain], t = nil, nil
+		end
+		if not char or (not t and not mau) then return end
+		if not t then
+			t = { char = char, baju = {}, tutup = {} }
+			terpasang[pemain] = t
+		end
+		mau = mau or {}
+
+		for kelas, prop in pairs(TEMPLATE) do
+			local data, x = mau[kelas], t.baju[kelas]
+			if x and (x.data ~= data or x.obj.Parent ~= char) then
+				lepasKelas(t, kelas)
+				x = nil
+			end
+			if data then
+				if not x then
+					local obj = Instance.new(kelas)
+					obj.Name = "BY200_Baju"
+					obj[prop] = data.template
+					x = { obj = obj, data = data, asli = {} }
+					t.baju[kelas] = x
+				end
+				-- simpan baju asli (game bisa masang ulang kapan saja)
+				for _, v in ipairs(char:GetChildren()) do
+					if v.ClassName == kelas and v ~= x.obj then
+						if not table.find(x.asli, v) then table.insert(x.asli, v) end
+						v.Parent = nil
+					end
+				end
+				x.obj.Parent = char
+			end
+		end
+
+		for _, v in ipairs(char:GetChildren()) do
+			if v:IsA("Accessory") then
+				local handle = v:FindFirstChild("Handle")
+				if handle then
+					local sembunyikan = false
+					for kelas in pairs(mau) do
+						if TUTUP[kelas][v.AccessoryType.Name] then sembunyikan = true end
+					end
+					if sembunyikan then
+						sembunyi(t.tutup, handle)
+					elseif t.tutup[handle] then
+						handle.Transparency = t.tutup[handle]
+						t.tutup[handle] = nil
+					end
+				end
+			end
+		end
+
+		if next(mau) == nil then terpasang[pemain] = nil end
+	end
+
+	sambung(RunService.RenderStepped, function()
+		for _, pemain in ipairs(Players:GetPlayers()) do urus(pemain) end
+	end)
+	sambung(Players.PlayerRemoving, function(pemain) terpasang[pemain] = nil end)
+
+	bersihBaju = function()
+		for _, t in pairs(terpasang) do
+			for kelas in pairs(TEMPLATE) do lepasKelas(t, kelas) end
+			pulihkan(t.tutup)
+		end
+		table.clear(terpasang)
+	end
+
+	-- ambil gambar baju dari ID katalog; hasil: kelas, template
+	local function muat(id)
+		local ok, obj = pcall(function() return game:GetObjects(url(id))[1] end)
+		if ok and obj then
+			if TEMPLATE[obj.ClassName] then return obj.ClassName, obj[TEMPLATE[obj.ClassName]] end
+			if obj:IsA("Accessory") then return nil, "Itu aksesoris / baju 3D, belum didukung" end
+		end
+		-- cara cadangan
+		local berhasil, kelas, template = pcall(function()
+			local jenis = Toko:GetProductInfo(id).AssetTypeId
+			local nama = jenis == 11 and "Shirt" or jenis == 12 and "Pants" or jenis == 2 and "ShirtGraphic"
+			if not nama then return nil end
+			local d = Instance.new("HumanoidDescription")
+			d[nama == "ShirtGraphic" and "GraphicTShirt" or nama] = id
+			local m = Players:CreateHumanoidModelFromDescription(d, Enum.HumanoidRigType.R15)
+			local b = m:FindFirstChildOfClass(nama)
+			local hasil = b and b[TEMPLATE[nama]]
+			m:Destroy()
+			return nama, hasil
+		end)
+		if berhasil and kelas and template then return kelas, template end
+		return nil, "Gagal dimuat, atau itu bukan baju klasik"
+	end
+
+	local function kecil(x, y, w, isi, aksi)
+		local b = tombol(bajuPanel, x, y, w, 28, isi, MATI, 8)
+		b.TextSize = 12
+		b.Activated:Connect(aksi)
+		return b
+	end
+	kecil(4, 4, 100, "‹ Kembali", function() bukaPanel(kartu) end)
+	tulisan(bajuPanel, "BAJU (cuma di layar lu)", 116, 4, 320, 28, 12, TEKS, Enum.Font.GothamBlack)
+	local ket = tulisan(bajuPanel, "", 4, 220, 340, 28, 12, REDUP)
+	ket.TextTruncate = Enum.TextTruncate.AtEnd
+
+	local function segarkanKet()
+		local daftarNama = {}
+		for _, data in pairs(cfgEdit().baju or {}) do table.insert(daftarNama, data.nama) end
+		ket.Text = #daftarNama == 0 and "Belum ganti baju"
+			or (namaTarget() .. ": " .. table.concat(daftarNama, ", "))
+	end
+	judulTarget:GetPropertyChangedSignal("Text"):Connect(segarkanKet)
+
+	local nomor = 0
+	local function pakai(id, nama)
+		nomor = nomor + 1
+		local giliran, awal = nomor, target
+		ket.Text = "Memuat " .. nama .. "..."
+		local kelas, template = muat(id)
+		if giliran ~= nomor or awal ~= target then
+			segarkanKet()
+			return
+		end
+		if not kelas then
+			notif(template)
+			segarkanKet()
+			return
+		end
+		local c = cfgUbah()
+		local baru = c.baju and table.clone(c.baju) or {}
+		baru[kelas] = { template = template, nama = nama }
+		c.baju = baru
+		catDaftar()
+		segarkanKet()
+		reaksi(true)
+		notif(nama .. " dipakai")
+	end
+
+	kecil(352, 220, 100, "Lepas baju", function()
+		nomor = nomor + 1
+		cfgUbah().baju = nil
+		catDaftar()
+		segarkanKet()
+		reaksi(false)
+	end)
+
+	local function buatList(y, h)
+		local l = buat("ScrollingFrame", { Position = UDim2.fromOffset(0, y), Size = UDim2.fromOffset(462, h),
+			BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 4,
+			ScrollingDirection = Enum.ScrollingDirection.Y, CanvasSize = UDim2.fromOffset(0, 0) }, bajuPanel)
+		ikutWarna(l, "ScrollBarImageColor3")
+		return l
+	end
+	local listTrend, listCari = buatList(72, 144), buatList(108, 108)
+
+	local function isiList(list, data)
+		for _, v in ipairs(list:GetChildren()) do v:Destroy() end
+		for i, it in ipairs(data) do
+			local b = tombol(list, 4 + ((i - 1) % 6) * 75, 4 + math.floor((i - 1) / 6) * 94, 72, 90, "", MATI, 10)
+			buat("ImageLabel", { Position = UDim2.fromOffset(8, 4), Size = UDim2.fromOffset(56, 56),
+				BackgroundTransparency = 1, ZIndex = 3,
+				Image = "rbxthumb://type=Asset&id=" .. it.Id .. "&w=150&h=150" }, b)
+			local n = tulisan(b, it.Name, 3, 60, 66, 28, 9, TEKS, Enum.Font.GothamBold, TENGAH)
+			n.TextWrapped = true
+			n.TextTruncate = Enum.TextTruncate.AtEnd
+			b.Activated:Connect(function() pakai(it.Id, it.Name) end)
+		end
+		list.CanvasSize = UDim2.fromOffset(0, math.ceil(#data / 6) * 94 + 4)
+	end
+
+	local function pilihEnum(daftarEnum, nama)
+		for _, e in ipairs(daftarEnum:GetEnumItems()) do
+			if string.lower(e.Name) == nama then return e end
+		end
+	end
+
+	-- terlaris minggu ini
+	local sudahMuat, lagiMuat = false, false
+	local function muatTrending()
+		if lagiMuat then return end
+		lagiMuat = true
+		local ok, hasil = pcall(function()
+			local q = CatalogSearchParams.new()
+			q.AssetTypes = { Enum.AvatarAssetType.Shirt, Enum.AvatarAssetType.Pants, Enum.AvatarAssetType.TShirt }
+			q.IncludeOffSale = false
+			q.Limit = 30
+			q.SortType = pilihEnum(Enum.CatalogSortType, "bestselling")
+			q.SortAggregation = pilihEnum(Enum.CatalogSortAggregation, "pastweek")
+			local pages
+			if not pcall(function() pages = Katalog:SearchCatalogAsync(q) end) then
+				pages = Katalog:SearchCatalog(q)
+			end
+			return pages:GetCurrentPage()
+		end)
+		lagiMuat = false
+		if not ok then
+			warn("[PanelBY200] katalog baju:", hasil)
+			notif("Katalog gagal dimuat")
+		elseif listTrend.Parent then
+			sudahMuat = true
+			isiList(listTrend, hasil)
+		end
+	end
+
+	local tabTrend, tabCari, isian, tombolCari
+	local function bukaSub(cari)
+		listTrend.Visible = not cari
+		listCari.Visible, isian.Visible, tombolCari.Visible = cari, cari, cari
+		tabTrend.BackgroundColor3 = cari and MATI or BLURPLE
+		tabCari.BackgroundColor3 = cari and BLURPLE or MATI
+	end
+	tabTrend = kecil(4, 38, 220, "Trending", function()
+		bukaSub(false)
+		task.spawn(muatTrending)
+	end)
+	tabCari = kecil(232, 38, 220, "Cari ID", function() bukaSub(true) end)
+
+	isian = buat("TextBox", { Position = UDim2.fromOffset(4, 72), Size = UDim2.fromOffset(360, 28),
+		BackgroundColor3 = DALAM, BorderSizePixel = 0, Text = "", PlaceholderText = "Tempel ID atau link baju",
+		TextColor3 = TEKS, TextSize = 12, Font = Enum.Font.GothamMedium, ClearTextOnFocus = false }, bajuPanel)
+	bulat(isian, 8)
+	tombolCari = kecil(372, 72, 80, "Cari", function()
+		local id = string.match(isian.Text, "catalog/(%d+)") or string.match(isian.Text, "^%s*(%d+)%s*$")
+		if not id then notif("Isi ID atau link dulu") return end
+		isiList(listCari, { { Id = tonumber(id), Name = "ID " .. id } })
+		pakai(tonumber(id), "ID " .. id)
+	end)
+
+	bukaSub(false)
+	segarkanKet()
+	bajuPanel:GetPropertyChangedSignal("Visible"):Connect(function()
+		if not bajuPanel.Visible then return end
+		segarkanKet()
+		if not sudahMuat then task.spawn(muatTrending) end
+	end)
+	task.spawn(function() -- auto update tiap 5 menit
+		while bajuPanel.Parent do
+			task.wait(300)
+			if bajuPanel.Parent and sudahMuat then muatTrending() end
+		end
+	end)
+end
+
 ---------------------------------------------------------------- DAFTAR PEMAIN
 tulisan(daftar, "PEMAIN LAIN", 116, 4, 200, 28, 12, TEKS, Enum.Font.GothamBlack)
 local lepasSemua = tombol(daftar, 336, 4, 112, 28, "Lepas semua", rgb(74, 32, 48), 10)
@@ -1222,6 +1541,8 @@ local function jumlahEfek(c)
 		if c[k[1]] then n = n + 1 end
 	end
 	for _ in pairs(c.aks or {}) do n = n + 1 end
+	for _ in pairs(c.baju or {}) do n = n + 1 end
+	if c.polos then n = n + 1 end
 	return n
 end
 
@@ -1486,6 +1807,12 @@ do
 				table.insert(t, v.Name .. v.Transparency .. tostring(v.Size))
 			elseif v:IsA("Weld") then
 				table.insert(t, tostring(v.C0))
+			elseif v:IsA("Shirt") then
+				table.insert(t, v.ShirtTemplate)
+			elseif v:IsA("Pants") then
+				table.insert(t, v.PantsTemplate)
+			elseif v:IsA("ShirtGraphic") then
+				table.insert(t, v.Graphic)
 			elseif v:IsA("SpecialMesh") then
 				table.insert(t, tostring(v.Scale) .. tostring(v.Offset))
 			end
@@ -1575,6 +1902,24 @@ do
 	sambung(UIS.InputEnded, function(i)
 		if i == pegang or i.UserInputType == Enum.UserInputType.MouseButton1 then pegang = nil end
 	end)
+
+	-- di atas tombol zoom: hapus rambut & aksesoris kepala bawaan
+	local polos = tombol(panggung, 8, 182, 86, 24, "Kepala polos", KARTU, 10)
+	polos.TextSize, polos.ZIndex = 11, 3
+	catPolos = function()
+		local nyala = cfgEdit().polos
+		polos.Text = nyala and "Polos: ON" or "Kepala polos"
+		polos.BackgroundColor3 = nyala and WARNA[cfgEdit().warna][2] or KARTU
+		polos.TextColor3 = nyala and HITAM or TEKS
+	end
+	polos.Activated:Connect(function()
+		local c = cfgUbah()
+		c.polos = not c.polos
+		catUI()
+		reaksi(c.polos)
+		notif(c.polos and "Rambut & aksesoris kepala dilepas" or "Aksesoris kepala dibalikin")
+	end)
+	catPolos()
 
 	local lihat = tombol(panggung, 8, 210, 86, 24, "Zoom kepala", KARTU, 10)
 	lihat.TextSize, lihat.ZIndex = 11, 3
@@ -1675,7 +2020,7 @@ semua.Activated:Connect(function()
 end)
 reset.Activated:Connect(function()
 	local c = cfgUbah()
-	c.warna, c.skala, c.aks = 1, 1, nil -- aksesoris ikut dilepas
+	c.warna, c.skala, c.aks, c.baju, c.polos = 1, 1, nil, nil, nil -- aksesoris, baju, polos ikut direset
 	aturSemua(false)
 	catWarna()
 	catSlider()
@@ -1808,9 +2153,11 @@ local function unload()
 	table.clear(koneksi)
 	bersihAks()
 	bersihEmote()
+	bersihBaju()
 	for _, c in pairs(catatan) do
 		if c.char then
 			for _, simpan in pairs(c.simpan) do pulihkan(simpan) end
+			for obj in pairs(c.efekMati) do obj.Enabled = true end
 			for sisi in pairs(KAKI) do
 				local kaki = c.char:FindFirstChild("BY200_Kaki" .. sisi)
 				if kaki then kaki:Destroy() end
