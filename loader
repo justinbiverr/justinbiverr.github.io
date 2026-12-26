@@ -85,6 +85,7 @@ end
 local function pulihkan(simpan)
 	for obj, nilai in pairs(simpan) do
 		obj.Transparency = nilai
+		if obj:IsA("BasePart") then obj.LocalTransparencyModifier = 0 end
 	end
 	table.clear(simpan)
 end
@@ -162,7 +163,7 @@ local function updateKepala(char, humanoid, cfg, simpan)
 	end
 
 	local leher = head:FindFirstChild("NeckRigAttachment")
-	if not leher then return end
+	local posLeher = leher and leher.Position or Vector3.new(0, -head.Size.Y / 2, 0)
 
 	-- posisi ikut skala kepala saja, slider cuma mengubah besar api
 	local hs = nilaiSkala(humanoid, "HeadScale")
@@ -174,8 +175,8 @@ local function updateKepala(char, humanoid, cfg, simpan)
 		hapusApi(head) -- warna atau ukuran berubah, buat ulang
 	end
 	local w = WARNA[cfg.warna]
-	buatApi(head, "BY200_ApiKiri", leher.Position + Vector3.new(-0.185, 0.469, -0.227) * hs, ukuran, w, tanda)
-	buatApi(head, "BY200_ApiKanan", leher.Position + Vector3.new(0.185, 0.469, -0.227) * hs, ukuran, w, tanda)
+	buatApi(head, "BY200_ApiKiri", posLeher + Vector3.new(-0.185, 0.469, -0.227) * hs, ukuran, w, tanda)
+	buatApi(head, "BY200_ApiKanan", posLeher + Vector3.new(0.185, 0.469, -0.227) * hs, ukuran, w, tanda)
 end
 
 local function updateKaki(char, humanoid, sisi, cfg, simpan)
@@ -277,6 +278,45 @@ local function updatePolos(char, cfg, simpan, efekMati)
 	end
 end
 
+---- KHUSUS EVADE: model yang kelihatan bisa beda dari Player.Character
+local karakterUntuk, folderEvade
+
+do
+	folderEvade = function()
+		local g = workspace:FindFirstChild("Game")
+		return g and g:FindFirstChild("Players")
+	end
+
+	-- cari bagian model yang punya Head + badan (bisa nyelip di dalam model lain)
+	local function cariRig(model)
+		if not model then return end
+		local function cocok(m)
+			return m:FindFirstChild("Head") and (m:FindFirstChild("UpperTorso") or m:FindFirstChild("Torso"))
+		end
+		if cocok(model) then return model end
+		for _, v in ipairs(model:GetDescendants()) do
+			if v:IsA("Model") and cocok(v) then return v end
+		end
+	end
+
+	-- hasil: model, "humanoid"
+	karakterUntuk = function(p)
+		local folder = folderEvade()
+		if not folder then -- map lain: sama seperti biasa
+			local char = p.Character
+			return char, char and char:FindFirstChildOfClass("Humanoid")
+		end
+		local rig = cariRig(folder:FindFirstChild(p.Name)) or cariRig(p.Character)
+		if not rig then return end
+		local asli = rig:FindFirstChildOfClass("Humanoid")
+		-- rig ditentukan dari bentuk badannya, Humanoid boleh tidak ada
+		return rig, {
+			RigType = rig:FindFirstChild("UpperTorso") and Enum.HumanoidRigType.R15 or Enum.HumanoidRigType.R6,
+			FindFirstChild = function(_, nama) return asli and asli:FindFirstChild(nama) end,
+		}
+	end
+end
+
 -- pasang / lepas efek di satu pemain
 local function pasang(p, cfg)
 	local c = catatan[p]
@@ -285,12 +325,11 @@ local function pasang(p, cfg)
 		c = {}
 		catatan[p] = c
 	end
-	local char = p.Character
+	local char, humanoid = karakterUntuk(p)
 	if not char then return end
 	if c.char ~= char then
 		c.char, c.simpan, c.efekMati = char, { head = {}, Kiri = {}, Kanan = {}, polos = {} }, {}
 	end
-	local humanoid = char:FindFirstChildOfClass("Humanoid")
 	if not humanoid then return end
 	updateKepala(char, humanoid, cfg, c.simpan.head)
 	updateKaki(char, humanoid, "Kiri", cfg, c.simpan.Kiri)
@@ -306,6 +345,18 @@ sambung(RunService.RenderStepped, function()
 end)
 sambung(Players.PlayerRemoving, function(p)
 	catatan[p] = nil
+end)
+
+RunService:BindToRenderStep("BY200_Evade", Enum.RenderPriority.Last.Value + 1, function()
+	if not folderEvade() then return end
+	for _, c in pairs(catatan) do
+		for _, simpan in pairs(c.simpan or {}) do
+			for obj in pairs(simpan) do
+				obj.Transparency = 1
+				if obj:IsA("BasePart") then obj.LocalTransparencyModifier = 1 end
+			end
+		end
+	end
 end)
 
 ---------------------------------------------------------------- ALAT UI
@@ -763,8 +814,8 @@ local function pakaiR6()
 	if target == "semua" then return false end
 	local p = player
 	if target ~= nil then p = Players:GetPlayerByUserId(target) end
-	local char = p and p.Character
-	local humanoid = char and char:FindFirstChildOfClass("Humanoid")
+	if not p then return false end
+	local _, humanoid = karakterUntuk(p)
 	return humanoid ~= nil and humanoid.RigType == Enum.HumanoidRigType.R6
 end
 
@@ -1694,8 +1745,50 @@ susunDaftar()
 ---------------------------------------------------------------- TAB 2: EVADE
 local kotakEvade = kotak(halaman[2], 16, 0, 708, 356, DALAM, 18)
 tepi(kotakEvade, TEPI, 2)
-tulisan(kotakEvade, "EVADE", 0, 146, 708, 30, 22, PUTIH, Enum.Font.Michroma, TENGAH)
-tulisan(kotakEvade, "Tab ini masih kosong, fiturnya belum ditentukan.", 0, 186, 708, 18, 13, REDUP, nil, TENGAH)
+do
+	tulisan(kotakEvade, "EVADE", 0, 90, 708, 30, 22, PUTIH, Enum.Font.Michroma, TENGAH)
+	local ket = tulisan(kotakEvade, "", 0, 140, 708, 18, 13, REDUP, nil, TENGAH)
+	local info = tombol(kotakEvade, 234, 190, 240, 46, "Salin info karakter", KARTU, 14)
+
+	local function segarkan()
+		if not folderEvade() then
+			ket.Text = "Lagi bukan di Evade, semua jalan seperti biasa."
+			return
+		end
+		local rig, humanoid = karakterUntuk(player)
+		ket.Text = rig and ("Mode Evade aktif, karakter kebaca " .. humanoid.RigType.Name)
+			or "Mode Evade aktif, tapi karakter belum kebaca."
+	end
+	sambung(RunService.Heartbeat, function()
+		if panel.Visible and tabAktif == 2 then segarkan() end
+	end)
+
+	info.Activated:Connect(function()
+		local baris = {}
+		local function catat(judul, model)
+			table.insert(baris, "== " .. judul .. ": " .. (model and model:GetFullName() or "tidak ada"))
+			if not model then return end
+			for _, v in ipairs(model:GetDescendants()) do
+				if #baris > 250 then return end
+				if v:IsA("BasePart") or v:IsA("Model") or v:IsA("Humanoid") or v:IsA("Accessory") then
+					table.insert(baris, v.ClassName .. " " .. v:GetFullName()
+						.. (v:IsA("BasePart") and (" T=" .. v.Transparency) or ""))
+				end
+			end
+		end
+		local folder = folderEvade()
+		catat("Character", player.Character)
+		catat("Game.Players", folder and folder:FindFirstChild(player.Name))
+		local teks = table.concat(baris, "\n")
+		local salin = setclipboard or toclipboard
+		if salin and pcall(salin, teks) then
+			notif("Info tersalin, paste ke chat")
+		else
+			print(teks)
+			notif("Info dicetak di console (F9)")
+		end
+	end)
+end
 
 ---------------------------------------------------------------- TAB 3: CREATOR
 do
@@ -2154,6 +2247,7 @@ local function unload()
 	bersihAks()
 	bersihEmote()
 	bersihBaju()
+	RunService:UnbindFromRenderStep("BY200_Evade")
 	for _, c in pairs(catatan) do
 		if c.char then
 			for _, simpan in pairs(c.simpan) do pulihkan(simpan) end
