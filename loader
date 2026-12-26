@@ -318,10 +318,20 @@ do
 			cek(akar)
 			for _, v in ipairs(akar:GetDescendants()) do cek(v) end
 		end
-		telusuri(folder:FindFirstChild(p.Name))
+		-- bisa ada lebih dari satu model bernama sama, yang terbaru dicek duluan
+		local isi = folder:GetChildren()
+		for i = #isi, 1, -1 do
+			if isi[i].Name == p.Name then telusuri(isi[i]) end
+		end
 		telusuri(p.Character)
 
 		local hasil = #tampak > 0 and tampak or semua
+		if p == player then -- badan yang disorot kamera jadi yang utama
+			local pusat = workspace.CurrentCamera.Focus.Position
+			table.sort(hasil, function(a, b)
+				return (badan(a).Position - pusat).Magnitude < (badan(b).Position - pusat).Magnitude
+			end)
+		end
 		cacheRig[p] = { waktu = os.clock(), hasil = hasil }
 		return hasil
 	end
