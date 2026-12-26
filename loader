@@ -1,4 +1,4 @@
--- PANEL #1: Headless + Korblox + Efek Api Deathwalker (visual saja, R6 & R15)
+-- PANEL #1: Headless + Korblox + Efek Api Deathwalker (visual saja, api khusus R15)
 -- Creator: BIVERR
 -- Versi executor (Solara): paste lalu Execute
 -- Execute ulang aman (panel lama otomatis dibuang). Tombol X = matikan total
@@ -46,7 +46,8 @@ local WARNA = {
 	{ rgb(255, 255, 255), rgb(235, 240, 255), rgb(190, 200, 215), rgb(110, 120, 140), nama = "Putih" },
 }
 
-local state = { headless = true, api = true, Kiri = true, Kanan = true, warna = 1, skala = 1 }
+-- yang langsung aktif pas execute: headless, api Deathwalker, korblox kanan
+local state = { headless = true, api = true, Kiri = false, Kanan = true, warna = 1, skala = 1 }
 local hidden = { head = {}, Kiri = {}, Kanan = {} } -- transparansi asli, buat dikembalikan
 
 ---------------------------------------------------------------- EFEK
@@ -132,25 +133,21 @@ local function updateKepala(char, humanoid)
 		pulihkan("head")
 	end
 
-	if not state.api then
+	-- sama seperti Deathwalker asli: di R6 apinya mati
+	if not state.api or humanoid.RigType ~= Enum.HumanoidRigType.R15 then
 		hapusApi(head)
 		return
 	end
 	if head:FindFirstChild("BY200_ApiKiri") then return end
 
-	-- R15 pakai NeckRigAttachment, R6 pakai titik leher bawaan
-	local titikLeher = Vector3.new(0, -0.5, 0)
-	if humanoid.RigType == Enum.HumanoidRigType.R15 then
-		local leher = head:FindFirstChild("NeckRigAttachment")
-		if not leher then return end
-		titikLeher = leher.Position
-	end
+	local leher = head:FindFirstChild("NeckRigAttachment")
+	if not leher then return end
 
 	-- posisi ikut skala kepala saja, slider cuma mengubah besar api
 	local hs = nilaiSkala(humanoid, "HeadScale")
 	local ukuran = state.skala * hs
-	buatApi(head, "BY200_ApiKiri", titikLeher + Vector3.new(-0.185, 0.469, -0.227) * hs, ukuran)
-	buatApi(head, "BY200_ApiKanan", titikLeher + Vector3.new(0.185, 0.469, -0.227) * hs, ukuran)
+	buatApi(head, "BY200_ApiKiri", leher.Position + Vector3.new(-0.185, 0.469, -0.227) * hs, ukuran)
+	buatApi(head, "BY200_ApiKanan", leher.Position + Vector3.new(0.185, 0.469, -0.227) * hs, ukuran)
 end
 
 local function updateKaki(char, humanoid, sisi)
@@ -496,12 +493,24 @@ local semua = tombol(halaman[1], 544, 309, 180, 46, "Aktifkan semua", PUTIH, 14)
 semua.TextColor3 = HITAM
 ikutWarna(semua, "BackgroundColor3")
 
+local function pakaiR6()
+	local char = player.Character
+	local humanoid = char and char:FindFirstChildOfClass("Humanoid")
+	return humanoid ~= nil and humanoid.RigType == Enum.HumanoidRigType.R6
+end
+
 -- samakan semua tampilan dengan state
 local function catUI()
+	local r6 = pakaiR6()
+	local apiNyala = state.api and not r6
 	local aksen = WARNA[state.warna][2]
 	local jumlah = 0
 	for _, k in ipairs(kartuEfek) do
 		local nyala = state[k.kunci]
+		if k.kunci == "api" then
+			nyala = apiNyala
+			k.nama.Text = r6 and "Api (khusus R15)" or "Efek api Deathwalker"
+		end
 		if nyala then jumlah = jumlah + 1 end
 		local warnaIsi = nyala and HITAM or TEKS
 		halus(k.tombol, { BackgroundColor3 = nyala and aksen or KARTU })
@@ -528,9 +537,9 @@ local function catUI()
 		}, 0.4, Enum.EasingStyle.Back)
 	end
 
-	for _, a in ipairs(apiMini) do a.Visible = state.api end
-	wadahWarna.Visible = state.api
-	pilUkuran.Visible = state.api
+	for _, a in ipairs(apiMini) do a.Visible = apiNyala end
+	wadahWarna.Visible = apiNyala
+	pilUkuran.Visible = apiNyala
 	for i, s in ipairs(cincin) do s.Transparency = i == state.warna and 0 or 1 end
 end
 
@@ -546,11 +555,21 @@ for i, e in ipairs(DAFTAR_EFEK) do
 		saklar = tulisan(t, "", 180, 108, 30, 20, 12, TEKS, Enum.Font.GothamBlack, Enum.TextXAlignment.Right),
 	}
 	t.Activated:Connect(function()
+		if kunci == "api" and pakaiR6() then
+			notif("Api Deathwalker cuma nyala di R15")
+			return
+		end
 		state[kunci] = not state[kunci]
 		catUI()
 		notif(label .. (state[kunci] and " aktif" or " dimatikan"))
 	end)
 end
+
+-- respawn / ganti R6-R15: segarkan tampilan kartu
+sambung(player.CharacterAdded, function(char)
+	char:WaitForChild("Humanoid", 10)
+	catUI()
+end)
 
 ---------------------------------------------------------------- TAB 2: EVADE
 local kotakEvade = kotak(halaman[2], 16, 0, 708, 356, DALAM, 18)
@@ -723,7 +742,7 @@ local function aturSemua(nyala)
 end
 semua.Activated:Connect(function()
 	aturSemua(true)
-	notif("Semua efek aktif")
+	notif(pakaiR6() and "Aktif semua, api mati di R6" or "Semua efek aktif")
 end)
 reset.Activated:Connect(function()
 	state.warna, state.skala = 1, 1
