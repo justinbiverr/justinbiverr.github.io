@@ -56,11 +56,11 @@ local rgb = Color3.fromRGB
 local NAMA_TEMA = "Chrome"
 local DAFTAR_TEMA = {
 	-- aksen = warna sorot, chrome = kilap logam tombol aktif, api = api pinggir panel (luar, tengah, inti)
-	Chrome = { atas = rgb(46, 40, 66), latar = rgb(17, 15, 26), dalam = rgb(11, 10, 18), kartu = rgb(40, 35, 58),
-		tepi = rgb(104, 94, 140), mati = rgb(58, 52, 82), utama = rgb(124, 82, 220), redup = rgb(188, 182, 208),
-		aksen = rgb(188, 160, 255),
-		chrome = { rgb(232, 230, 244), rgb(170, 138, 255), rgb(252, 252, 255), rgb(150, 116, 232), rgb(212, 208, 230) },
-		api = { rgb(104, 36, 222), rgb(174, 112, 255), rgb(240, 236, 255) } },
+	Chrome = { atas = rgb(36, 33, 50), latar = rgb(15, 14, 21), dalam = rgb(10, 9, 15), kartu = rgb(31, 29, 44),
+		tepi = rgb(68, 63, 92), mati = rgb(47, 43, 64), utama = rgb(128, 96, 214), redup = rgb(178, 174, 196),
+		aksen = rgb(190, 170, 246),
+		chrome = { rgb(244, 243, 250), rgb(206, 198, 236), rgb(166, 144, 230), rgb(234, 231, 247), rgb(186, 179, 214) },
+		api = { rgb(92, 48, 208), rgb(156, 116, 255), rgb(236, 232, 255) } },
 	Malam = { atas = rgb(24, 27, 42), latar = rgb(13, 14, 23), dalam = rgb(9, 10, 17), kartu = rgb(29, 32, 50),
 		tepi = rgb(54, 60, 90), mati = rgb(44, 48, 70), utama = rgb(88, 101, 242), redup = rgb(172, 178, 200),
 		aksen = rgb(134, 154, 255),
@@ -648,134 +648,114 @@ local panel = buat("Frame", {
 	Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = PUTIH,
 	BorderSizePixel = 0, Active = true, Visible = false,
 }, gui)
-bulat(panel, 26)
+bulat(panel, 18)
 buat("UIGradient", { Rotation = 90, Color = ColorSequence.new(TEMA.atas, LATAR) }, panel)
 local skalaPanel = buat("UIScale", {}, panel)
 
--- glow luar + garis tepi cahaya yang berputar
-for _, g in ipairs({ { 8, 0.84 }, { 16, 0.93 } }) do
-	ikutTema(tepi(kotak(panel, 0, 0, LEBAR, TINGGI, nil, 26), PUTIH, g[1], g[2]), "Color")
+-- border modern: halo tipis bertingkat + garis chrome halus + garis kaca di dalam
+for _, g in ipairs({ { 3, 0.84 }, { 6, 0.92 }, { 11, 0.96 } }) do
+	ikutTema(tepi(kotak(panel, 0, 0, LEBAR, TINGGI, nil, 18), PUTIH, g[1], g[2]), "Color")
 end
-local kilau = buat("UIGradient", {}, tepi(panel, PUTIH, 3))
-putar(kilau, 5)
+local kilau = buat("UIGradient", {}, tepi(panel, PUTIH, 1.5))
+putar(kilau, 9)
+tepi(kotak(panel, 4, 4, LEBAR - 8, TINGGI - 8, nil, 14), PUTIH, 1, 0.92)
 
 ---------------------------------------------------------------- API DI LUAR BORDER
--- Tiap lidah api = rantai kapsul yang makin ke ujung makin lancip dan meliuk ke atas.
--- 4 lapis (hawa, luar, tengah, inti) digabung di CanvasGroup masing-masing supaya menyatu
--- jadi satu nyala, bukan tumpukan gambar acak. Tidak butuh ID tekstur.
+-- Api pakai tekstur flipbook 4x4 yang sama dengan api mata Deathwalker, jadi bentuknya api asli.
+-- Tiap titik di tepi panel melahirkan gumpalan api yang naik, membesar, lalu memudar.
+-- Dua frame flipbook ditumpuk bergantian (crossfade) biar gerakannya halus, tidak patah-patah.
 local susunApi -- dipakai juga oleh menu Settings
 do
-	local RUANG, ATAP = 100, 170 -- tempat di kiri-kanan dan atas panel buat api
+	local TEKSTUR = url(15105860974)
+	local UKURAN_TEKSTUR = 1024 -- kalau apinya kelihatan kepotong-potong, ganti jadi 512
+	local FRAME = UKURAN_TEKSTUR / 4
 	local API_ASLI = { rgb(214, 42, 8), rgb(255, 138, 20), rgb(255, 236, 150) }
-	local LAPIS = { -- hawa panas, luar, tengah, inti (warna = urutan warna api tema)
-		{ warna = 1, tembus = 0.74, tinggi = 0.95, lebar = 1.55, ruas = 4, pinggir = 20 },
-		{ warna = 1, tembus = 0.2, tinggi = 1, lebar = 1, ruas = 7, pinggir = 9 },
-		{ warna = 2, tembus = 0.05, tinggi = 0.7, lebar = 0.68, ruas = 5, pinggir = 5 },
-		{ warna = 3, tembus = 0, tinggi = 0.44, lebar = 0.38, ruas = 3, pinggir = 2 },
-	}
 	local acak = Random.new()
-	local lidah, lepasan, bara = {}, {}, {}
-	local sisa = 0
+	local partikel, bara, halo = {}, {}, {}
 
 	-- lapisannya di belakang panel, jadi api cuma kelihatan di luar tepinya
 	local wadah = buat("Frame", { Name = "ApiBorder", Size = UDim2.fromOffset(LEBAR, TINGGI),
 		AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, Visible = false, ZIndex = 0 }, gui)
 	local skalaApi = buat("UIScale", {}, wadah)
 
-	local grup = {}
-	for i, L in ipairs(LAPIS) do
-		grup[i] = buat("CanvasGroup", { Position = UDim2.fromOffset(-RUANG, -ATAP),
-			Size = UDim2.fromOffset(LEBAR + RUANG * 2, TINGGI + ATAP * 2), BackgroundTransparency = 1,
-			BorderSizePixel = 0, GroupTransparency = L.tembus, ZIndex = i }, wadah)
-		-- pinggiran menyala yang jadi pangkal semua lidah api
-		local p = L.pinggir
-		kotak(grup[i], RUANG - p, ATAP - p, LEBAR + p * 2, TINGGI + p * 2, PUTIH, 26 + p)
+	-- cahaya lembut di pangkal api
+	for i, g in ipairs({ { 7, 0.55 }, { 15, 0.82 }, { 26, 0.93 } }) do
+		halo[i] = tepi(kotak(wadah, 0, 0, LEBAR, TINGGI, nil, 18), PUTIH, g[1], g[2])
 	end
 
-	local function kapsul(induk, z)
-		local f = buat("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), BorderSizePixel = 0,
-			BackgroundColor3 = PUTIH, ZIndex = z or 1 }, induk)
-		buat("UICorner", { CornerRadius = UDim.new(0.5, 0) }, f)
-		return f
+	local function gambar(z)
+		return buat("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0.75), BackgroundTransparency = 1,
+			BorderSizePixel = 0, Image = TEKSTUR, ImageRectSize = Vector2.new(FRAME, FRAME),
+			ImageTransparency = 1, ZIndex = z }, wadah)
 	end
 
-	local function taruh(f, ax, ay, bx, by, tebal)
-		local dx, dy = bx - ax, by - ay
-		f.Size = UDim2.fromOffset(math.sqrt(dx * dx + dy * dy) + tebal * 0.8, tebal)
-		f.Position = UDim2.fromOffset((ax + bx) / 2 + RUANG, (ay + by) / 2 + ATAP)
-		f.Rotation = math.deg(math.atan2(dy, dx))
+	local function frameKe(o, n)
+		o.ImageRectOffset = Vector2.new(n % 4 * FRAME, math.floor(n / 4) * FRAME)
 	end
 
-	local function tambahLidah(x, y, dx, dy, tinggi, lebar)
-		local panjang = math.sqrt(dx * dx + dy * dy)
-		local l = { x = x, y = y, dx = dx / panjang, dy = dy / panjang, h = tinggi, w = lebar,
-			fase = acak:NextNumber(0, 100), ruas = {} }
-		for i, L in ipairs(LAPIS) do
-			l.ruas[i] = {}
-			for j = 1, L.ruas do l.ruas[i][j] = kapsul(grup[i]) end
+	local function tambah(x, y, dx, besar, naik, hidup, fase, inti, halusFrame)
+		local z = inti and 2 or 1
+		table.insert(partikel, { x = x, y = y, dx = dx, besar = besar, naik = naik, hidup = hidup,
+			umur = fase, fase = acak:NextNumber(0, 6.28), inti = inti,
+			a = gambar(z), b = halusFrame and gambar(z) or nil })
+	end
+
+	local function lahirBara(o)
+		local x = acak:NextNumber(10, LEBAR - 10)
+		local y = 6
+		if acak:NextNumber() < 0.3 then -- sebagian dari sisi kiri / kanan
+			x = acak:NextNumber() < 0.5 and 4 or LEBAR - 4
+			y = acak:NextNumber(30, TINGGI - 40)
 		end
-		table.insert(lidah, l)
-	end
-
-	-- percikan lidah api yang lepas dari ujung
-	local function lahirLepasan(a)
-		local l = lidah[acak:NextInteger(1, #lidah)]
-		local jauh = l.h * SETTING.tinggi * acak:NextNumber(0.6, 0.95)
-		a.x, a.y = l.x + l.dx * jauh, l.y + l.dy * jauh
-		a.vx, a.vy = l.dx * 25 + acak:NextNumber(-12, 12), -acak:NextNumber(55, 105)
-		a.umur, a.hidup = 0, acak:NextNumber(0.3, 0.65)
-		a.w, a.fase = acak:NextNumber(6, 13), acak:NextNumber(0, 100)
-	end
-
-	local function lahirBara(a)
-		local l = lidah[acak:NextInteger(1, #lidah)]
-		a.x, a.y = l.x + acak:NextNumber(-10, 10), l.y + l.dy * l.h * 0.4
-		a.vx, a.vy = l.dx * 35 + acak:NextNumber(-20, 20), -acak:NextNumber(45, 95)
-		a.umur, a.hidup = 0, acak:NextNumber(0.7, 1.5)
-		a.fase = acak:NextNumber(0, 100)
+		o.x, o.y = x, y
+		o.naik = acak:NextNumber(70, 130)
+		o.hidup = acak:NextNumber(1.4, 2.6)
+		o.fase = acak:NextNumber(0, 6.28)
+		o.umur = 0
 	end
 
 	susunApi = function()
-		for _, l in ipairs(lidah) do
-			for _, r in ipairs(l.ruas) do
-				for _, f in ipairs(r) do f:Destroy() end
-			end
+		for _, p in ipairs(partikel) do
+			p.a:Destroy()
+			if p.b then p.b:Destroy() end
 		end
-		for _, a in ipairs(lepasan) do a.luar:Destroy() a.dalam:Destroy() end
-		for _, a in ipairs(bara) do a.f:Destroy() end
-		table.clear(lidah)
-		table.clear(lepasan)
+		for _, o in ipairs(bara) do o.f:Destroy() end
+		table.clear(partikel)
 		table.clear(bara)
 		if SETTING.api == "Mati" then return end
-		local jarak = SETTING.api == "Ringan" and 1.6 or 1
+		local ringan = SETTING.api == "Ringan"
+		local jarak = ringan and 1.5 or 1
+		local halusFrame = not ringan
 
-		-- tepi atas: paling tinggi, di sudut miring keluar
-		local n = math.floor((LEBAR - 44) / (23 * jarak))
+		-- satu titik = 2 gumpalan luar (bergantian) + 1 inti terang
+		local function titik(x, y, dx, besar, naik)
+			local geser = acak:NextNumber()
+			for i = 0, 1 do
+				tambah(x + acak:NextNumber(-6, 6), y, dx, besar * acak:NextNumber(0.9, 1.15),
+					naik * acak:NextNumber(0.85, 1.15), acak:NextNumber(0.85, 1.1), (geser + i * 0.5) % 1, false, halusFrame)
+			end
+			tambah(x, y - 4, dx * 0.5, besar * 0.66, naik * 0.7, acak:NextNumber(0.6, 0.8), (geser + 0.25) % 1, true, halusFrame)
+		end
+
+		local n = math.floor((LEBAR - 36) / (32 * jarak))
 		for i = 0, n do
-			local x = 22 + (LEBAR - 44) * i / n + acak:NextNumber(-5, 5)
-			local miring = ((x - LEBAR / 2) / (LEBAR / 2)) ^ 3 * 0.5
-			local tinggi = acak:NextNumber(48, 72) * (i % 4 == 1 and 1.35 or 1)
-			tambahLidah(x, 8, miring, -1, tinggi, acak:NextNumber(36, 48) * math.sqrt(jarak))
+			local x = 18 + (LEBAR - 36) * i / n
+			local miring = ((x - LEBAR / 2) / (LEBAR / 2)) ^ 3 * 18
+			titik(x, 10, miring, 58 * math.sqrt(jarak), i % 4 == 1 and 58 or 42)
 		end
-		-- sisi kiri & kanan: menjilat ke atas
-		local m = math.floor((TINGGI - 70) / (32 * jarak))
+		local m = math.floor((TINGGI - 60) / (44 * jarak))
 		for i = 0, m do
-			local y = 40 + (TINGGI - 70) * i / m
-			tambahLidah(8, y + acak:NextNumber(-6, 6), -0.55, -1, acak:NextNumber(42, 66), acak:NextNumber(28, 36))
-			tambahLidah(LEBAR - 8, y + acak:NextNumber(-6, 6), 0.55, -1, acak:NextNumber(42, 66), acak:NextNumber(28, 36))
+			local y = 34 + (TINGGI - 60) * i / m
+			titik(6, y, -14, 46 * math.sqrt(jarak), 40)
+			titik(LEBAR - 6, y, 14, 46 * math.sqrt(jarak), 40)
 		end
 
-		for _ = 1, math.floor(16 / jarak) do
-			local a = { luar = kapsul(grup[2]), dalam = kapsul(grup[3]) }
-			lahirLepasan(a)
-			a.umur = acak:NextNumber(0, a.hidup)
-			table.insert(lepasan, a)
-		end
-		for _ = 1, math.floor(26 / jarak) do
-			local a = { f = kapsul(wadah, 6) }
-			lahirBara(a)
-			a.umur = acak:NextNumber(0, a.hidup)
-			table.insert(bara, a)
+		for _ = 1, ringan and 14 or 30 do
+			local o = { f = kotak(wadah, 0, 0, 3, 3, PUTIH, 3, 3) }
+			o.f.AnchorPoint = Vector2.new(0.5, 0.5)
+			lahirBara(o)
+			o.umur = acak:NextNumber(0, o.hidup)
+			table.insert(bara, o)
 		end
 	end
 
@@ -786,57 +766,62 @@ do
 		wadah.Position = panel.Position
 		skalaApi.Scale = skalaPanel.Scale
 
-		-- bentuk api dihitung 30x per detik biar ringan di HP
-		sisa += dt
-		if sisa < 1 / 30 then return end
-		local langkah = math.min(sisa, 0.1)
-		sisa = 0
+		dt = math.min(dt, 0.05)
 		local t = os.clock()
+		local tinggi = SETTING.tinggi
 		local warna = SETTING.warnaApi == "asli" and API_ASLI or TEMA.api
-		for i, g in ipairs(grup) do g.GroupColor3 = warna[LAPIS[i].warna] end
+		local dalam, tengah, terang = warna[1], warna[2], warna[3]
 
-		for _, l in ipairs(lidah) do
-			local denyut = math.clamp(0.95 + math.noise(l.fase, t * 2.6) * 0.9 + math.noise(t * 6, l.fase) * 0.35, 0.6, 1.4)
-			local tinggi = math.min(l.h * denyut * SETTING.tinggi, ATAP - 10)
-			local lebar = l.w * (0.95 + math.noise(l.fase * 2, t * 3) * 0.35)
-			for i, L in ipairs(LAPIS) do
-				local ax, ay = l.x, l.y
-				for j, f in ipairs(l.ruas[i]) do
-					local s = j / L.ruas * L.tinggi -- posisi di sepanjang lidah
-					-- liukan yang merambat dari pangkal ke ujung, sama untuk ketiga lapis
-					local liuk = (math.sin(l.fase + s * 5 - t * 8) * 0.22 + math.noise(l.fase, s * 2.5 - t * 3) * 0.45) * lebar * s
-					local bx = l.x + l.dx * tinggi * s - l.dy * liuk
-					local by = l.y + l.dy * tinggi * s + l.dx * liuk
-					taruh(f, ax, ay, bx, by, math.max(lebar * L.lebar * (1 - (j - 0.5) / L.ruas) ^ 0.8, 2))
-					ax, ay = bx, by
-				end
+		-- cahaya bernapas pelan
+		local napas = 1 + math.sin(t * 2.1) * 0.08
+		for i, s in ipairs(halo) do
+			s.Color = i == 1 and tengah or dalam
+			s.Thickness = ({ 7, 15, 26 })[i] * napas
+		end
+
+		for _, p in ipairs(partikel) do
+			p.umur = (p.umur + dt / p.hidup) % 1
+			local q = p.umur
+			local alpha = math.min(q / 0.18, 1) * math.min((1 - q) / 0.55, 1) * (p.inti and 1 or 0.85)
+			local besar = p.besar * (0.7 + 0.45 * math.sin(math.min(q * 1.25, 1) * math.pi)) * (1 - 0.3 * q)
+			local liuk = math.sin(t * 2.3 + p.fase + q * 3.2) * 6 * q
+			local x = p.x + p.dx * q + liuk
+			local y = p.y - p.naik * tinggi * q
+			local c
+			if p.inti then
+				c = terang:Lerp(tengah, q)
+			elseif q < 0.4 then
+				c = terang:Lerp(tengah, q / 0.4)
+			else
+				c = tengah:Lerp(dalam, (q - 0.4) / 0.6)
+			end
+
+			local posisi = UDim2.fromOffset(x, y)
+			local ukuran = UDim2.fromOffset(besar, besar * (1.1 + 0.3 * tinggi))
+			local f = q * 15
+			local n = math.floor(f)
+			local campur = f - n
+			p.a.Position, p.a.Size, p.a.ImageColor3 = posisi, ukuran, c
+			frameKe(p.a, n)
+			if p.b then
+				p.a.ImageTransparency = 1 - alpha * math.sqrt(1 - campur)
+				p.b.Position, p.b.Size, p.b.ImageColor3 = posisi, ukuran, c
+				frameKe(p.b, math.min(n + 1, 15))
+				p.b.ImageTransparency = 1 - alpha * math.sqrt(campur)
+			else
+				p.a.ImageTransparency = 1 - alpha
 			end
 		end
 
-		for _, a in ipairs(lepasan) do
-			a.umur += langkah
-			if a.umur >= a.hidup then lahirLepasan(a) end
-			local q = a.umur / a.hidup
-			local vx = a.vx + math.sin(a.fase + t * 9) * 26
-			a.x += vx * langkah
-			a.y += a.vy * langkah
-			local w = a.w * (1 - q)
-			local ex, ey = vx * 0.09, a.vy * 0.09
-			taruh(a.luar, a.x, a.y, a.x + ex * (1 - q), a.y + ey * (1 - q), math.max(w, 1))
-			taruh(a.dalam, a.x, a.y, a.x + ex * 0.4, a.y + ey * 0.4, math.max(w * 0.5, 1))
-		end
-
-		for _, a in ipairs(bara) do
-			a.umur += langkah
-			if a.umur >= a.hidup then lahirBara(a) end
-			local q = a.umur / a.hidup
-			a.x += (a.vx + math.sin(a.fase + t * 5) * 30) * langkah
-			a.y += a.vy * langkah
-			local besar = 3.5 * (1 - q) + 1
-			a.f.Size = UDim2.fromOffset(besar, besar * 1.6)
-			a.f.Position = UDim2.fromOffset(a.x, a.y)
-			a.f.BackgroundColor3 = warna[3]:Lerp(warna[2], q)
-			a.f.BackgroundTransparency = q * q
+		for _, o in ipairs(bara) do
+			o.umur = o.umur + dt
+			if o.umur >= o.hidup then lahirBara(o) end
+			local q = o.umur / o.hidup
+			local besar = 3.2 * (1 - q) + 1
+			o.f.Size = UDim2.fromOffset(besar, besar)
+			o.f.Position = UDim2.fromOffset(o.x + math.sin(o.fase + t * 1.8) * 14 * q, o.y - o.naik * tinggi * q)
+			o.f.BackgroundColor3 = terang:Lerp(tengah, q)
+			o.f.BackgroundTransparency = 1 - math.min(q / 0.15, 1) * (1 - q)
 		end
 	end)
 end
@@ -2530,15 +2515,14 @@ end
 local function catTema()
 	for _, d in ipairs(daftarAksen) do d[1][d[2]] = TEMA.aksen end
 	for _, o in ipairs(daftarChrome) do o:FindFirstChildOfClass("UIGradient").Color = urutan(TEMA.chrome) end
-	local a, c = TEMA.aksen, TEMA.chrome
+	local c = TEMA.chrome
 	kilau.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, a),
-		ColorSequenceKeypoint.new(0.24, TEMA.mati),
-		ColorSequenceKeypoint.new(0.44, TEMA.mati),
-		ColorSequenceKeypoint.new(0.56, c[3]),
-		ColorSequenceKeypoint.new(0.68, c[4]),
-		ColorSequenceKeypoint.new(0.86, TEMA.mati),
-		ColorSequenceKeypoint.new(1, a),
+		ColorSequenceKeypoint.new(0, c[1]),
+		ColorSequenceKeypoint.new(0.2, c[3]),
+		ColorSequenceKeypoint.new(0.4, TEMA.tepi),
+		ColorSequenceKeypoint.new(0.6, c[2]),
+		ColorSequenceKeypoint.new(0.8, TEMA.tepi),
+		ColorSequenceKeypoint.new(1, c[1]),
 	})
 	catUI()
 	catTab()
