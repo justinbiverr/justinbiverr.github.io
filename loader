@@ -1,4 +1,5 @@
--- PANEL #1: Headless + Korblox + Efek Api Deathwalker + Larp Accessories (visual saja, api khusus R15)
+-- PANEL #1: Headless + Korblox + Efek Api Deathwalker + Larp Accessories + Emote
+-- Efek & aksesoris visual saja; emote kelihatan pemain lain (khusus R15)
 -- Creator: BIVERR
 -- Versi executor (Solara): paste lalu Execute
 -- Execute ulang aman (panel lama otomatis dibuang). Tombol X = matikan total
@@ -376,7 +377,7 @@ putar(kilau, 5)
 -- header
 local kepala = buat("Frame", { Size = UDim2.new(1, 0, 0, 64), BackgroundTransparency = 1, Active = true }, panel)
 tulisan(kepala, NAMA_PANEL .. " " .. NAMA_CREATOR, 18, 14, 240, 22, 17, PUTIH, Enum.Font.Michroma)
-tulisan(kepala, VERSI .. ", visual only", 18, 38, 240, 14, 12, REDUP)
+tulisan(kepala, VERSI, 18, 38, 240, 14, 12, REDUP)
 local kecilkan = tombol(kepala, 626, 10, 44, 44, "–", KARTU, 14)
 local keluar = tombol(kepala, 680, 10, 44, 44, "X", rgb(74, 32, 48), 14)
 
@@ -701,8 +702,11 @@ local daftar = buat("ScrollingFrame", { Position = UDim2.fromOffset(266, 32), Si
 ikutWarna(daftar, "ScrollBarImageColor3")
 local larp = kotak(halaman[1], 266, 32, 462, 264)
 larp.Visible = false
+local emotePanel = kotak(halaman[1], 266, 32, 462, 264)
+emotePanel.Visible = false
 
 local function bukaPanel(p)
+	emotePanel.Visible = p == emotePanel
 	kartu.Visible, daftar.Visible, larp.Visible = p == kartu, p == daftar, p == larp
 	p.Position = UDim2.fromOffset(290, 32)
 	halus(p, { Position = UDim2.fromOffset(266, 32) }, 0.3)
@@ -773,14 +777,14 @@ end
 
 for i, e in ipairs(DAFTAR_EFEK) do
 	local kunci, label = e[1], e[2]
-	local x, y = 4 + ((i - 1) % 2) * 228, 4 + math.floor((i - 1) / 2) * 88
-	local t, s = tombol(kartu, x, y, 220, 80, "", KARTU, 18)
+	local x, y = 4 + ((i - 1) % 2) * 228, 4 + math.floor((i - 1) / 2) * 78
+	local t, s = tombol(kartu, x, y, 220, 72, "", KARTU, 18)
 	local isi, garisIkon = buatIkon(t, kunci)
 	kartuEfek[i] = {
 		kunci = kunci, tombol = t, skala = s, isi = isi, garis = garisIkon,
 		glow = tepi(t, PUTIH, 4, 1),
-		nama = tulisan(t, label, 13, 54, 168, 20, 13, TEKS, Enum.Font.GothamBlack),
-		saklar = tulisan(t, "", 177, 54, 30, 20, 12, TEKS, Enum.Font.GothamBlack, Enum.TextXAlignment.Right),
+		nama = tulisan(t, label, 13, 48, 168, 20, 13, TEKS, Enum.Font.GothamBlack),
+		saklar = tulisan(t, "", 177, 48, 30, 20, 12, TEKS, Enum.Font.GothamBlack, Enum.TextXAlignment.Right),
 	}
 	t.Activated:Connect(function()
 		if kunci == "api" and pakaiR6() then
@@ -806,15 +810,16 @@ do
 		return b
 	end
 	local function menu(y, judul, aksi)
-		local b = tombol(kartu, 4, y, 448, 38, "", KARTU, 14)
+		local b = tombol(kartu, 4, y, 448, 32, "", KARTU, 12)
 		tepi(b, BLURPLE, 2)
-		tulisan(b, judul, 16, 0, 300, 38, 13, TEKS, Enum.Font.GothamBlack)
-		tulisan(b, "Buka  ›", 360, 0, 72, 38, 12, REDUP, Enum.Font.GothamBlack, Enum.TextXAlignment.Right)
+		tulisan(b, judul, 16, 0, 300, 32, 13, TEKS, Enum.Font.GothamBlack)
+		tulisan(b, "Buka  ›", 360, 0, 72, 32, 12, REDUP, Enum.Font.GothamBlack, Enum.TextXAlignment.Right)
 		b.Activated:Connect(aksi)
 	end
 
-	menu(180, "Larp accessories", function() bukaPanel(larp) end)
-	menu(224, "Pasang ke pemain lain", function() bukaPanel(daftar) end)
+	menu(162, "Larp accessories", function() bukaPanel(larp) end)
+	menu(196, "Pasang ke pemain lain", function() bukaPanel(daftar) end)
+	menu(230, "Emote", function() bukaPanel(emotePanel) end)
 	kecil(daftar, 4, 4, 100, "‹ Kembali", function() bukaPanel(kartu) end)
 	kecil(larp, 4, 4, 100, "‹ Kembali", function() bukaPanel(kartu) end)
 	tulisan(larp, "LARP ACCESSORIES", 116, 4, 300, 28, 12, TEKS, Enum.Font.GothamBlack)
@@ -980,6 +985,203 @@ do
 			end)
 		end
 	end
+end
+
+---------------------------------------------------------------- EMOTE (karakter sendiri, kelihatan pemain lain)
+local bersihEmote -- dipakai waktu panel dimatikan
+
+do
+	local Katalog = game:GetService("AvatarEditorService")
+	local track, nomor = nil, 0
+
+	local function kecil(x, y, w, isi, aksi)
+		local b = tombol(emotePanel, x, y, w, 28, isi, MATI, 8)
+		b.TextSize = 12
+		b.Activated:Connect(aksi)
+		return b
+	end
+	kecil(4, 4, 100, "‹ Kembali", function() bukaPanel(kartu) end)
+	tulisan(emotePanel, "EMOTE (karakter lu sendiri)", 116, 4, 320, 28, 12, TEKS, Enum.Font.GothamBlack)
+	local ket = tulisan(emotePanel, "Belum ada emote", 4, 220, 360, 28, 12, REDUP)
+
+	local function stop()
+		nomor = nomor + 1
+		if track then
+			pcall(function() track:Stop(0.2) end)
+			track = nil
+		end
+		ket.Text = "Belum ada emote"
+	end
+	bersihEmote = stop
+
+	local function muatTrack(humanoid, id)
+		local ok, obj = pcall(function() return game:GetObjects(url(id))[1] end)
+		if ok and obj then
+			local anim = obj:IsA("Animation") and obj or obj:FindFirstChildWhichIsA("Animation", true)
+			local animator = humanoid:FindFirstChildOfClass("Animator")
+			if anim and animator then
+				local berhasil, t = pcall(function() return animator:LoadAnimation(anim) end)
+				if berhasil then
+					t.Priority = Enum.AnimationPriority.Action
+					t.Looped = true
+					t:Play(0.2)
+					return t
+				end
+			end
+		end
+		-- cara cadangan
+		local berhasil, main, t = pcall(function()
+			humanoid:FindFirstChildOfClass("HumanoidDescription"):AddEmote("BY200_" .. id, id)
+			return humanoid:PlayEmoteAndGetAnimTrackById(id)
+		end)
+		return berhasil and main and t or nil
+	end
+
+	local function mainkan(id, nama)
+		local char = player.Character
+		local humanoid = char and char:FindFirstChildOfClass("Humanoid")
+		if not humanoid then return end
+		if humanoid.RigType ~= Enum.HumanoidRigType.R15 then
+			notif("Emote cuma bisa di R15")
+			return
+		end
+		stop()
+		local giliran = nomor
+		ket.Text = "Memuat " .. nama .. "..."
+		local t = muatTrack(humanoid, id)
+		if giliran ~= nomor then -- sudah dipencet yang lain / di-stop
+			if t then t:Stop() end
+			return
+		end
+		if not t then
+			ket.Text = "Belum ada emote"
+			notif("Emote gagal dimainkan")
+			return
+		end
+		track = t
+		ket.Text = "Lagi main: " .. nama
+		reaksi(true)
+	end
+
+	kecil(372, 220, 80, "Stop", stop)
+	sambung(RunService.Heartbeat, function() -- jalan = emote berhenti
+		local char = player.Character
+		local humanoid = char and char:FindFirstChildOfClass("Humanoid")
+		if track and humanoid and humanoid.MoveDirection.Magnitude > 0 then stop() end
+	end)
+	sambung(player.CharacterAdded, stop)
+
+	local function buatList(y, h)
+		local l = buat("ScrollingFrame", { Position = UDim2.fromOffset(0, y), Size = UDim2.fromOffset(462, h),
+			BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 4,
+			ScrollingDirection = Enum.ScrollingDirection.Y, CanvasSize = UDim2.fromOffset(0, 0) }, emotePanel)
+		ikutWarna(l, "ScrollBarImageColor3")
+		return l
+	end
+	local listTrend, listCari = buatList(72, 144), buatList(108, 108)
+
+	local function isiList(list, data)
+		for _, v in ipairs(list:GetChildren()) do v:Destroy() end
+		for i, it in ipairs(data) do
+			local b = tombol(list, 4 + ((i - 1) % 6) * 75, 4 + math.floor((i - 1) / 6) * 94, 72, 90, "", MATI, 10)
+			buat("ImageLabel", { Position = UDim2.fromOffset(8, 4), Size = UDim2.fromOffset(56, 56),
+				BackgroundTransparency = 1, ZIndex = 3,
+				Image = "rbxthumb://type=Asset&id=" .. it.Id .. "&w=150&h=150" }, b)
+			local n = tulisan(b, it.Name, 3, 60, 66, 28, 9, TEKS, Enum.Font.GothamBold, TENGAH)
+			n.TextWrapped = true
+			n.TextTruncate = Enum.TextTruncate.AtEnd
+			b.Activated:Connect(function() mainkan(it.Id, it.Name) end)
+		end
+		list.CanvasSize = UDim2.fromOffset(0, math.ceil(#data / 6) * 94 + 4)
+	end
+
+	-- cari enum tanpa peduli huruf besar / kecil
+	local function pilihEnum(daftarEnum, nama)
+		for _, e in ipairs(daftarEnum:GetEnumItems()) do
+			if string.lower(e.Name) == nama then return e end
+		end
+	end
+
+	local function cariKatalog(kata)
+		local ok, hasil = pcall(function()
+			local q = CatalogSearchParams.new()
+			q.AssetTypes = { Enum.AvatarAssetType.EmoteAnimation }
+			q.IncludeOffSale = false
+			q.Limit = 30
+			if kata then
+				q.SearchKeyword = kata
+			else -- terlaris minggu ini
+				q.SortType = pilihEnum(Enum.CatalogSortType, "bestselling")
+				q.SortAggregation = pilihEnum(Enum.CatalogSortAggregation, "pastweek")
+			end
+			local pages
+			if not pcall(function() pages = Katalog:SearchCatalogAsync(q) end) then
+				pages = Katalog:SearchCatalog(q)
+			end
+			return pages:GetCurrentPage()
+		end)
+		if not ok then
+			warn("[PanelBY200] katalog:", hasil)
+			notif("Katalog gagal dimuat")
+			return nil
+		end
+		return hasil
+	end
+
+	local tabTrend, tabCari, isian, tombolCari
+	local sudahMuat, lagiMuat = false, false
+	local function muatTrending()
+		if lagiMuat then return end
+		lagiMuat = true
+		local hasil = cariKatalog(nil)
+		lagiMuat = false
+		if hasil and listTrend.Parent then
+			sudahMuat = true
+			isiList(listTrend, hasil)
+		end
+	end
+	local function bukaSub(cari)
+		listTrend.Visible = not cari
+		listCari.Visible, isian.Visible, tombolCari.Visible = cari, cari, cari
+		tabTrend.BackgroundColor3 = cari and MATI or BLURPLE
+		tabCari.BackgroundColor3 = cari and BLURPLE or MATI
+	end
+	tabTrend = kecil(4, 38, 220, "Trending", function()
+		bukaSub(false)
+		muatTrending()
+	end)
+	tabCari = kecil(232, 38, 220, "Cari sendiri", function() bukaSub(true) end)
+
+	isian = buat("TextBox", { Position = UDim2.fromOffset(4, 72), Size = UDim2.fromOffset(360, 28),
+		BackgroundColor3 = DALAM, BorderSizePixel = 0, Text = "", PlaceholderText = "Nama emote, ID, atau link",
+		TextColor3 = TEKS, TextSize = 12, Font = Enum.Font.GothamMedium, ClearTextOnFocus = false }, emotePanel)
+	bulat(isian, 8)
+	tombolCari = kecil(372, 72, 80, "Cari", function()
+		local teks = isian.Text
+		if teks == "" then notif("Isi dulu ya") return end
+		local id = string.match(teks, "catalog/(%d+)") or string.match(teks, "^%s*(%d+)%s*$")
+		if id then
+			isiList(listCari, { { Id = tonumber(id), Name = "ID " .. id } })
+			mainkan(tonumber(id), "ID " .. id)
+		else
+			local hasil = cariKatalog(teks)
+			if hasil then
+				isiList(listCari, hasil)
+				if #hasil == 0 then notif("Gak ketemu") end
+			end
+		end
+	end)
+
+	bukaSub(false)
+	emotePanel:GetPropertyChangedSignal("Visible"):Connect(function()
+		if emotePanel.Visible and not sudahMuat then task.spawn(muatTrending) end
+	end)
+	task.spawn(function() -- auto update tiap 5 menit
+		while emotePanel.Parent do
+			task.wait(300)
+			if emotePanel.Parent and sudahMuat then muatTrending() end
+		end
+	end)
 end
 
 ---------------------------------------------------------------- DAFTAR PEMAIN
@@ -1472,6 +1674,7 @@ local function unload()
 	for _, c in ipairs(koneksi) do c:Disconnect() end
 	table.clear(koneksi)
 	bersihAks()
+	bersihEmote()
 	for _, c in pairs(catatan) do
 		if c.char then
 			for _, simpan in pairs(c.simpan) do pulihkan(simpan) end
