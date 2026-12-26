@@ -65,7 +65,7 @@ end
 local diri = cfgBaru(true, true, false, true)
 local semuaOrang = cfgBaru(false, false, false, false)
 local orang = {} -- [UserId] = setelan khusus orang itu
-local catatan = {} -- [Player] = karakter yang sedang dipasangi + transparansi aslinya
+local catatan = {} -- [model badan] = pemiliknya + transparansi aslinya
 
 local function cfgUntuk(p)
 	if p == player then return diri end
@@ -149,8 +149,9 @@ local function updateKepala(char, humanoid, cfg, simpan)
 
 	if cfg.headless then
 		sembunyi(simpan, head)
-		for _, v in ipairs(head:GetChildren()) do
-			if v:IsA("Decal") then sembunyi(simpan, v) end
+		-- termasuk mesh tambahan di dalam kepala (dipakai sebagian game)
+		for _, v in ipairs(head:GetDescendants()) do
+			if v:IsA("Decal") or v:IsA("BasePart") then sembunyi(simpan, v) end
 		end
 	else
 		pulihkan(simpan)
@@ -278,8 +279,10 @@ local function updatePolos(char, cfg, simpan, efekMati)
 	end
 end
 
----- KHUSUS EVADE: model yang kelihatan bisa beda dari Player.Character
+---- KHUSUS EVADE: efek dipasang ke semua rig yang kelihatan
 local karakterUntuk, folderEvade
+local semuaRig, humanoidUntuk
+local cacheRig = {}
 
 do
 	folderEvade = function()
@@ -287,55 +290,93 @@ do
 		return g and g:FindFirstChild("Players")
 	end
 
-	-- cari bagian model yang punya Head + badan (bisa nyelip di dalam model lain)
-	local function cariRig(model)
-		if not model then return end
-		local function cocok(m)
-			return m:FindFirstChild("Head") and (m:FindFirstChild("UpperTorso") or m:FindFirstChild("Torso"))
-		end
-		if cocok(model) then return model end
-		for _, v in ipairs(model:GetDescendants()) do
-			if v:IsA("Model") and cocok(v) then return v end
-		end
+	local function badan(m)
+		return m:FindFirstChild("UpperTorso") or m:FindFirstChild("Torso")
 	end
 
-	-- hasil: model, "humanoid"
-	karakterUntuk = function(p)
+	-- semua model badan milik satu pemain
+	semuaRig = function(p)
 		local folder = folderEvade()
-		if not folder then -- map lain: sama seperti biasa
-			local char = p.Character
-			return char, char and char:FindFirstChildOfClass("Humanoid")
+		if not folder then return { p.Character } end -- map lain: seperti biasa
+
+		local lama = cacheRig[p]
+		if lama and os.clock() - lama.waktu < 0.5 then return lama.hasil end
+
+		local semua, tampak, sudah = {}, {}, {}
+		local function cek(m)
+			if sudah[m] then return end
+			sudah[m] = true
+			if m:IsA("Model") and m:FindFirstChild("Head") and badan(m) then
+				table.insert(semua, m)
+				if badan(m).Transparency < 1 then table.insert(tampak, m) end
+			end
 		end
-		local rig = cariRig(folder:FindFirstChild(p.Name)) or cariRig(p.Character)
-		if not rig then return end
+		local function telusuri(akar)
+			if not akar then return end
+			cek(akar)
+			for _, v in ipairs(akar:GetDescendants()) do cek(v) end
+		end
+		telusuri(folder:FindFirstChild(p.Name))
+		telusuri(p.Character)
+
+		local hasil = #tampak > 0 and tampak or semua
+		cacheRig[p] = { waktu = os.clock(), hasil = hasil }
+		return hasil
+	end
+
+	humanoidUntuk = function(rig)
 		local asli = rig:FindFirstChildOfClass("Humanoid")
+		if not folderEvade() then return asli end
 		-- rig ditentukan dari bentuk badannya, Humanoid boleh tidak ada
-		return rig, {
+		return {
 			RigType = rig:FindFirstChild("UpperTorso") and Enum.HumanoidRigType.R15 or Enum.HumanoidRigType.R6,
 			FindFirstChild = function(_, nama) return asli and asli:FindFirstChild(nama) end,
 		}
 	end
+
+	-- hasil: model, "humanoid"
+	karakterUntuk = function(p)
+		local rig = semuaRig(p)[1]
+		if rig then return rig, humanoidUntuk(rig) end
+	end
+end
+
+local function bersihkan(rig, c)
+	for _, simpan in pairs(c.simpan) do pulihkan(simpan) end
+	for obj in pairs(c.efekMati) do obj.Enabled = true end
+	for sisi in pairs(KAKI) do
+		local kaki = rig:FindFirstChild("BY200_Kaki" .. sisi)
+		if kaki then kaki:Destroy() end
+	end
+	local head = rig:FindFirstChild("Head")
+	if head then hapusApi(head) end
+	catatan[rig] = nil
 end
 
 -- pasang / lepas efek di satu pemain
 local function pasang(p, cfg)
-	local c = catatan[p]
-	if not c then
-		if not adaEfek(cfg) then return end
-		c = {}
-		catatan[p] = c
+	local dipakai = {}
+	for _, rig in ipairs(semuaRig(p)) do
+		dipakai[rig] = true
+		local c = catatan[rig]
+		if not c and adaEfek(cfg) then
+			c = { p = p, char = rig, efekMati = {},
+				simpan = { head = {}, Kiri = {}, Kanan = {}, polos = {} } }
+			catatan[rig] = c
+		end
+		local humanoid = c and humanoidUntuk(rig)
+		if humanoid then
+			updateKepala(rig, humanoid, cfg, c.simpan.head)
+			updateKaki(rig, humanoid, "Kiri", cfg, c.simpan.Kiri)
+			updateKaki(rig, humanoid, "Kanan", cfg, c.simpan.Kanan)
+			updatePolos(rig, cfg, c.simpan.polos, c.efekMati)
+			if not adaEfek(cfg) then catatan[rig] = nil end -- sudah bersih
+		end
 	end
-	local char, humanoid = karakterUntuk(p)
-	if not char then return end
-	if c.char ~= char then
-		c.char, c.simpan, c.efekMati = char, { head = {}, Kiri = {}, Kanan = {}, polos = {} }, {}
+	-- bersihkan rig lama yang sudah tidak dipakai
+	for rig, c in pairs(catatan) do
+		if c.p == p and not dipakai[rig] then bersihkan(rig, c) end
 	end
-	if not humanoid then return end
-	updateKepala(char, humanoid, cfg, c.simpan.head)
-	updateKaki(char, humanoid, "Kiri", cfg, c.simpan.Kiri)
-	updateKaki(char, humanoid, "Kanan", cfg, c.simpan.Kanan)
-	updatePolos(char, cfg, c.simpan.polos, c.efekMati)
-	if not adaEfek(cfg) then catatan[p] = nil end -- sudah bersih
 end
 
 sambung(RunService.RenderStepped, function()
@@ -344,13 +385,16 @@ sambung(RunService.RenderStepped, function()
 	end
 end)
 sambung(Players.PlayerRemoving, function(p)
-	catatan[p] = nil
+	cacheRig[p] = nil
+	for rig, c in pairs(catatan) do
+		if c.p == p then catatan[rig] = nil end
+	end
 end)
 
 RunService:BindToRenderStep("BY200_Evade", Enum.RenderPriority.Last.Value + 1, function()
 	if not folderEvade() then return end
 	for _, c in pairs(catatan) do
-		for _, simpan in pairs(c.simpan or {}) do
+		for _, simpan in pairs(c.simpan) do
 			for obj in pairs(simpan) do
 				obj.Transparency = 1
 				if obj:IsA("BasePart") then obj.LocalTransparencyModifier = 1 end
@@ -974,9 +1018,10 @@ do
 
 	sambung(RunService.RenderStepped, function()
 		for _, pemain in ipairs(Players:GetPlayers()) do
-			local char, mau = pemain.Character, cfgUntuk(pemain).aks or {}
+			local mau = cfgUntuk(pemain).aks or {}
 			local t = terpasang[pemain] or {}
 			terpasang[pemain] = t
+			local char = (next(mau) or next(t)) and karakterUntuk(pemain)
 			for id, x in pairs(t) do
 				if mau[id] ~= x.data or x.part.Parent ~= char then
 					x.part:Destroy()
@@ -1309,9 +1354,10 @@ do
 	end
 
 	local function urus(pemain)
-		local char = pemain.Character
 		local mau = cfgUntuk(pemain).baju
 		local t = terpasang[pemain]
+		if not mau and not t then return end
+		local char = karakterUntuk(pemain)
 		if t and t.char ~= char then
 			terpasang[pemain], t = nil, nil
 		end
@@ -1756,7 +1802,7 @@ do
 			return
 		end
 		local rig, humanoid = karakterUntuk(player)
-		ket.Text = rig and ("Mode Evade aktif, karakter kebaca " .. humanoid.RigType.Name)
+		ket.Text = rig and ("Mode Evade aktif, " .. #semuaRig(player) .. " badan kebaca " .. humanoid.RigType.Name)
 			or "Mode Evade aktif, tapi karakter belum kebaca."
 	end
 	sambung(RunService.Heartbeat, function()
@@ -1777,6 +1823,23 @@ do
 			end
 		end
 		local folder = folderEvade()
+
+		-- cari badan yang benar-benar kelihatan di depan kamera
+		local pusat = workspace.CurrentCamera.Focus.Position
+		local sudah, jumlah = {}, 0
+		for _, v in ipairs(workspace:GetDescendants()) do
+			if jumlah >= 4 then break end
+			if v:IsA("BasePart") and not v:IsA("Terrain") and v.Transparency < 1
+				and v.Size.Magnitude < 8 and (v.Position - pusat).Magnitude < 5 then
+				local induk = v:FindFirstAncestorWhichIsA("Model")
+				if induk and induk ~= player.Character and not sudah[induk] then
+					sudah[induk] = true
+					jumlah = jumlah + 1
+					catat("Kelihatan dekat kamera", induk)
+				end
+			end
+		end
+
 		catat("Character", player.Character)
 		catat("Game.Players", folder and folder:FindFirstChild(player.Name))
 		local teks = table.concat(baris, "\n")
@@ -1913,8 +1976,12 @@ do
 		return table.concat(t, "|")
 	end
 
+	local function akarBadan(m)
+		return m:FindFirstChild("HumanoidRootPart") or m:FindFirstChild("UpperTorso") or m:FindFirstChild("Torso")
+	end
+
 	local function arahkan()
-		local root = model and model:FindFirstChild("HumanoidRootPart")
+		local root = model and akarBadan(model)
 		if not root then return end
 		local head = model:FindFirstChild("Head")
 		local cf, ukuran = model:GetBoundingBox()
@@ -1933,7 +2000,7 @@ do
 		for _, v in ipairs(m:GetDescendants()) do
 			if v:IsA("LuaSourceContainer") or v:IsA("Sound") then v:Destroy() end
 		end
-		local root = m:FindFirstChild("HumanoidRootPart")
+		local root = akarBadan(m)
 		if root then root.Anchored = true end
 		dunia:ClearAllChildren()
 		m.Parent = dunia
@@ -1962,8 +2029,8 @@ do
 		if tunggu < 0.25 then return end
 		tunggu = 0
 		local p = yangDiatur()
-		local char = p and p.Character
-		if not char or not char:FindFirstChild("HumanoidRootPart") then
+		local char = p and karakterUntuk(p)
+		if not char or not akarBadan(char) then
 			dunia:ClearAllChildren()
 			model, charLama = nil, nil
 			return
@@ -2248,17 +2315,8 @@ local function unload()
 	bersihEmote()
 	bersihBaju()
 	RunService:UnbindFromRenderStep("BY200_Evade")
-	for _, c in pairs(catatan) do
-		if c.char then
-			for _, simpan in pairs(c.simpan) do pulihkan(simpan) end
-			for obj in pairs(c.efekMati) do obj.Enabled = true end
-			for sisi in pairs(KAKI) do
-				local kaki = c.char:FindFirstChild("BY200_Kaki" .. sisi)
-				if kaki then kaki:Destroy() end
-			end
-			local head = c.char:FindFirstChild("Head")
-			if head then hapusApi(head) end
-		end
+	for rig, c in pairs(catatan) do
+		bersihkan(rig, c)
 	end
 	table.clear(catatan)
 
