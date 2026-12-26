@@ -286,6 +286,8 @@ local cacheRig = {}
 
 do
 	folderEvade = function()
+		local rigs = workspace:FindFirstChild("Rigs") -- badan yang dirender ada di sini
+		if rigs then return rigs end
 		local g = workspace:FindFirstChild("Game")
 		return g and g:FindFirstChild("Players")
 	end
