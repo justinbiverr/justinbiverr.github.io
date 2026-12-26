@@ -139,44 +139,76 @@ local function hapusApi(head)
 	end
 end
 
+-- tekstur api diambil dari EFEK_API_CONTOH.rbxmx
 local function buatApi(head, nama, posisi, ukuran, w, tanda)
 	local a = Instance.new("Attachment")
 	a.Name = nama
 	a.Position = posisi
 	a:SetAttribute("Tanda", tanda)
+	local u = ukuran
 
-	local p = Instance.new("ParticleEmitter")
-	p.Texture = url(API_TEXTURE)
-	p.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, w[1]),
-		ColorSequenceKeypoint.new(0.128, w[2]),
-		ColorSequenceKeypoint.new(0.368, w[3]),
-		ColorSequenceKeypoint.new(1, w[4]),
+	local function ns(t) -- { waktu, nilai, waktu, nilai, ... }
+		local k = {}
+		for i = 1, #t, 2 do table.insert(k, NumberSequenceKeypoint.new(t[i], t[i + 1])) end
+		return NumberSequence.new(k)
+	end
+	local function emitter(tekstur, flipbook, props)
+		local p = Instance.new("ParticleEmitter")
+		p.Texture = url(tekstur)
+		p.LockedToPart = true
+		p.LightInfluence = 0
+		p.EmissionDirection = Enum.NormalId.Top
+		if flipbook then
+			p.FlipbookLayout = Enum.ParticleFlipbookLayout.Grid4x4
+			p.FlipbookMode = Enum.ParticleFlipbookMode.OneShot
+		end
+		for k, v in pairs(props) do p[k] = v end
+		p.Parent = a
+	end
+
+	-- lidah api: naik, memanjang, ujungnya meruncing
+	emitter(15105860974, true, {
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, w[1]), ColorSequenceKeypoint.new(0.2, w[2]),
+			ColorSequenceKeypoint.new(0.55, w[3]), ColorSequenceKeypoint.new(1, w[4]),
+		}),
+		Size = ns({ 0, 0.2 * u, 0.2, 0.34 * u, 0.65, 0.18 * u, 1, 0 }),
+		Transparency = ns({ 0, 0.35, 0.15, 0, 0.7, 0.25, 1, 1 }),
+		Squash = ns({ 0, 0, 1, 1.1 }),
+		Lifetime = NumberRange.new(0.35, 0.6), Rate = 30,
+		Speed = NumberRange.new(0.7, 1.2), SpreadAngle = Vector2.new(8, 8),
+		Acceleration = Vector3.new(0, 2.2 * u, 0),
+		Rotation = NumberRange.new(-15, 15), RotSpeed = NumberRange.new(-20, 20),
+		Brightness = 4, LightEmission = 0.8, ZOffset = 0.2,
 	})
-	p.Size = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0),
-		NumberSequenceKeypoint.new(0.162, 0.2 * ukuran),
-		NumberSequenceKeypoint.new(1, 0),
+	-- inti terang di pangkal
+	emitter(1075864321, false, {
+		Color = ColorSequence.new(w[1], w[2]),
+		Size = ns({ 0, 0.22 * u, 1, 0.08 * u }),
+		Transparency = ns({ 0, 1, 0.3, 0.35, 1, 1 }),
+		Lifetime = NumberRange.new(0.25, 0.35), Rate = 14,
+		Speed = NumberRange.new(0.2), Rotation = NumberRange.new(-180, 180),
+		Brightness = 5, LightEmission = 1, ZOffset = 0.3,
 	})
-	p.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 1),
-		NumberSequenceKeypoint.new(0.258, 0),
-		NumberSequenceKeypoint.new(1, 1),
+	-- asap tipis di atas api
+	emitter(13008153944, true, {
+		Color = ColorSequence.new(w[4], Color3.fromRGB(60, 60, 60)),
+		Size = ns({ 0, 0.12 * u, 1, 0.45 * u }),
+		Transparency = ns({ 0, 1, 0.35, 0.7, 1, 1 }),
+		Lifetime = NumberRange.new(0.6, 0.9), Rate = 8,
+		Speed = NumberRange.new(1.2, 1.6), SpreadAngle = Vector2.new(10, 10),
+		Rotation = NumberRange.new(-180, 180), LightEmission = 0, ZOffset = -0.5,
 	})
-	p.Lifetime = NumberRange.new(0.8)
-	p.Rate = 20
-	p.Speed = NumberRange.new(1)
-	p.SpreadAngle = Vector2.new(-5, 5)
-	p.Acceleration = Vector3.new(0, 0.1, 0)
-	p.Rotation = NumberRange.new(0, 90)
-	p.RotSpeed = NumberRange.new(10, 20)
-	p.Drag = 1
-	p.Brightness = 3
-	p.LightEmission = 0.65
-	p.LightInfluence = 0
-	p.LockedToPart = true
-	p.EmissionDirection = Enum.NormalId.Top
-	p.Parent = a
+	-- bara kecil yang loncat
+	emitter(16879804431, false, {
+		Color = ColorSequence.new(w[1], w[3]),
+		Size = ns({ 0, 0, 0.25, 0.07 * u, 1, 0 }),
+		Transparency = ns({ 0, 0, 1, 1 }),
+		Lifetime = NumberRange.new(0.4, 0.8), Rate = 6,
+		Speed = NumberRange.new(1, 2), SpreadAngle = Vector2.new(25, 25),
+		Acceleration = Vector3.new(0, 1.5, 0), Rotation = NumberRange.new(-180, 180),
+		Brightness = 5, LightEmission = 1, ZOffset = 0.5,
+	})
 	a.Parent = head
 end
 
@@ -621,6 +653,12 @@ if API_BORDER then
 					Image = url(API_BORDER_TEKSTUR), ZIndex = L.z }, wadah)
 			end
 			local api = { f = f, jenis = jenis, lapis = L }
+			-- lidah & inti pakai animasi api (flipbook 4x4) dari file contoh
+			if jenis == "lidah" or jenis == "inti" then
+				f.Image = url(15105860974)
+				f.ImageRectSize = Vector2.new(256, 256)
+				api.flip = true
+			end
 			lahir(api)
 			api.umur = acak:NextNumber(0, api.hidup) -- biar tidak muncul barengan
 			table.insert(partikel, api)
@@ -658,6 +696,11 @@ if API_BORDER then
 			-- muncul cepat, padam pelan
 			local hilang = q < 0.15 and 1 - q / 0.15 or ((q - 0.15) / 0.85) ^ 1.6
 			local tembus = math.clamp(L.dasar + (1 - L.dasar) * hilang, 0, 1)
+
+			if api.flip then
+				local n = math.min(15, math.floor(q * 16))
+				api.f.ImageRectOffset = Vector2.new(n % 4, math.floor(n / 4)) * 256
+			end
 
 			local warna
 			if jenis == "inti" then
