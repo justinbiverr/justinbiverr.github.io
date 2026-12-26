@@ -46,25 +46,45 @@ local WARNA = {
 	{ rgb(255, 255, 255), rgb(235, 240, 255), rgb(190, 200, 215), rgb(110, 120, 140), nama = "Putih" },
 }
 
+-- setelan efek: punya gua, punya "semua pemain lain", dan khusus per orang
+local function cfgBaru(headless, api, kiri, kanan)
+	return { headless = headless, api = api, Kiri = kiri, Kanan = kanan, warna = 1, skala = 1 }
+end
+local function salin(c)
+	local n = {}
+	for k, v in pairs(c) do n[k] = v end
+	return n
+end
+local function adaEfek(c)
+	return c.headless or c.api or c.Kiri or c.Kanan
+end
+
 -- yang langsung aktif pas execute: headless, api Deathwalker, korblox kanan
-local state = { headless = true, api = true, Kiri = false, Kanan = true, warna = 1, skala = 1 }
-local hidden = { head = {}, Kiri = {}, Kanan = {} } -- transparansi asli, buat dikembalikan
+local diri = cfgBaru(true, true, false, true)
+local semuaOrang = cfgBaru(false, false, false, false)
+local orang = {} -- [UserId] = setelan khusus orang itu
+local catatan = {} -- [Player] = karakter yang sedang dipasangi + transparansi aslinya
+
+local function cfgUntuk(p)
+	if p == player then return diri end
+	return orang[p.UserId] or semuaOrang
+end
 
 ---------------------------------------------------------------- EFEK
 local function url(id)
 	return "rbxassetid://" .. id
 end
 
-local function sembunyi(grup, obj)
-	if hidden[grup][obj] == nil then hidden[grup][obj] = obj.Transparency end
+local function sembunyi(simpan, obj)
+	if simpan[obj] == nil then simpan[obj] = obj.Transparency end
 	obj.Transparency = 1
 end
 
-local function pulihkan(grup)
-	for obj, nilai in pairs(hidden[grup]) do
+local function pulihkan(simpan)
+	for obj, nilai in pairs(simpan) do
 		obj.Transparency = nilai
 	end
-	table.clear(hidden[grup])
+	table.clear(simpan)
 end
 
 local function nilaiSkala(humanoid, nama)
@@ -79,12 +99,12 @@ local function hapusApi(head)
 	end
 end
 
-local function buatApi(head, nama, posisi, ukuran)
+local function buatApi(head, nama, posisi, ukuran, w, tanda)
 	local a = Instance.new("Attachment")
 	a.Name = nama
 	a.Position = posisi
+	a:SetAttribute("Tanda", tanda)
 
-	local w = WARNA[state.warna]
 	local p = Instance.new("ParticleEmitter")
 	p.Texture = url(API_TEXTURE)
 	p.Color = ColorSequence.new({
@@ -120,54 +140,60 @@ local function buatApi(head, nama, posisi, ukuran)
 	a.Parent = head
 end
 
-local function updateKepala(char, humanoid)
+local function updateKepala(char, humanoid, cfg, simpan)
 	local head = char:FindFirstChild("Head")
 	if not head then return end
 
-	if state.headless then
-		sembunyi("head", head)
+	if cfg.headless then
+		sembunyi(simpan, head)
 		for _, v in ipairs(head:GetChildren()) do
-			if v:IsA("Decal") then sembunyi("head", v) end
+			if v:IsA("Decal") then sembunyi(simpan, v) end
 		end
 	else
-		pulihkan("head")
+		pulihkan(simpan)
 	end
 
 	-- sama seperti Deathwalker asli: di R6 apinya mati
-	if not state.api or humanoid.RigType ~= Enum.HumanoidRigType.R15 then
+	if not cfg.api or humanoid.RigType ~= Enum.HumanoidRigType.R15 then
 		hapusApi(head)
 		return
 	end
-	if head:FindFirstChild("BY200_ApiKiri") then return end
 
 	local leher = head:FindFirstChild("NeckRigAttachment")
 	if not leher then return end
 
 	-- posisi ikut skala kepala saja, slider cuma mengubah besar api
 	local hs = nilaiSkala(humanoid, "HeadScale")
-	local ukuran = state.skala * hs
-	buatApi(head, "BY200_ApiKiri", leher.Position + Vector3.new(-0.185, 0.469, -0.227) * hs, ukuran)
-	buatApi(head, "BY200_ApiKanan", leher.Position + Vector3.new(0.185, 0.469, -0.227) * hs, ukuran)
+	local ukuran = cfg.skala * hs
+	local tanda = cfg.warna .. ":" .. ukuran
+	local lama = head:FindFirstChild("BY200_ApiKiri")
+	if lama then
+		if lama:GetAttribute("Tanda") == tanda then return end
+		hapusApi(head) -- warna atau ukuran berubah, buat ulang
+	end
+	local w = WARNA[cfg.warna]
+	buatApi(head, "BY200_ApiKiri", leher.Position + Vector3.new(-0.185, 0.469, -0.227) * hs, ukuran, w, tanda)
+	buatApi(head, "BY200_ApiKanan", leher.Position + Vector3.new(0.185, 0.469, -0.227) * hs, ukuran, w, tanda)
 end
 
-local function updateKaki(char, humanoid, sisi)
+local function updateKaki(char, humanoid, sisi, cfg, simpan)
 	local info = KAKI[sisi]
 	local nama = "BY200_Kaki" .. sisi
 	local kaki = char:FindFirstChild(nama)
 
-	if not state[sisi] then
+	if not cfg[sisi] then
 		if kaki then kaki:Destroy() end
-		pulihkan(sisi)
+		pulihkan(simpan)
 		return
 	end
 
 	local paha = char:FindFirstChild(info.r6) or char:FindFirstChild(info.r15[1])
 	if not paha then return end
 
-	sembunyi(sisi, paha)
+	sembunyi(simpan, paha)
 	for _, n in ipairs(info.r15) do
 		local ruas = char:FindFirstChild(n)
-		if ruas then sembunyi(sisi, ruas) end
+		if ruas then sembunyi(simpan, ruas) end
 	end
 
 	-- ikut skala badan avatar
@@ -212,20 +238,38 @@ local function updateKaki(char, humanoid, sisi)
 	kaki.Parent = char
 end
 
-sambung(player.CharacterAdded, function()
-	for _, t in pairs(hidden) do table.clear(t) end
-end)
+-- pasang / lepas efek di satu pemain
+local function pasang(p, cfg)
+	local c = catatan[p]
+	if not c then
+		if not adaEfek(cfg) then return end
+		c = {}
+		catatan[p] = c
+	end
+	local char = p.Character
+	if not char then return end
+	if c.char ~= char then
+		c.char, c.simpan = char, { head = {}, Kiri = {}, Kanan = {} }
+	end
+	local humanoid = char:FindFirstChildOfClass("Humanoid")
+	if not humanoid then return end
+	updateKepala(char, humanoid, cfg, c.simpan.head)
+	updateKaki(char, humanoid, "Kiri", cfg, c.simpan.Kiri)
+	updateKaki(char, humanoid, "Kanan", cfg, c.simpan.Kanan)
+	if not adaEfek(cfg) then catatan[p] = nil end -- sudah bersih
+end
 
 sambung(RunService.RenderStepped, function()
-	local char = player.Character
-	local humanoid = char and char:FindFirstChildOfClass("Humanoid")
-	if not humanoid then return end
-	updateKepala(char, humanoid)
-	updateKaki(char, humanoid, "Kiri")
-	updateKaki(char, humanoid, "Kanan")
+	for _, p in ipairs(Players:GetPlayers()) do
+		pasang(p, cfgUntuk(p))
+	end
+end)
+sambung(Players.PlayerRemoving, function(p)
+	catatan[p] = nil
 end)
 
 ---------------------------------------------------------------- ALAT UI
+local state = function() return diri end -- setelan yang sedang diatur
 local LATAR, DALAM, KARTU = rgb(16, 18, 27), rgb(9, 10, 17), rgb(27, 30, 45)
 local TEPI, MATI, BLURPLE = rgb(48, 54, 79), rgb(42, 46, 66), rgb(88, 101, 242)
 local TEKS, REDUP, PUTIH, HITAM = rgb(245, 247, 255), rgb(167, 174, 198), rgb(255, 255, 255), rgb(11, 13, 20)
@@ -533,9 +577,9 @@ local function gerakMini(dt)
 	mataKiri.Size = UDim2.fromOffset(6, math.max(1.5, tinggiMata))
 	mataKanan.Size = mataKiri.Size
 	-- api ikut "kedip", jadi tetap hidup walaupun lagi headless
-	local tinggiApi = 17 * state.skala * (0.55 + 0.45 * tinggiMata / 9)
+	local tinggiApi = 17 * state().skala * (0.55 + 0.45 * tinggiMata / 9)
 	for _, api in ipairs(apiMini) do
-		api.Size = UDim2.fromOffset(9 * state.skala, tinggiApi)
+		api.Size = UDim2.fromOffset(9 * state().skala, tinggiApi)
 	end
 	mulut.Size = UDim2.fromOffset(loncat > 0.1 and 11 or 8, loncat > 0.1 and 9 or sedih > 0.1 and 2 or 4)
 
@@ -573,12 +617,12 @@ local gagang = kotak(rel, 0, -4, 14, 14, PUTIH, 7, 2)
 local angka = tulisan(pilUkuran, "100%", 174, 0, 38, 44, 11, TEKS, Enum.Font.GothamBold, Enum.TextXAlignment.Right)
 
 local function catSlider()
-	local porsi = (state.skala - 0.5) / 1.5
+	local porsi = (state().skala - 0.5) / 1.5
 	isiRel.Size = UDim2.new(porsi, 0, 1, 0)
 	gagang.Position = UDim2.new(porsi, -7, 0.5, -7)
-	angka.Text = math.floor(state.skala * 100 + 0.5) .. "%"
+	angka.Text = math.floor(state().skala * 100 + 0.5) .. "%"
 	for _, a in ipairs(apiMini) do
-		a.Size = UDim2.fromOffset(9 * state.skala, 17 * state.skala)
+		a.Size = UDim2.fromOffset(9 * state().skala, 17 * state().skala)
 	end
 end
 
@@ -623,24 +667,58 @@ for i = 1, 4 do
 end
 local status = tulisan(halaman[1], "", 16, 332, 330, 16, 12, REDUP)
 local reset = tombol(halaman[1], 434, 309, 100, 46, "Reset", KARTU, 14)
-local semua = tombol(halaman[1], 544, 309, 180, 46, "Aktifkan semua", PUTIH, 14)
+local semua = tombol(halaman[1], 544, 309, 180, 46, "Semua efek ON", PUTIH, 14)
 semua.TextColor3 = HITAM
 ikutWarna(semua, "BackgroundColor3")
 
+local target = nil -- nil = gua, "semua", atau UserId teman
+local function cfgEdit()
+	if target == nil then return diri end
+	if target == "semua" then return semuaOrang end
+	return orang[target] or semuaOrang
+end
+state = cfgEdit
+local function cfgUbah()
+	if type(target) == "number" and not orang[target] then orang[target] = salin(semuaOrang) end
+	return cfgEdit()
+end
+local function namaTarget()
+	if target == nil then return "Avatar gua" end
+	if target == "semua" then return "Semua pemain lain" end
+	local p = Players:GetPlayerByUserId(target)
+	return p and p.DisplayName or "Teman"
+end
+
+local judulTarget = tulisan(halaman[1], "", 274, 0, 320, 26, 13, TEKS, Enum.Font.GothamBlack)
+local balik = tombol(halaman[1], 614, 0, 110, 26, "Balik ke gua", MATI, 9)
+balik.TextSize = 11
+local gulir = buat("ScrollingFrame", { Position = UDim2.fromOffset(266, 32), Size = UDim2.fromOffset(462, 264),
+	BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 4,
+	ScrollingDirection = Enum.ScrollingDirection.Y, CanvasSize = UDim2.fromOffset(0, 0) }, halaman[1])
+ikutWarna(gulir, "ScrollBarImageColor3")
+local catDaftar = function() end
+local catWarna -- isinya di bagian WARNA
+
 local function pakaiR6()
-	local char = player.Character
+	if target == "semua" then return false end
+	local p = player
+	if target ~= nil then p = Players:GetPlayerByUserId(target) end
+	local char = p and p.Character
 	local humanoid = char and char:FindFirstChildOfClass("Humanoid")
 	return humanoid ~= nil and humanoid.RigType == Enum.HumanoidRigType.R6
 end
 
 -- samakan semua tampilan dengan state
 local function catUI()
+	local cfg = cfgEdit()
 	local r6 = pakaiR6()
-	local apiNyala = state.api and not r6
-	local aksen = WARNA[state.warna][2]
+	local apiNyala = cfg.api and not r6
+	judulTarget.Text = "Mengatur: " .. namaTarget()
+	balik.Visible = target ~= nil
+	local aksen = WARNA[cfg.warna][2]
 	local jumlah = 0
 	for _, k in ipairs(kartuEfek) do
-		local nyala = state[k.kunci]
+		local nyala = cfg[k.kunci]
 		if k.kunci == "api" then
 			nyala = apiNyala
 			k.nama.Text = r6 and "Api (khusus R15)" or "Efek api Deathwalker"
@@ -659,14 +737,15 @@ local function catUI()
 		halus(b, { BackgroundColor3 = i <= jumlah and aksen or MATI })
 	end
 	status.Text = jumlah .. "/4 aktif. RightShift buka / tutup"
+	catDaftar()
 
-	halus(kepalaMini, { BackgroundTransparency = state.headless and 1 or 0 }, 0.3)
-	halus(garisMini, { Transparency = state.headless and 0.2 or 1 }, 0.3)
+	halus(kepalaMini, { BackgroundTransparency = cfg.headless and 1 or 0 }, 0.3)
+	halus(garisMini, { Transparency = cfg.headless and 0.2 or 1 }, 0.3)
 	for _, w in ipairs(wajah) do
-		halus(w[1], { BackgroundTransparency = state.headless and 1 or w[2] }, 0.3)
+		halus(w[1], { BackgroundTransparency = cfg.headless and 1 or w[2] }, 0.3)
 	end
 	for sisi, k in pairs(kakiMini) do
-		local nyala = state[sisi]
+		local nyala = cfg[sisi]
 		halus(k.f, {
 			Position = UDim2.fromOffset(nyala and k.korblox or k.biasa, 172),
 			Size = UDim2.fromOffset(nyala and 14 or 30, 78),
@@ -677,37 +756,220 @@ local function catUI()
 	for _, a in ipairs(apiMini) do a.Visible = apiNyala end
 	wadahWarna.Visible = apiNyala
 	pilUkuran.Visible = apiNyala
-	for i, s in ipairs(cincin) do s.Transparency = i == state.warna and 0 or 1 end
+	for i, s in ipairs(cincin) do s.Transparency = i == cfg.warna and 0 or 1 end
 end
 
+local tinggiKartu = 108
 for i, e in ipairs(DAFTAR_EFEK) do
 	local kunci, label = e[1], e[2]
-	local x, y = 270 + ((i - 1) % 2) * 231, math.floor((i - 1) / 2) * 150
-	local t, s = tombol(halaman[1], x, y, 223, 142, "", KARTU, 18)
+	local x, y = 4 + ((i - 1) % 2) * 228, 4 + math.floor((i - 1) / 2) * (tinggiKartu + 8)
+	local t, s = tombol(gulir, x, y, 220, tinggiKartu, "", KARTU, 18)
 	local isi, garisIkon = buatIkon(t, kunci)
 	kartuEfek[i] = {
 		kunci = kunci, tombol = t, skala = s, isi = isi, garis = garisIkon,
-		glow = tepi(t, PUTIH, 5, 1),
-		nama = tulisan(t, label, 13, 108, 172, 20, 13, TEKS, Enum.Font.GothamBlack),
-		saklar = tulisan(t, "", 180, 108, 30, 20, 12, TEKS, Enum.Font.GothamBlack, Enum.TextXAlignment.Right),
+		glow = tepi(t, PUTIH, 4, 1),
+		nama = tulisan(t, label, 13, 76, 168, 20, 13, TEKS, Enum.Font.GothamBlack),
+		saklar = tulisan(t, "", 177, 76, 30, 20, 12, TEKS, Enum.Font.GothamBlack, Enum.TextXAlignment.Right),
 	}
 	t.Activated:Connect(function()
 		if kunci == "api" and pakaiR6() then
 			notif("Api Deathwalker cuma nyala di R15")
 			return
 		end
-		state[kunci] = not state[kunci]
+		local c = cfgUbah()
+		c[kunci] = not c[kunci]
 		catUI()
-		reaksi(state[kunci])
-		notif(label .. (state[kunci] and " aktif" or " dimatikan"))
+		reaksi(c[kunci])
+		notif(label .. (c[kunci] and " aktif" or " dimatikan"))
 	end)
 end
+
+---------------------------------------------------------------- DAFTAR PEMAIN
+local ATAS_DAFTAR = 4 + 2 * (tinggiKartu + 8) + 6
+
+tulisan(gulir, "PASANG KE PEMAIN LAIN", 8, ATAS_DAFTAR, 260, 30, 12, TEKS, Enum.Font.GothamBlack)
+local lepasSemua = tombol(gulir, 336, ATAS_DAFTAR, 112, 30, "Lepas semua", rgb(74, 32, 48), 10)
+lepasSemua.TextSize = 12
+
+local kotakCari = buat("TextBox", { Position = UDim2.fromOffset(4, ATAS_DAFTAR + 38), Size = UDim2.fromOffset(444, 34),
+	BackgroundColor3 = DALAM, BorderSizePixel = 0, Text = "", PlaceholderText = "Cari nama teman...",
+	PlaceholderColor3 = REDUP, TextColor3 = TEKS, TextSize = 13, Font = Enum.Font.GothamMedium,
+	ClearTextOnFocus = false }, gulir)
+bulat(kotakCari, 10)
+tepi(kotakCari, TEPI, 1)
+
+local ATAS_BARIS = ATAS_DAFTAR + 80
+local baris = {} -- [Player] = baris di daftar
+
+local function buatBaris(judul, userId)
+	local f = kotak(gulir, 4, ATAS_BARIS, 444, 50, KARTU, 12)
+	local bingkai = kotak(f, 8, 6, 38, 38, DALAM, 19)
+	if userId then
+		fotoAvatar(bingkai, userId, 19)
+	else
+		tulisan(bingkai, "ALL", 0, 0, 38, 38, 11, TEKS, Enum.Font.GothamBlack, TENGAH)
+	end
+	local nama = tulisan(f, judul, 56, 8, 222, 18, 13, TEKS, Enum.Font.GothamBlack)
+	nama.TextTruncate = Enum.TextTruncate.AtEnd
+	local ket = tulisan(f, "", 56, 28, 222, 14, 11, REDUP)
+	local atur = tombol(f, 284, 9, 66, 32, "Atur", MATI, 10)
+	local aksi = tombol(f, 358, 9, 78, 32, "Pasang", MATI, 10)
+	atur.TextSize, aksi.TextSize = 12, 12
+	return { f = f, ket = ket, atur = atur, aksi = aksi }
+end
+
+local function jumlahEfek(c)
+	local n = 0
+	for _, k in ipairs(DAFTAR_EFEK) do
+		if c[k[1]] then n = n + 1 end
+	end
+	return n
+end
+
+-- setelan awal waktu tombol "Pasang" dipencet: samakan dengan punya gua
+local function contekDiri()
+	return adaEfek(diri) and salin(diri) or cfgBaru(true, true, false, true)
+end
+
+local function catBaris(b, cfg, keterangan, dipilih)
+	local nyala = adaEfek(cfg)
+	local aksen = WARNA[state().warna][2]
+	b.ket.Text = keterangan
+	b.aksi.Text = nyala and "Lepas" or "Pasang"
+	b.aksi.BackgroundColor3 = nyala and aksen or MATI
+	b.aksi.TextColor3 = nyala and HITAM or TEKS
+	b.atur.BackgroundColor3 = dipilih and aksen or MATI
+	b.atur.TextColor3 = dipilih and HITAM or TEKS
+end
+
+local barisSemua = buatBaris("Semua pemain lain", nil)
+local kosong = tulisan(gulir, "Belum ada pemain lain di server.", 4, ATAS_BARIS + 60, 444, 30, 12, REDUP, nil, TENGAH)
+
+catDaftar = function()
+	catBaris(barisSemua, semuaOrang,
+		adaEfek(semuaOrang) and (jumlahEfek(semuaOrang) .. " efek, yang baru join ikut kena") or "Belum dipasang",
+		target == "semua")
+	for p, b in pairs(baris) do
+		local khusus = orang[p.UserId]
+		local cfg = cfgUntuk(p)
+		local ket = "@" .. p.Name
+		if adaEfek(cfg) then
+			ket = ket .. ", " .. jumlahEfek(cfg) .. (khusus and " efek (khusus)" or " efek (ikut semua)")
+		elseif khusus and adaEfek(semuaOrang) then
+			ket = ket .. ", dikecualikan"
+		end
+		catBaris(b, cfg, ket, target == p.UserId)
+	end
+end
+
+local function pilih(sasaran, nama)
+	target = sasaran
+	catSlider()
+	catWarna()
+	gulir.CanvasPosition = Vector2.new(0, 0) -- balik ke kartu efek
+	notif("Mengatur " .. nama)
+end
+
+local function susunDaftar()
+	local cari = string.lower(kotakCari.Text)
+	local y = ATAS_BARIS
+	local semuaPemain = Players:GetPlayers()
+	table.sort(semuaPemain, function(a, b) return string.lower(a.DisplayName) < string.lower(b.DisplayName) end)
+
+	barisSemua.f.Position = UDim2.fromOffset(4, y)
+	y = y + 56
+	local ada = false
+	for _, p in ipairs(semuaPemain) do
+		if p ~= player then
+			ada = true
+			local b = baris[p]
+			if not b then
+				b = buatBaris(p.DisplayName, p.UserId)
+				baris[p] = b
+				b.atur.Activated:Connect(function() pilih(p.UserId, p.DisplayName) end)
+				b.aksi.Activated:Connect(function()
+					if adaEfek(cfgUntuk(p)) then
+						-- kalau "semua" aktif, orang ini dikecualikan
+						orang[p.UserId] = adaEfek(semuaOrang) and cfgBaru(false, false, false, false) or nil
+						notif("Dilepas dari " .. p.DisplayName)
+					else
+						if adaEfek(semuaOrang) then
+							orang[p.UserId] = nil
+						else
+							orang[p.UserId] = contekDiri()
+						end
+						reaksi(true)
+						notif("Dipasang ke " .. p.DisplayName)
+					end
+					catSlider()
+					catWarna()
+				end)
+			end
+			local cocok = cari == "" or string.find(string.lower(p.Name .. " " .. p.DisplayName), cari, 1, true) ~= nil
+			b.f.Visible = cocok
+			if cocok then
+				b.f.Position = UDim2.fromOffset(4, y)
+				y = y + 56
+			end
+		end
+	end
+	kosong.Visible = not ada
+	if not ada then y = y + 36 end
+	gulir.CanvasSize = UDim2.fromOffset(0, y + 4)
+end
+
+barisSemua.atur.Activated:Connect(function() pilih("semua", "semua pemain lain") end)
+barisSemua.aksi.Activated:Connect(function()
+	if adaEfek(semuaOrang) then
+		semuaOrang = cfgBaru(false, false, false, false)
+		notif("Dilepas dari semua")
+	else
+		semuaOrang = contekDiri()
+		reaksi(true)
+		notif("Dipasang ke semua pemain")
+	end
+	catSlider()
+	catWarna()
+end)
+lepasSemua.Activated:Connect(function()
+	semuaOrang = cfgBaru(false, false, false, false)
+	table.clear(orang)
+	catSlider()
+	catWarna()
+	reaksi(false)
+	notif("Semua pemain dilepas")
+end)
+balik.Activated:Connect(function() pilih(nil, "avatar gua") end)
+kotakCari:GetPropertyChangedSignal("Text"):Connect(susunDaftar)
+
+sambung(Players.PlayerAdded, function()
+	susunDaftar()
+	catDaftar()
+end)
+sambung(Players.PlayerRemoving, function(p)
+	local b = baris[p]
+	if b then
+		b.f:Destroy()
+		baris[p] = nil
+	end
+	-- tunggu pemainnya benar-benar keluar dari daftar
+	task.defer(function()
+		if not gulir.Parent then return end
+		if target == p.UserId then
+			target = nil
+			catSlider()
+			catWarna()
+		end
+		susunDaftar()
+	end)
+end)
 
 -- respawn / ganti R6-R15: segarkan tampilan kartu
 sambung(player.CharacterAdded, function(char)
 	char:WaitForChild("Humanoid", 10)
 	catUI()
 end)
+susunDaftar()
 
 ---------------------------------------------------------------- TAB 2: EVADE
 local kotakEvade = kotak(halaman[2], 16, 0, 708, 356, DALAM, 18)
@@ -842,8 +1104,8 @@ sambung(RunService.RenderStepped, function(dt)
 end)
 
 ---------------------------------------------------------------- WARNA & TOMBOL
-local function catWarna()
-	local aksen = WARNA[state.warna][2]
+function catWarna()
+	local aksen = WARNA[state().warna][2]
 	local gelap = rgb(29, 32, 48)
 	for _, d in ipairs(daftarWarna) do d[1][d[2]] = aksen end
 	kilau.Color = ColorSequence.new({
@@ -857,27 +1119,21 @@ local function catWarna()
 	catUI()
 end
 
-local function ulangApi()
-	local char = player.Character
-	local head = char and char:FindFirstChild("Head")
-	if head then hapusApi(head) end -- dibuat ulang di frame berikutnya
-end
-
 for i, w in ipairs(WARNA) do
 	local b = tombol(wadahWarna, 0, (i - 1) * 42, 34, 34, "", w[2], 17)
 	cincin[i] = tepi(b, PUTIH, 3, 1)
 	b.Activated:Connect(function()
-		state.warna = i
-		state.api = true
+		local c = cfgUbah()
+		c.warna, c.api = i, true
 		catWarna()
-		ulangApi()
 		reaksi(true)
 		notif("Api " .. string.lower(w.nama) .. " dipasang")
 	end)
 end
 
 local function aturSemua(nyala)
-	state.headless, state.api, state.Kiri, state.Kanan = nyala, nyala, nyala, nyala
+	local c = cfgUbah()
+	c.headless, c.api, c.Kiri, c.Kanan = nyala, nyala, nyala, nyala
 	catUI()
 end
 semua.Activated:Connect(function()
@@ -886,11 +1142,11 @@ semua.Activated:Connect(function()
 	notif(pakaiR6() and "Aktif semua, api mati di R6" or "Semua efek aktif")
 end)
 reset.Activated:Connect(function()
-	state.warna, state.skala = 1, 1
+	local c = cfgUbah()
+	c.warna, c.skala = 1, 1
 	aturSemua(false)
 	catWarna()
 	catSlider()
-	ulangApi()
 	reaksi(false)
 	notif("Efek direset")
 end)
@@ -919,10 +1175,9 @@ end
 local function aturSkala(x)
 	local porsi = math.clamp((x - rel.AbsolutePosition.X) / math.max(rel.AbsoluteSize.X, 1), 0, 1)
 	local baru = math.floor((0.5 + porsi * 1.5) * 10 + 0.5) / 10
-	if baru ~= state.skala then
-		state.skala = baru
+	if baru ~= state().skala then
+		cfgUbah().skala = baru
 		catSlider()
-		ulangApi()
 	end
 end
 
@@ -954,7 +1209,7 @@ end)
 
 ---------------------------------------------------------------- WELCOME
 local function welcome()
-	local aksen = WARNA[state.warna][2]
+	local aksen = WARNA[diri.warna][2]
 	local lewati = false
 
 	local layar = buat("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = rgb(8, 9, 16),
@@ -1019,17 +1274,18 @@ end
 local function unload()
 	for _, c in ipairs(koneksi) do c:Disconnect() end
 	table.clear(koneksi)
-	for grup in pairs(hidden) do pulihkan(grup) end
-
-	local char = player.Character
-	if char then
-		for sisi in pairs(KAKI) do
-			local kaki = char:FindFirstChild("BY200_Kaki" .. sisi)
-			if kaki then kaki:Destroy() end
+	for _, c in pairs(catatan) do
+		if c.char then
+			for _, simpan in pairs(c.simpan) do pulihkan(simpan) end
+			for sisi in pairs(KAKI) do
+				local kaki = c.char:FindFirstChild("BY200_Kaki" .. sisi)
+				if kaki then kaki:Destroy() end
+			end
+			local head = c.char:FindFirstChild("Head")
+			if head then hapusApi(head) end
 		end
-		local head = char:FindFirstChild("Head")
-		if head then hapusApi(head) end
 	end
+	table.clear(catatan)
 
 	gui:Destroy()
 	env.BY200_Unload = nil
