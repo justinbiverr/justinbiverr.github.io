@@ -3,9 +3,11 @@
 -- Creator: BIVERR
 --
 -- PANDUAN REVISI (cari tulisannya pakai Ctrl+F):
---   ganti tema warna ....... NAMA_TEMA
---   warna api .............. local WARNA
---   api di luar border ..... API_BORDER
+--   tema default ........... NAMA_TEMA
+--   warna tema ............. DAFTAR_TEMA
+--   warna api Deathwalker .. local WARNA   (tidak ikut tema)
+--   api pinggir panel ...... API DI LUAR BORDER
+--   menu Settings baru ..... tambahMenu
 --   item Larp accessories .. DAFTAR_ITEM
 --   kartu efek ............. DAFTAR_EFEK
 --   header ................. -- header
@@ -23,7 +25,8 @@ local player = Players.LocalPlayer
 
 -- buang panel dari execute sebelumnya
 local env = (getgenv and getgenv()) or _G
-if env.BY200_Unload then pcall(env.BY200_Unload) end
+if env.BY1_Unload then pcall(env.BY1_Unload) end
+if env["BY" .. "200_Unload"] then pcall(env["BY" .. "200_Unload"]) end -- tutup panel versi lama
 
 local koneksi = {}
 local function sambung(sinyal, fungsi)
@@ -34,13 +37,12 @@ end
 local NAMA_PANEL = "#1"
 local NAMA_CREATOR = "BIVERR"
 local CREATOR_USERID = 0 -- isi UserId Roblox creator biar foto avatarnya muncul
-local VERSI = "v3.1"
+local VERSI = "v3.2"
 local TOMBOL_PANEL = Enum.KeyCode.RightShift -- buka / tutup panel di PC
 local LINK_DISCORD = "https://discord.gg/MPExPjvFYa"
 local IKON_DISCORD = 0 -- isi ID asset gambar ikon Discord (angka saja)
 local KAKI_SIZE = 1
 local KAKI_TEXTURE = 101851254
-local API_TEXTURE = 7673945261
 
 local KAKI = {
 	Kiri = { mesh = 101851582, r6 = "Left Leg", r15 = { "LeftUpperLeg", "LeftLowerLeg", "LeftFoot" } },
@@ -49,23 +51,54 @@ local KAKI = {
 
 local rgb = Color3.fromRGB
 
--- TEMA PANEL: "Malam", "Sakura", atau "Arang"
-local NAMA_TEMA = "Malam"
+-- TEMA PANEL: "Chrome" (purple silver), "Malam", "Sakura", atau "Arang"
+-- Bisa juga diganti langsung dari tombol gear (Settings) di panel
+local NAMA_TEMA = "Chrome"
 local DAFTAR_TEMA = {
+	-- aksen = warna sorot, chrome = kilap logam tombol aktif, api = api pinggir panel (luar, tengah, inti)
+	Chrome = { atas = rgb(46, 40, 66), latar = rgb(17, 15, 26), dalam = rgb(11, 10, 18), kartu = rgb(40, 35, 58),
+		tepi = rgb(104, 94, 140), mati = rgb(58, 52, 82), utama = rgb(124, 82, 220), redup = rgb(188, 182, 208),
+		aksen = rgb(188, 160, 255),
+		chrome = { rgb(232, 230, 244), rgb(170, 138, 255), rgb(252, 252, 255), rgb(150, 116, 232), rgb(212, 208, 230) },
+		api = { rgb(104, 36, 222), rgb(174, 112, 255), rgb(240, 236, 255) } },
 	Malam = { atas = rgb(24, 27, 42), latar = rgb(13, 14, 23), dalam = rgb(9, 10, 17), kartu = rgb(29, 32, 50),
-		tepi = rgb(54, 60, 90), mati = rgb(44, 48, 70), utama = rgb(88, 101, 242), redup = rgb(172, 178, 200) },
+		tepi = rgb(54, 60, 90), mati = rgb(44, 48, 70), utama = rgb(88, 101, 242), redup = rgb(172, 178, 200),
+		aksen = rgb(134, 154, 255),
+		chrome = { rgb(196, 206, 255), rgb(120, 138, 250), rgb(228, 232, 255), rgb(112, 124, 238), rgb(180, 192, 255) },
+		api = { rgb(34, 46, 200), rgb(72, 132, 255), rgb(214, 240, 255) } },
 	Sakura = { atas = rgb(45, 26, 40), latar = rgb(24, 14, 24), dalam = rgb(17, 9, 17), kartu = rgb(52, 31, 47),
-		tepi = rgb(94, 58, 84), mati = rgb(70, 44, 64), utama = rgb(194, 58, 128), redup = rgb(205, 176, 194) },
+		tepi = rgb(94, 58, 84), mati = rgb(70, 44, 64), utama = rgb(194, 58, 128), redup = rgb(205, 176, 194),
+		aksen = rgb(255, 140, 196),
+		chrome = { rgb(255, 214, 234), rgb(245, 120, 184), rgb(255, 240, 248), rgb(230, 100, 166), rgb(255, 196, 224) },
+		api = { rgb(186, 30, 112), rgb(255, 108, 180), rgb(255, 232, 244) } },
 	Arang = { atas = rgb(30, 30, 32), latar = rgb(14, 14, 15), dalam = rgb(8, 8, 9), kartu = rgb(36, 36, 39),
-		tepi = rgb(66, 66, 72), mati = rgb(52, 52, 56), utama = rgb(90, 90, 102), redup = rgb(180, 180, 188) },
+		tepi = rgb(66, 66, 72), mati = rgb(52, 52, 56), utama = rgb(90, 90, 102), redup = rgb(180, 180, 188),
+		aksen = rgb(206, 208, 218),
+		chrome = { rgb(225, 227, 234), rgb(150, 153, 166), rgb(250, 250, 255), rgb(138, 140, 154), rgb(205, 207, 216) },
+		api = { rgb(92, 94, 110), rgb(176, 180, 196), rgb(250, 250, 255) } },
 }
-local TEMA = DAFTAR_TEMA[NAMA_TEMA] or DAFTAR_TEMA.Malam
 
--- API ANIMASI DI LUAR BORDER
-local API_BORDER = true -- false = dimatikan
-local API_BORDER_JUMLAH = 160 -- kecilkan (misal 90) kalau HP patah-patah
-local API_BORDER_BESAR = 1 -- 1.3 = lidah api lebih besar
-local API_BORDER_TEKSTUR = API_TEXTURE -- ID gambar api, bisa diganti
+-- setelan dari menu Settings, tersimpan otomatis kalau executor punya writefile
+local SETTING = { tema = NAMA_TEMA, api = "Penuh", tinggi = 1, warnaApi = "tema" }
+local simpanSetting
+do
+	local Http = game:GetService("HttpService")
+	local FILE = "BY1_setting.json"
+	pcall(function()
+		if isfile and isfile(FILE) then
+			for k, v in pairs(Http:JSONDecode(readfile(FILE))) do
+				if type(v) == type(SETTING[k]) then SETTING[k] = v end
+			end
+		end
+	end)
+	simpanSetting = function()
+		pcall(function()
+			if writefile then writefile(FILE, Http:JSONEncode(SETTING)) end
+		end)
+	end
+end
+if not DAFTAR_TEMA[SETTING.tema] then SETTING.tema = "Chrome" end
+local TEMA = DAFTAR_TEMA[SETTING.tema]
 
 local DAFTAR_ITEM = { -- { ID item, nama }, paling banyak 6
 	{ 10159600649, "8-Bit Royal Crown" },
@@ -133,7 +166,7 @@ local function nilaiSkala(humanoid, nama)
 end
 
 local function hapusApi(head)
-	for _, nama in ipairs({ "BY200_ApiKiri", "BY200_ApiKanan" }) do
+	for _, nama in ipairs({ "BY1_ApiKiri", "BY1_ApiKanan" }) do
 		local a = head:FindFirstChild(nama)
 		if a then a:Destroy() end
 	end
@@ -161,52 +194,55 @@ local function buatApi(head, nama, posisi, ukuran, w, tanda)
 		if flipbook then
 			p.FlipbookLayout = Enum.ParticleFlipbookLayout.Grid4x4
 			p.FlipbookMode = Enum.ParticleFlipbookMode.OneShot
+			-- lidah api selalu berdiri tegak, tidak muter-muter
+			pcall(function() p.Orientation = Enum.ParticleOrientation.FacingCameraWorldUp end)
 		end
 		for k, v in pairs(props) do p[k] = v end
 		p.Parent = a
 	end
 
-	-- lidah api: naik, memanjang, ujungnya meruncing
+	-- badan api: besar, agak tembus, warna luar
 	emitter(15105860974, true, {
 		Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, w[1]), ColorSequenceKeypoint.new(0.2, w[2]),
-			ColorSequenceKeypoint.new(0.55, w[3]), ColorSequenceKeypoint.new(1, w[4]),
+			ColorSequenceKeypoint.new(0, w[2]), ColorSequenceKeypoint.new(0.5, w[3]),
+			ColorSequenceKeypoint.new(1, w[4]),
 		}),
-		Size = ns({ 0, 0.2 * u, 0.2, 0.34 * u, 0.65, 0.18 * u, 1, 0 }),
-		Transparency = ns({ 0, 0.35, 0.15, 0, 0.7, 0.25, 1, 1 }),
-		Squash = ns({ 0, 0, 1, 1.1 }),
-		Lifetime = NumberRange.new(0.35, 0.6), Rate = 30,
-		Speed = NumberRange.new(0.7, 1.2), SpreadAngle = Vector2.new(8, 8),
-		Acceleration = Vector3.new(0, 2.2 * u, 0),
-		Rotation = NumberRange.new(-15, 15), RotSpeed = NumberRange.new(-20, 20),
-		Brightness = 4, LightEmission = 0.8, ZOffset = 0.2,
+		Size = ns({ 0, 0.3 * u, 0.25, 0.52 * u, 0.7, 0.26 * u, 1, 0 }),
+		Transparency = ns({ 0, 0.5, 0.15, 0.15, 0.7, 0.4, 1, 1 }),
+		Squash = ns({ 0, 0.2, 1, 1.3 }),
+		Lifetime = NumberRange.new(0.4, 0.6), Rate = 34,
+		Speed = NumberRange.new(0.9, 1.3), SpreadAngle = Vector2.new(4, 4),
+		Acceleration = Vector3.new(0, 3 * u, 0),
+		Brightness = 4, LightEmission = 0.85, ZOffset = 0.1,
 	})
-	-- inti terang di pangkal
+	-- lidah terang di tengah: kecil, cepat, runcing
+	emitter(15105860974, true, {
+		Color = ColorSequence.new(w[1], w[2]),
+		Size = ns({ 0, 0.22 * u, 0.3, 0.3 * u, 1, 0 }),
+		Transparency = ns({ 0, 0.2, 0.2, 0, 0.7, 0.2, 1, 1 }),
+		Squash = ns({ 0, 0.3, 1, 1.5 }),
+		Lifetime = NumberRange.new(0.25, 0.4), Rate = 40,
+		Speed = NumberRange.new(1, 1.4), SpreadAngle = Vector2.new(3, 3),
+		Acceleration = Vector3.new(0, 2.5 * u, 0),
+		Brightness = 6, LightEmission = 1, ZOffset = 0.3,
+	})
+	-- pijar di pangkal (mata)
 	emitter(1075864321, false, {
 		Color = ColorSequence.new(w[1], w[2]),
-		Size = ns({ 0, 0.22 * u, 1, 0.08 * u }),
-		Transparency = ns({ 0, 1, 0.3, 0.35, 1, 1 }),
-		Lifetime = NumberRange.new(0.25, 0.35), Rate = 14,
+		Size = ns({ 0, 0.26 * u, 1, 0.1 * u }),
+		Transparency = ns({ 0, 1, 0.3, 0.25, 1, 1 }),
+		Lifetime = NumberRange.new(0.25, 0.35), Rate = 16,
 		Speed = NumberRange.new(0.2), Rotation = NumberRange.new(-180, 180),
-		Brightness = 5, LightEmission = 1, ZOffset = 0.3,
-	})
-	-- asap tipis di atas api
-	emitter(13008153944, true, {
-		Color = ColorSequence.new(w[4], Color3.fromRGB(60, 60, 60)),
-		Size = ns({ 0, 0.12 * u, 1, 0.45 * u }),
-		Transparency = ns({ 0, 1, 0.35, 0.7, 1, 1 }),
-		Lifetime = NumberRange.new(0.6, 0.9), Rate = 8,
-		Speed = NumberRange.new(1.2, 1.6), SpreadAngle = Vector2.new(10, 10),
-		Rotation = NumberRange.new(-180, 180), LightEmission = 0, ZOffset = -0.5,
+		Brightness = 5, LightEmission = 1, ZOffset = 0.4,
 	})
 	-- bara kecil yang loncat
 	emitter(16879804431, false, {
 		Color = ColorSequence.new(w[1], w[3]),
-		Size = ns({ 0, 0, 0.25, 0.07 * u, 1, 0 }),
+		Size = ns({ 0, 0, 0.25, 0.08 * u, 1, 0 }),
 		Transparency = ns({ 0, 0, 1, 1 }),
-		Lifetime = NumberRange.new(0.4, 0.8), Rate = 6,
-		Speed = NumberRange.new(1, 2), SpreadAngle = Vector2.new(25, 25),
-		Acceleration = Vector3.new(0, 1.5, 0), Rotation = NumberRange.new(-180, 180),
+		Lifetime = NumberRange.new(0.4, 0.8), Rate = 9,
+		Speed = NumberRange.new(1.2, 2.4), SpreadAngle = Vector2.new(20, 20),
+		Acceleration = Vector3.new(0, 1.8, 0), Rotation = NumberRange.new(-180, 180),
 		Brightness = 5, LightEmission = 1, ZOffset = 0.5,
 	})
 	a.Parent = head
@@ -239,19 +275,19 @@ local function updateKepala(char, humanoid, cfg, simpan)
 	local hs = nilaiSkala(humanoid, "HeadScale")
 	local ukuran = cfg.skala * hs
 	local tanda = cfg.warna .. ":" .. ukuran
-	local lama = head:FindFirstChild("BY200_ApiKiri")
+	local lama = head:FindFirstChild("BY1_ApiKiri")
 	if lama then
 		if lama:GetAttribute("Tanda") == tanda then return end
 		hapusApi(head) -- warna atau ukuran berubah, buat ulang
 	end
 	local w = WARNA[cfg.warna]
-	buatApi(head, "BY200_ApiKiri", posLeher + Vector3.new(-0.185, 0.469, -0.227) * hs, ukuran, w, tanda)
-	buatApi(head, "BY200_ApiKanan", posLeher + Vector3.new(0.185, 0.469, -0.227) * hs, ukuran, w, tanda)
+	buatApi(head, "BY1_ApiKiri", posLeher + Vector3.new(-0.185, 0.469, -0.227) * hs, ukuran, w, tanda)
+	buatApi(head, "BY1_ApiKanan", posLeher + Vector3.new(0.185, 0.469, -0.227) * hs, ukuran, w, tanda)
 end
 
 local function updateKaki(char, humanoid, sisi, cfg, simpan)
 	local info = KAKI[sisi]
-	local nama = "BY200_Kaki" .. sisi
+	local nama = "BY1_Kaki" .. sisi
 	local kaki = char:FindFirstChild(nama)
 
 	if not cfg[sisi] then
@@ -426,7 +462,7 @@ local function bersihkan(rig, c)
 	for _, simpan in pairs(c.simpan) do pulihkan(simpan) end
 	for obj in pairs(c.efekMati) do obj.Enabled = true end
 	for sisi in pairs(KAKI) do
-		local kaki = rig:FindFirstChild("BY200_Kaki" .. sisi)
+		local kaki = rig:FindFirstChild("BY1_Kaki" .. sisi)
 		if kaki then kaki:Destroy() end
 	end
 	local head = rig:FindFirstChild("Head")
@@ -472,7 +508,7 @@ sambung(Players.PlayerRemoving, function(p)
 	end
 end)
 
-RunService:BindToRenderStep("BY200_Evade", Enum.RenderPriority.Last.Value + 1, function()
+RunService:BindToRenderStep("BY1_Evade", Enum.RenderPriority.Last.Value + 1, function()
 	if not folderEvade() then return end
 	for _, c in pairs(catatan) do
 		for _, simpan in pairs(c.simpan) do
@@ -567,14 +603,44 @@ local function fotoAvatar(induk, userId, radius)
 	return foto
 end
 
--- semua yang warnanya ikut warna api
-local daftarWarna = {}
-local function ikutWarna(o, prop)
-	table.insert(daftarWarna, { o, prop })
+-- dua hal yang warnanya TERPISAH: tema panel, dan api Deathwalker
+local daftarAksen, daftarApi, daftarChrome, saatGantiTema = {}, {}, {}, {}
+local function ikutTema(o, prop)
+	o[prop] = TEMA.aksen
+	table.insert(daftarAksen, { o, prop })
+end
+local function ikutApi(o, prop)
+	table.insert(daftarApi, { o, prop })
+end
+
+local function urutan(warna)
+	local k = {}
+	for i, w in ipairs(warna) do table.insert(k, ColorSequenceKeypoint.new((i - 1) / (#warna - 1), w)) end
+	return ColorSequence.new(k)
+end
+
+-- nyala = kilap chrome tema, mati = warna biasa
+local POLOS = ColorSequence.new(rgb(255, 255, 255), rgb(214, 214, 224))
+local berkilap = setmetatable({}, { __mode = "k" })
+local function isiChrome(o, nyala, warnaMati)
+	local g = o:FindFirstChildOfClass("UIGradient") or buat("UIGradient", {}, o)
+	g.Rotation = nyala and 30 or 90
+	g.Color = nyala and urutan(TEMA.chrome) or POLOS
+	if not berkilap[g] then -- pantulan cahaya yang geser pelan
+		berkilap[g] = true
+		g.Offset = Vector2.new(-0.22, 0)
+		ulang(g, 2.6, { Offset = Vector2.new(0.22, 0) }, true)
+	end
+	halus(o, { BackgroundColor3 = nyala and PUTIH or warnaMati })
+end
+local function chrome(o) -- selalu chrome
+	o.BackgroundColor3 = PUTIH
+	isiChrome(o, true)
+	table.insert(daftarChrome, o)
 end
 
 ---------------------------------------------------------------- PANEL
-local gui = buat("ScreenGui", { Name = "PanelBY200", ResetOnSpawn = false, DisplayOrder = 50,
+local gui = buat("ScreenGui", { Name = "Panel by #1", ResetOnSpawn = false, DisplayOrder = 50,
 	IgnoreGuiInset = true, ZIndexBehavior = Enum.ZIndexBehavior.Sibling }, player:WaitForChild("PlayerGui"))
 
 local panel = buat("Frame", {
@@ -588,140 +654,189 @@ local skalaPanel = buat("UIScale", {}, panel)
 
 -- glow luar + garis tepi cahaya yang berputar
 for _, g in ipairs({ { 8, 0.84 }, { 16, 0.93 } }) do
-	ikutWarna(tepi(kotak(panel, 0, 0, LEBAR, TINGGI, nil, 26), PUTIH, g[1], g[2]), "Color")
+	ikutTema(tepi(kotak(panel, 0, 0, LEBAR, TINGGI, nil, 26), PUTIH, g[1], g[2]), "Color")
 end
 local kilau = buat("UIGradient", {}, tepi(panel, PUTIH, 3))
 putar(kilau, 5)
 
 ---------------------------------------------------------------- API DI LUAR BORDER
--- lapisannya di belakang panel, jadi api cuma kelihatan di luar tepinya
-if API_BORDER then
+-- Tiap lidah api = rantai kapsul yang makin ke ujung makin lancip dan meliuk ke atas.
+-- 4 lapis (hawa, luar, tengah, inti) digabung di CanvasGroup masing-masing supaya menyatu
+-- jadi satu nyala, bukan tumpukan gambar acak. Tidak butuh ID tekstur.
+local susunApi -- dipakai juga oleh menu Settings
+do
+	local RUANG, ATAP = 100, 170 -- tempat di kiri-kanan dan atas panel buat api
+	local API_ASLI = { rgb(214, 42, 8), rgb(255, 138, 20), rgb(255, 236, 150) }
+	local LAPIS = { -- hawa panas, luar, tengah, inti (warna = urutan warna api tema)
+		{ warna = 1, tembus = 0.74, tinggi = 0.95, lebar = 1.55, ruas = 4, pinggir = 20 },
+		{ warna = 1, tembus = 0.2, tinggi = 1, lebar = 1, ruas = 7, pinggir = 9 },
+		{ warna = 2, tembus = 0.05, tinggi = 0.7, lebar = 0.68, ruas = 5, pinggir = 5 },
+		{ warna = 3, tembus = 0, tinggi = 0.44, lebar = 0.38, ruas = 3, pinggir = 2 },
+	}
+	local acak = Random.new()
+	local lidah, lepasan, bara = {}, {}, {}
+	local sisa = 0
+
+	-- lapisannya di belakang panel, jadi api cuma kelihatan di luar tepinya
 	local wadah = buat("Frame", { Name = "ApiBorder", Size = UDim2.fromOffset(LEBAR, TINGGI),
 		AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, Visible = false, ZIndex = 0 }, gui)
 	local skalaApi = buat("UIScale", {}, wadah)
-	local acak = Random.new()
-	local keliling = 2 * (LEBAR + TINGGI)
 
-	-- 4 lapisan: pijar (cahaya di tepi), lidah api, inti terang, bara terbang
-	local LAPIS = {
-		pijar = { porsi = 0.2, z = 1, lebar = { 46, 70 }, panjang = 1.3, hidup = { 0.6, 1.1 }, naik = { 8, 20 }, dasar = 0.55 },
-		lidah = { porsi = 0.45, z = 2, lebar = { 22, 40 }, panjang = 2.1, hidup = { 0.5, 1 }, naik = { 30, 65 }, dasar = 0.1 },
-		inti = { porsi = 0.2, z = 3, lebar = { 14, 24 }, panjang = 1.7, hidup = { 0.3, 0.6 }, naik = { 18, 40 }, dasar = 0 },
-		bara = { porsi = 0.15, z = 4, lebar = { 2, 4 }, panjang = 1.6, hidup = { 0.8, 1.6 }, naik = { 45, 90 }, dasar = 0 },
-	}
-	local partikel = {}
-
-	local function lahir(api)
-		local L = api.lapis
-		local d = acak:NextNumber(0, keliling)
-		local x, y, nx, ny
-		if d < LEBAR then -- atas
-			x, y, nx, ny = d, 0, 0, -1
-		elseif d < LEBAR + TINGGI then -- kanan
-			x, y, nx, ny = LEBAR, d - LEBAR, 1, 0
-		elseif d < 2 * LEBAR + TINGGI then -- bawah
-			x, y, nx, ny = d - LEBAR - TINGGI, TINGGI, 0, 1
-		else -- kiri
-			x, y, nx, ny = 0, d - 2 * LEBAR - TINGGI, -1, 0
-		end
-		-- ikuti lengkungan sudut panel
-		local cx, cy = math.clamp(x, 26, LEBAR - 26), math.clamp(y, 26, TINGGI - 26)
-		if cx ~= x and cy ~= y then
-			local arah = Vector2.new(x - cx, y - cy).Unit
-			x, y = cx + arah.X * 26, cy + arah.Y * 26
-		end
-
-		local kuat = ny < 0 and 1 or ny > 0 and 0.55 or 0.75 -- paling tinggi di atas
-		local dorong = api.jenis == "pijar" and 3 or acak:NextNumber(6, 18)
-		api.x, api.y = x, y
-		api.vx = nx * dorong
-		api.vy = ny > 0 and dorong or -acak:NextNumber(L.naik[1], L.naik[2]) * kuat
-		api.umur = 0
-		api.hidup = acak:NextNumber(L.hidup[1], L.hidup[2])
-		api.lebar = acak:NextNumber(L.lebar[1], L.lebar[2]) * kuat * API_BORDER_BESAR
-		api.fase = acak:NextNumber(0, 100)
+	local grup = {}
+	for i, L in ipairs(LAPIS) do
+		grup[i] = buat("CanvasGroup", { Position = UDim2.fromOffset(-RUANG, -ATAP),
+			Size = UDim2.fromOffset(LEBAR + RUANG * 2, TINGGI + ATAP * 2), BackgroundTransparency = 1,
+			BorderSizePixel = 0, GroupTransparency = L.tembus, ZIndex = i }, wadah)
+		-- pinggiran menyala yang jadi pangkal semua lidah api
+		local p = L.pinggir
+		kotak(grup[i], RUANG - p, ATAP - p, LEBAR + p * 2, TINGGI + p * 2, PUTIH, 26 + p)
 	end
 
-	for jenis, L in pairs(LAPIS) do
-		for _ = 1, math.floor(API_BORDER_JUMLAH * L.porsi) do
-			local f
-			if jenis == "bara" then
-				f = buat("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), BorderSizePixel = 0, ZIndex = L.z }, wadah)
-				bulat(f, 2)
-			else
-				f = buat("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0.65), BackgroundTransparency = 1,
-					Image = url(API_BORDER_TEKSTUR), ZIndex = L.z }, wadah)
+	local function kapsul(induk, z)
+		local f = buat("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), BorderSizePixel = 0,
+			BackgroundColor3 = PUTIH, ZIndex = z or 1 }, induk)
+		buat("UICorner", { CornerRadius = UDim.new(0.5, 0) }, f)
+		return f
+	end
+
+	local function taruh(f, ax, ay, bx, by, tebal)
+		local dx, dy = bx - ax, by - ay
+		f.Size = UDim2.fromOffset(math.sqrt(dx * dx + dy * dy) + tebal * 0.8, tebal)
+		f.Position = UDim2.fromOffset((ax + bx) / 2 + RUANG, (ay + by) / 2 + ATAP)
+		f.Rotation = math.deg(math.atan2(dy, dx))
+	end
+
+	local function tambahLidah(x, y, dx, dy, tinggi, lebar)
+		local panjang = math.sqrt(dx * dx + dy * dy)
+		local l = { x = x, y = y, dx = dx / panjang, dy = dy / panjang, h = tinggi, w = lebar,
+			fase = acak:NextNumber(0, 100), ruas = {} }
+		for i, L in ipairs(LAPIS) do
+			l.ruas[i] = {}
+			for j = 1, L.ruas do l.ruas[i][j] = kapsul(grup[i]) end
+		end
+		table.insert(lidah, l)
+	end
+
+	-- percikan lidah api yang lepas dari ujung
+	local function lahirLepasan(a)
+		local l = lidah[acak:NextInteger(1, #lidah)]
+		local jauh = l.h * SETTING.tinggi * acak:NextNumber(0.6, 0.95)
+		a.x, a.y = l.x + l.dx * jauh, l.y + l.dy * jauh
+		a.vx, a.vy = l.dx * 25 + acak:NextNumber(-12, 12), -acak:NextNumber(55, 105)
+		a.umur, a.hidup = 0, acak:NextNumber(0.3, 0.65)
+		a.w, a.fase = acak:NextNumber(6, 13), acak:NextNumber(0, 100)
+	end
+
+	local function lahirBara(a)
+		local l = lidah[acak:NextInteger(1, #lidah)]
+		a.x, a.y = l.x + acak:NextNumber(-10, 10), l.y + l.dy * l.h * 0.4
+		a.vx, a.vy = l.dx * 35 + acak:NextNumber(-20, 20), -acak:NextNumber(45, 95)
+		a.umur, a.hidup = 0, acak:NextNumber(0.7, 1.5)
+		a.fase = acak:NextNumber(0, 100)
+	end
+
+	susunApi = function()
+		for _, l in ipairs(lidah) do
+			for _, r in ipairs(l.ruas) do
+				for _, f in ipairs(r) do f:Destroy() end
 			end
-			local api = { f = f, jenis = jenis, lapis = L }
-			-- lidah & inti pakai animasi api (flipbook 4x4) dari file contoh
-			if jenis == "lidah" or jenis == "inti" then
-				f.Image = url(15105860974)
-				f.ImageRectSize = Vector2.new(256, 256)
-				api.flip = true
-			end
-			lahir(api)
-			api.umur = acak:NextNumber(0, api.hidup) -- biar tidak muncul barengan
-			table.insert(partikel, api)
+		end
+		for _, a in ipairs(lepasan) do a.luar:Destroy() a.dalam:Destroy() end
+		for _, a in ipairs(bara) do a.f:Destroy() end
+		table.clear(lidah)
+		table.clear(lepasan)
+		table.clear(bara)
+		if SETTING.api == "Mati" then return end
+		local jarak = SETTING.api == "Ringan" and 1.6 or 1
+
+		-- tepi atas: paling tinggi, di sudut miring keluar
+		local n = math.floor((LEBAR - 44) / (23 * jarak))
+		for i = 0, n do
+			local x = 22 + (LEBAR - 44) * i / n + acak:NextNumber(-5, 5)
+			local miring = ((x - LEBAR / 2) / (LEBAR / 2)) ^ 3 * 0.5
+			local tinggi = acak:NextNumber(48, 72) * (i % 4 == 1 and 1.35 or 1)
+			tambahLidah(x, 8, miring, -1, tinggi, acak:NextNumber(36, 48) * math.sqrt(jarak))
+		end
+		-- sisi kiri & kanan: menjilat ke atas
+		local m = math.floor((TINGGI - 70) / (32 * jarak))
+		for i = 0, m do
+			local y = 40 + (TINGGI - 70) * i / m
+			tambahLidah(8, y + acak:NextNumber(-6, 6), -0.55, -1, acak:NextNumber(42, 66), acak:NextNumber(28, 36))
+			tambahLidah(LEBAR - 8, y + acak:NextNumber(-6, 6), 0.55, -1, acak:NextNumber(42, 66), acak:NextNumber(28, 36))
+		end
+
+		for _ = 1, math.floor(16 / jarak) do
+			local a = { luar = kapsul(grup[2]), dalam = kapsul(grup[3]) }
+			lahirLepasan(a)
+			a.umur = acak:NextNumber(0, a.hidup)
+			table.insert(lepasan, a)
+		end
+		for _ = 1, math.floor(26 / jarak) do
+			local a = { f = kapsul(wadah, 6) }
+			lahirBara(a)
+			a.umur = acak:NextNumber(0, a.hidup)
+			table.insert(bara, a)
 		end
 	end
 
 	sambung(RunService.RenderStepped, function(dt)
-		wadah.Visible = panel.Visible
-		if not panel.Visible then return end
+		local tampak = panel.Visible and SETTING.api ~= "Mati"
+		wadah.Visible = tampak
+		if not tampak then return end
 		wadah.Position = panel.Position
 		skalaApi.Scale = skalaPanel.Scale
 
-		local w = WARNA[state().warna] -- ikut warna api yang dipilih
+		-- bentuk api dihitung 30x per detik biar ringan di HP
+		sisa += dt
+		if sisa < 1 / 30 then return end
+		local langkah = math.min(sisa, 0.1)
+		sisa = 0
 		local t = os.clock()
-		for _, api in ipairs(partikel) do
-			api.umur += dt
-			if api.umur >= api.hidup then lahir(api) end
-			local q = api.umur / api.hidup
-			local jenis, L = api.jenis, api.lapis
+		local warna = SETTING.warnaApi == "asli" and API_ASLI or TEMA.api
+		for i, g in ipairs(grup) do g.GroupColor3 = warna[LAPIS[i].warna] end
 
-			-- goyangan acak halus (turbulensi) + udara panas mendorong ke atas
-			local goyang = math.noise(api.fase, t * 2.2, api.y * 0.02)
-			local kedip = math.noise(t * 6, api.fase)
-			if jenis ~= "pijar" then api.vy -= 45 * dt end
-			local vx = api.vx + goyang * (jenis == "bara" and 130 or 60)
-			api.x += vx * dt
-			api.y += api.vy * dt
-
-			local lebar = api.lebar * (1 - q * 0.65)
-			local tinggi = lebar * L.panjang * (1 + kedip * 0.6)
-			api.f.Size = UDim2.fromOffset(lebar, tinggi)
-			api.f.Position = UDim2.fromOffset(api.x, api.y)
-			api.f.Rotation = math.clamp(math.deg(math.atan2(vx, math.max(math.abs(api.vy), 1))), -35, 35)
-
-			-- muncul cepat, padam pelan
-			local hilang = q < 0.15 and 1 - q / 0.15 or ((q - 0.15) / 0.85) ^ 1.6
-			local tembus = math.clamp(L.dasar + (1 - L.dasar) * hilang, 0, 1)
-
-			if api.flip then
-				local n = math.min(15, math.floor(q * 16))
-				api.f.ImageRectOffset = Vector2.new(n % 4, math.floor(n / 4)) * 256
+		for _, l in ipairs(lidah) do
+			local denyut = math.clamp(0.95 + math.noise(l.fase, t * 2.6) * 0.9 + math.noise(t * 6, l.fase) * 0.35, 0.6, 1.4)
+			local tinggi = math.min(l.h * denyut * SETTING.tinggi, ATAP - 10)
+			local lebar = l.w * (0.95 + math.noise(l.fase * 2, t * 3) * 0.35)
+			for i, L in ipairs(LAPIS) do
+				local ax, ay = l.x, l.y
+				for j, f in ipairs(l.ruas[i]) do
+					local s = j / L.ruas * L.tinggi -- posisi di sepanjang lidah
+					-- liukan yang merambat dari pangkal ke ujung, sama untuk ketiga lapis
+					local liuk = (math.sin(l.fase + s * 5 - t * 8) * 0.22 + math.noise(l.fase, s * 2.5 - t * 3) * 0.45) * lebar * s
+					local bx = l.x + l.dx * tinggi * s - l.dy * liuk
+					local by = l.y + l.dy * tinggi * s + l.dx * liuk
+					taruh(f, ax, ay, bx, by, math.max(lebar * L.lebar * (1 - (j - 0.5) / L.ruas) ^ 0.8, 2))
+					ax, ay = bx, by
+				end
 			end
+		end
 
-			local warna
-			if jenis == "inti" then
-				warna = w[1]:Lerp(w[2], q)
-			elseif jenis == "bara" then
-				warna = w[1]:Lerp(w[3], q)
-			elseif jenis == "pijar" then
-				warna = w[3]:Lerp(w[4], q)
-			elseif q < 0.4 then
-				warna = w[2]:Lerp(w[3], q / 0.4)
-			else
-				warna = w[3]:Lerp(w[4], (q - 0.4) / 0.6)
-			end
+		for _, a in ipairs(lepasan) do
+			a.umur += langkah
+			if a.umur >= a.hidup then lahirLepasan(a) end
+			local q = a.umur / a.hidup
+			local vx = a.vx + math.sin(a.fase + t * 9) * 26
+			a.x += vx * langkah
+			a.y += a.vy * langkah
+			local w = a.w * (1 - q)
+			local ex, ey = vx * 0.09, a.vy * 0.09
+			taruh(a.luar, a.x, a.y, a.x + ex * (1 - q), a.y + ey * (1 - q), math.max(w, 1))
+			taruh(a.dalam, a.x, a.y, a.x + ex * 0.4, a.y + ey * 0.4, math.max(w * 0.5, 1))
+		end
 
-			if jenis == "bara" then
-				api.f.BackgroundColor3 = warna
-				api.f.BackgroundTransparency = tembus
-			else
-				api.f.ImageColor3 = warna
-				api.f.ImageTransparency = tembus
-			end
+		for _, a in ipairs(bara) do
+			a.umur += langkah
+			if a.umur >= a.hidup then lahirBara(a) end
+			local q = a.umur / a.hidup
+			a.x += (a.vx + math.sin(a.fase + t * 5) * 30) * langkah
+			a.y += a.vy * langkah
+			local besar = 3.5 * (1 - q) + 1
+			a.f.Size = UDim2.fromOffset(besar, besar * 1.6)
+			a.f.Position = UDim2.fromOffset(a.x, a.y)
+			a.f.BackgroundColor3 = warna[3]:Lerp(warna[2], q)
+			a.f.BackgroundTransparency = q * q
 		end
 	end)
 end
@@ -730,32 +845,63 @@ end
 local kepala = buat("Frame", { Size = UDim2.new(1, 0, 0, 64), BackgroundTransparency = 1, Active = true }, panel)
 do
 	local lencana = kotak(kepala, 16, 12, 40, 40, PUTIH, 12)
-	ikutWarna(lencana, "BackgroundColor3")
+	chrome(lencana)
 	tulisan(lencana, NAMA_PANEL, 0, 0, 40, 40, 15, HITAM, Enum.Font.GothamBlack, TENGAH)
-	tulisan(kepala, NAMA_CREATOR, 66, 12, 200, 22, 16, PUTIH, Enum.Font.Michroma)
-	tulisan(kepala, VERSI, 66, 36, 200, 14, 12, REDUP)
+	tulisan(kepala, NAMA_CREATOR, 66, 12, 136, 22, 16, PUTIH, Enum.Font.Michroma)
+	tulisan(kepala, VERSI, 66, 36, 136, 14, 12, REDUP)
 	kotak(kepala, 16, 63, 708, 1, TEPI)
 end
 local kecilkan = tombol(kepala, 626, 10, 44, 44, "–", KARTU, 14)
 local keluar = tombol(kepala, 680, 10, 44, 44, "X", rgb(74, 32, 48), 14)
 
--- tab (kotak sorot meluncur)
+-- tab (kotak sorot meluncur) + tombol gear terpisah di kanan Creator
 local TAB = { { "Avatar Panel", 4, 140 }, { "Evade", 148, 84 }, { "Creator", 236, 96 } }
+local TAB_SETTING = 4
 local halaman, tabList, tabAktif = {}, {}, 1
-local barTab = kotak(kepala, 278, 6, 336, 52, DALAM, 16)
+local barTab = kotak(kepala, 214, 6, 336, 52, DALAM, 16)
 local sorot = kotak(barTab, 4, 4, 140, 44, PUTIH, 12)
-ikutWarna(sorot, "BackgroundColor3")
+chrome(sorot)
+
+local gear, catTab
+do
+gear = tombol(kepala, 560, 6, 52, 52, "", DALAM, 16)
+tepi(gear, TEPI, 1)
+local ikonGear = kotak(gear, 12, 12, 28, 28, nil, nil, 3)
+local gigi, lubang = {}, nil
+for i = 0, 3 do
+	local g = kotak(ikonGear, 14, 14, 6, 26, REDUP, 2, 3)
+	g.AnchorPoint, g.Rotation = Vector2.new(0.5, 0.5), i * 45
+	table.insert(gigi, g)
+end
+do
+	local badanGear = kotak(ikonGear, 14, 14, 20, 20, REDUP, 10, 4)
+	badanGear.AnchorPoint = Vector2.new(0.5, 0.5)
+	table.insert(gigi, badanGear)
+	lubang = kotak(ikonGear, 14, 14, 8, 8, DALAM, 4, 5)
+	lubang.AnchorPoint = Vector2.new(0.5, 0.5)
+end
+
+function catTab()
+	for i, b in ipairs(tabList) do halus(b, { TextColor3 = i == tabAktif and HITAM or REDUP }) end
+	local diSetting = tabAktif == TAB_SETTING
+	sorot.Visible = not diSetting
+	isiChrome(gear, diSetting, DALAM)
+	for _, g in ipairs(gigi) do halus(g, { BackgroundColor3 = diSetting and HITAM or REDUP }) end
+	halus(lubang, { BackgroundColor3 = diSetting and TEMA.chrome[1] or DALAM })
+	halus(ikonGear, { Rotation = diSetting and 90 or 0 }, 0.45, Enum.EasingStyle.Back)
+end
+end
 
 local function bukaTab(n)
 	tabAktif = n
-	for i, h in ipairs(halaman) do
-		h.Visible = i == n
-		halus(tabList[i], { TextColor3 = i == n and HITAM or REDUP })
-	end
+	for i, h in ipairs(halaman) do h.Visible = i == n end
 	halaman[n].Position = UDim2.fromOffset(0, 86)
 	halus(halaman[n], { Position = UDim2.fromOffset(0, 64) }, 0.3)
-	halus(sorot, { Position = UDim2.fromOffset(TAB[n][2], 4), Size = UDim2.fromOffset(TAB[n][3], 44) },
-		0.35, Enum.EasingStyle.Back)
+	if TAB[n] then
+		halus(sorot, { Position = UDim2.fromOffset(TAB[n][2], 4), Size = UDim2.fromOffset(TAB[n][3], 44) },
+			0.35, Enum.EasingStyle.Back)
+	end
+	catTab()
 end
 
 for i, t in ipairs(TAB) do
@@ -764,6 +910,9 @@ for i, t in ipairs(TAB) do
 	tabList[i] = tombol(barTab, t[2], 4, t[3], 44, t[1])
 	tabList[i].Activated:Connect(function() bukaTab(i) end)
 end
+halaman[TAB_SETTING] = kotak(panel, 0, 64, LEBAR, TINGGI - 64)
+halaman[TAB_SETTING].Visible = false
+gear.Activated:Connect(function() bukaTab(TAB_SETTING) end)
 
 -- notifikasi kecil di bawah panel
 local toast = buat("TextLabel", { Position = UDim2.fromOffset(LEBAR / 2 - 150, TINGGI + 12),
@@ -795,21 +944,23 @@ local titikCincin = {}
 for i = 1, 20 do
 	titikCincin[i] = kotak(panggung, 0, 0, 5, 5, PUTIH, 3)
 	titikCincin[i].AnchorPoint = Vector2.new(0.5, 0.5)
-	ikutWarna(titikCincin[i], "BackgroundColor3")
+	ikutTema(titikCincin[i], "BackgroundColor3")
 end
 
 for i, x in ipairs({ 20, 46, 70, 98, 122, 150, 176, 204, 220 }) do
 	local e = kotak(panggung, x, 270, 4, 4, PUTIH, 2)
-	ikutWarna(e, "BackgroundColor3")
+	ikutTema(e, "BackgroundColor3")
 	ulang(e, 2 + ((i - 1) % 4) * 0.5, { Position = UDim2.fromOffset(x, 30), BackgroundTransparency = 1 },
 		false, (i * 0.37) % 1.9, Enum.EasingStyle.Linear)
 end
 
-local bayangan = kotak(panggung, 0, 0, 92, 14, rgb(40, 44, 68), 7)
+local bayangan, badan, colek, kakiMini, kepalaMini, garisMini, wajah, apiMini, reaksi, gerakMini
+do
+bayangan = kotak(panggung, 0, 0, 92, 14, rgb(40, 44, 68), 7)
 bayangan.AnchorPoint = Vector2.new(0.5, 0.5)
 bayangan.Position = UDim2.fromOffset(120, 232)
 
-local badan = kotak(panggung, 0, -10, 240, 260, nil, nil, 2)
+badan = kotak(panggung, 0, -10, 240, 260, nil, nil, 2)
 local KULIT = rgb(240, 196, 164)
 
 local torso = kotak(badan, 120, 128, 64, 80, rgb(94, 104, 146), 14)
@@ -825,17 +976,17 @@ local function lengan(x)
 end
 local lenganKiri, lenganKanan = lengan(66), lengan(156)
 
-local kakiMini = {
+kakiMini = {
 	Kiri = { f = kotak(badan, 89, 172, 30, 78, PUTIH, 9), biasa = 89, korblox = 97 },
 	Kanan = { f = kotak(badan, 121, 172, 30, 78, PUTIH, 9), biasa = 121, korblox = 129 },
 }
 
 local kepalaGrup = kotak(badan, 88, 28, 64, 64, nil, nil, 3)
-local kepalaMini = kotak(kepalaGrup, 10, 10, 44, 44, KULIT, 16)
-local garisMini = tepi(kepalaMini, rgb(108, 116, 148), 2, 1)
+kepalaMini = kotak(kepalaGrup, 10, 10, 44, 44, KULIT, 16)
+garisMini = tepi(kepalaMini, rgb(108, 116, 148), 2, 1)
 
 -- muka (ikut hilang kalau headless)
-local wajah = {}
+wajah = {}
 local function bagianWajah(x, y, w, h, warna, r, transparan)
 	local f = kotak(kepalaMini, x, y, w, h, warna, r)
 	f.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -846,12 +997,12 @@ end
 local RAMBUT = rgb(92, 66, 84)
 bagianWajah(22, 6, 48, 18, RAMBUT, 9)
 local jambul = bagianWajah(25, -6, 7, 16, RAMBUT, 4)
-local apiMini = {}
+apiMini = {}
 for i, x in ipairs({ 15, 31 }) do
 	local a = kotak(kepalaMini, x, 29, 9, 17, PUTIH, 5, 2)
 	a.AnchorPoint = Vector2.new(0.5, 1)
-	ikutWarna(a, "BackgroundColor3")
-	ikutWarna(tepi(a, PUTIH, 4, 0.65), "Color")
+	ikutApi(a, "BackgroundColor3")
+	ikutApi(tepi(a, PUTIH, 4, 0.65), "Color")
 	ulang(buat("UIScale", {}, a), 0.22, { Scale = 1.3 }, true, (i - 1) * 0.1)
 	apiMini[i] = a
 end
@@ -879,11 +1030,11 @@ for i, x in ipairs({ 66, 174, 82, 160 }) do
 end
 
 -- karakter bisa dicolek
-local colek = buat("TextButton", { Position = UDim2.fromOffset(62, 24), Size = UDim2.fromOffset(116, 204),
+colek = buat("TextButton", { Position = UDim2.fromOffset(62, 24), Size = UDim2.fromOffset(116, 204),
 	BackgroundTransparency = 1, Text = "", AutoButtonColor = false, ZIndex = 2 }, panggung)
 
 local lompatMulai, sedihMulai = -10, -10
-local function reaksi(senang)
+function reaksi(senang)
 	local kini = os.clock()
 	if senang then
 		sedihMulai = -10
@@ -903,7 +1054,7 @@ local function lembut(kunci, target, dt)
 	return v
 end
 
-local function gerakMini(dt)
+function gerakMini(dt)
 	local t = os.clock()
 	local napas = math.sin(t * 2.4)
 
@@ -963,6 +1114,8 @@ local function gerakMini(dt)
 	end
 end
 
+end
+
 -- titik warna api (nempel di sisi kanan preview)
 local wadahWarna = kotak(panggung, 198, 12, 34, 202, nil, nil, 3)
 local cincin = {}
@@ -974,7 +1127,7 @@ local area = buat("TextButton", { Position = UDim2.fromOffset(72, 0), Size = UDi
 	BackgroundTransparency = 1, Text = "", AutoButtonColor = false, ZIndex = 2 }, pilUkuran)
 local rel = kotak(area, 0, 19, 98, 6, MATI, 3)
 local isiRel = kotak(rel, 0, 0, 0, 6, PUTIH, 3)
-ikutWarna(isiRel, "BackgroundColor3")
+ikutTema(isiRel, "BackgroundColor3")
 local gagang = kotak(rel, 0, -4, 14, 14, PUTIH, 7, 2)
 local angka = tulisan(pilUkuran, "100%", 174, 0, 38, 44, 11, TEKS, Enum.Font.GothamBold, Enum.TextXAlignment.Right)
 
@@ -1031,7 +1184,7 @@ local status = tulisan(halaman[1], "", 16, 332, 330, 16, 12, REDUP)
 local reset = tombol(halaman[1], 434, 309, 100, 46, "Reset", KARTU, 14)
 local semua = tombol(halaman[1], 544, 309, 180, 46, "Semua efek ON", PUTIH, 14)
 semua.TextColor3 = HITAM
-ikutWarna(semua, "BackgroundColor3")
+chrome(semua)
 
 local target = nil -- nil = gua, "semua", atau UserId teman
 local function cfgEdit()
@@ -1060,7 +1213,7 @@ local kartu = kotak(halaman[1], 266, 32, 462, 264)
 local daftar = buat("ScrollingFrame", { Position = UDim2.fromOffset(266, 32), Size = UDim2.fromOffset(462, 264),
 	BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 4, Visible = false,
 	ScrollingDirection = Enum.ScrollingDirection.Y, CanvasSize = UDim2.fromOffset(0, 0) }, halaman[1])
-ikutWarna(daftar, "ScrollBarImageColor3")
+ikutTema(daftar, "ScrollBarImageColor3")
 local larp = kotak(halaman[1], 266, 32, 462, 264)
 larp.Visible = false
 local emotePanel = kotak(halaman[1], 266, 32, 462, 264)
@@ -1097,7 +1250,7 @@ local function catUI()
 	local apiNyala = cfg.api and not r6
 	judulTarget.Text = "Mengatur: " .. namaTarget()
 	balik.Visible = target ~= nil
-	local aksen = WARNA[cfg.warna][2]
+	local aksen = TEMA.aksen
 	local jumlah = 0
 	for _, k in ipairs(kartuEfek) do
 		local nyala = cfg[k.kunci]
@@ -1107,7 +1260,7 @@ local function catUI()
 		end
 		if nyala then jumlah = jumlah + 1 end
 		local warnaIsi = nyala and HITAM or TEKS
-		halus(k.tombol, { BackgroundColor3 = nyala and aksen or KARTU })
+		isiChrome(k.tombol, nyala, KARTU)
 		halus(k.glow, { Color = aksen, Transparency = nyala and 0.7 or 1 })
 		for _, f in ipairs(k.isi) do halus(f, { BackgroundColor3 = warnaIsi }) end
 		for _, g in ipairs(k.garis) do halus(g, { Color = warnaIsi }) end
@@ -1185,7 +1338,7 @@ do
 	local function menu(x, y, judul, aksi)
 		local b = tombol(kartu, x, y, 220, 38, "", KARTU, 12)
 		tepi(b, TEPI, 1)
-		ikutWarna(kotak(b, 10, 10, 4, 18, PUTIH, 2, 2), "BackgroundColor3")
+		ikutTema(kotak(b, 10, 10, 4, 18, PUTIH, 2, 2), "BackgroundColor3")
 		tulisan(b, judul, 22, 0, 164, 38, 13, TEKS, Enum.Font.GothamBlack)
 		tulisan(b, "›", 190, 0, 16, 38, 16, REDUP, Enum.Font.GothamBlack, Enum.TextXAlignment.Right)
 		b.Activated:Connect(aksi)
@@ -1240,7 +1393,7 @@ do
 			* (tempel and tempel.CFrame or CFrame.new(0, head.Size.Y / 2, 0))
 			* CFrame.Angles(0, math.rad(a.putar), math.rad(a.miring))
 		local c1 = at and (at.CFrame - at.Position * (1 - a.besar)) or CFrame.new()
-		p.Name, p.Anchored, p.CanCollide, p.Massless = "BY200_Acc", false, false, true
+		p.Name, p.Anchored, p.CanCollide, p.Massless = "BY1_Acc", false, false, true
 		p.CanTouch, p.CanQuery = false, false
 		p.CFrame = head.CFrame * c0 * c1:Inverse()
 		local w = Instance.new("Weld")
@@ -1399,7 +1552,7 @@ do
 		end
 		-- cara cadangan
 		local berhasil, main, t = pcall(function()
-			humanoid:FindFirstChildOfClass("HumanoidDescription"):AddEmote("BY200_" .. id, id)
+			humanoid:FindFirstChildOfClass("HumanoidDescription"):AddEmote("BY1_" .. id, id)
 			return humanoid:PlayEmoteAndGetAnimTrackById(id)
 		end)
 		return berhasil and main and t or nil
@@ -1443,7 +1596,7 @@ do
 		local l = buat("ScrollingFrame", { Position = UDim2.fromOffset(0, y), Size = UDim2.fromOffset(462, h),
 			BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 4,
 			ScrollingDirection = Enum.ScrollingDirection.Y, CanvasSize = UDim2.fromOffset(0, 0) }, emotePanel)
-		ikutWarna(l, "ScrollBarImageColor3")
+		ikutTema(l, "ScrollBarImageColor3")
 		return l
 	end
 	local listTrend, listCari = buatList(72, 144), buatList(108, 108)
@@ -1489,7 +1642,7 @@ do
 			return pages:GetCurrentPage()
 		end)
 		if not ok then
-			warn("[PanelBY200] katalog:", hasil)
+			warn("[Panel by #1] katalog:", hasil)
 			notif("Katalog gagal dimuat")
 			return nil
 		end
@@ -1603,7 +1756,7 @@ do
 			if data then
 				if not x then
 					local obj = Instance.new(kelas)
-					obj.Name = "BY200_Baju"
+					obj.Name = "BY1_Baju"
 					obj[prop] = data.template
 					x = { obj = obj, data = data, asli = {} }
 					t.baju[kelas] = x
@@ -1733,7 +1886,7 @@ do
 		local l = buat("ScrollingFrame", { Position = UDim2.fromOffset(0, y), Size = UDim2.fromOffset(462, h),
 			BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 4,
 			ScrollingDirection = Enum.ScrollingDirection.Y, CanvasSize = UDim2.fromOffset(0, 0) }, bajuPanel)
-		ikutWarna(l, "ScrollBarImageColor3")
+		ikutTema(l, "ScrollBarImageColor3")
 		return l
 	end
 	local listTrend, listCari = buatList(72, 144), buatList(108, 108)
@@ -1779,7 +1932,7 @@ do
 		end)
 		lagiMuat = false
 		if not ok then
-			warn("[PanelBY200] katalog baju:", hasil)
+			warn("[Panel by #1] katalog baju:", hasil)
 			notif("Katalog gagal dimuat")
 		elseif listTrend.Parent then
 			sudahMuat = true
@@ -1876,12 +2029,11 @@ end
 
 local function catBaris(b, cfg, keterangan, dipilih)
 	local nyala = adaEfek(cfg)
-	local aksen = WARNA[state().warna][2]
 	b.ket.Text = keterangan
 	b.aksi.Text = nyala and "Lepas" or "Pasang"
-	b.aksi.BackgroundColor3 = nyala and aksen or MATI
+	isiChrome(b.aksi, nyala, MATI)
 	b.aksi.TextColor3 = nyala and HITAM or TEKS
-	b.atur.BackgroundColor3 = dipilih and aksen or MATI
+	isiChrome(b.atur, dipilih, MATI)
 	b.atur.TextColor3 = dipilih and HITAM or TEKS
 end
 
@@ -2085,7 +2237,7 @@ do
 
 	local lingkar = kotak(dasar, 71, 46, 120, 120, nil, 60)
 	local garisLingkar = tepi(lingkar, PUTIH, 4)
-	ikutWarna(garisLingkar, "Color")
+	ikutTema(garisLingkar, "Color")
 	putar(buat("UIGradient", { Transparency = NumberSequence.new({
 		NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.35, 0.85),
 		NumberSequenceKeypoint.new(0.65, 0.85), NumberSequenceKeypoint.new(1, 0),
@@ -2098,10 +2250,10 @@ do
 		tulisan(foto, string.sub(NAMA_CREATOR, 1, 1), 0, 0, 100, 100, 44, PUTIH, Enum.Font.GothamBlack, TENGAH)
 	end
 
-	ikutWarna(tulisan(dasar, NAMA_CREATOR, 16, 188, 230, 32, 26, PUTIH, Enum.Font.Michroma, TENGAH), "TextColor3")
+	ikutTema(tulisan(dasar, NAMA_CREATOR, 16, 188, 230, 32, 26, PUTIH, Enum.Font.Michroma, TENGAH), "TextColor3")
 	tulisan(dasar, "Creator & Developer", 16, 226, 230, 18, 14, REDUP, nil, TENGAH)
 	local lencana = kotak(dasar, 76, 256, 110, 32, KARTU, 16)
-	ikutWarna(tepi(lencana, PUTIH, 1), "Color")
+	ikutTema(tepi(lencana, PUTIH, 1), "Color")
 	tulisan(lencana, NAMA_PANEL .. ", " .. VERSI, 0, 0, 110, 32, 13, TEKS, Enum.Font.GothamBlack, TENGAH)
 
 	-- kartu undangan Discord
@@ -2235,7 +2387,7 @@ do
 		-- partikel api gak tampil di ViewportFrame, jadi diganti titik menyala
 		local head, cfg = m:FindFirstChild("Head"), cfgEdit()
 		for _, a in ipairs(head and head:GetChildren() or {}) do
-			if a.Name == "BY200_ApiKiri" or a.Name == "BY200_ApiKanan" then
+			if a.Name == "BY1_ApiKiri" or a.Name == "BY1_ApiKanan" then
 				local api = Instance.new("Part")
 				api.Shape = Enum.PartType.Ball
 				api.Size = Vector3.new(1, 1, 1) * 0.22 * cfg.skala
@@ -2295,7 +2447,7 @@ do
 	catPolos = function()
 		local nyala = cfgEdit().polos
 		polos.Text = nyala and "Polos: ON" or "Kepala polos"
-		polos.BackgroundColor3 = nyala and WARNA[cfgEdit().warna][2] or KARTU
+		isiChrome(polos, nyala, KARTU)
 		polos.TextColor3 = nyala and HITAM or TEKS
 	end
 	polos.Activated:Connect(function()
@@ -2323,15 +2475,15 @@ buka.Position = UDim2.new(0, 46, 0.5, 0)
 buka.TextColor3 = HITAM
 buka.TextSize = 18
 buka.Visible = false
-ikutWarna(buka, "BackgroundColor3")
-ikutWarna(tepi(buka, PUTIH, 8, 0.75), "Color")
+chrome(buka)
+ikutTema(tepi(buka, PUTIH, 8, 0.75), "Color")
 
 -- ukuran panel menyesuaikan layar (penting buat HP)
 local function skalaLayar()
 	local kamera = workspace.CurrentCamera
 	if not kamera then return 1 end
 	local layar = kamera.ViewportSize
-	return math.clamp(math.min((layar.X - 40) / LEBAR, (layar.Y - 20) / (TINGGI + 110)), 0.4, 1)
+	return math.clamp(math.min((layar.X - 40) / (LEBAR + 60), (layar.Y - 20) / (TINGGI + 180)), 0.4, 1)
 end
 
 local siap = false -- panel baru bisa dibuka setelah welcome selesai
@@ -2367,19 +2519,68 @@ sambung(RunService.RenderStepped, function(dt)
 end)
 
 ---------------------------------------------------------------- WARNA & TOMBOL
+-- cuma api Deathwalker (titik mata di preview)
 function catWarna()
-	local aksen = WARNA[state().warna][2]
-	local gelap = rgb(29, 32, 48)
-	for _, d in ipairs(daftarWarna) do d[1][d[2]] = aksen end
+	local api = WARNA[state().warna][2]
+	for _, d in ipairs(daftarApi) do d[1][d[2]] = api end
+	catUI()
+end
+
+-- cuma tampilan panel
+local function catTema()
+	for _, d in ipairs(daftarAksen) do d[1][d[2]] = TEMA.aksen end
+	for _, o in ipairs(daftarChrome) do o:FindFirstChildOfClass("UIGradient").Color = urutan(TEMA.chrome) end
+	local a, c = TEMA.aksen, TEMA.chrome
 	kilau.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, aksen),
-		ColorSequenceKeypoint.new(0.3, gelap),
-		ColorSequenceKeypoint.new(0.5, gelap),
-		ColorSequenceKeypoint.new(0.62, aksen),
-		ColorSequenceKeypoint.new(0.9, gelap),
-		ColorSequenceKeypoint.new(1, aksen),
+		ColorSequenceKeypoint.new(0, a),
+		ColorSequenceKeypoint.new(0.24, TEMA.mati),
+		ColorSequenceKeypoint.new(0.44, TEMA.mati),
+		ColorSequenceKeypoint.new(0.56, c[3]),
+		ColorSequenceKeypoint.new(0.68, c[4]),
+		ColorSequenceKeypoint.new(0.86, TEMA.mati),
+		ColorSequenceKeypoint.new(1, a),
 	})
 	catUI()
+	catTab()
+	for _, fungsi in ipairs(saatGantiTema) do fungsi() end
+end
+
+local function gantiTema(nama)
+	local baru = DAFTAR_TEMA[nama]
+	if not baru or baru == TEMA then return end
+	-- cat ulang semua yang masih pakai warna tema lama
+	local peta = {}
+	for _, k in ipairs({ "atas", "latar", "dalam", "kartu", "tepi", "mati", "utama", "redup" }) do
+		peta[TEMA[k]:ToHex()] = baru[k]
+	end
+	local function ubah(w) return peta[w:ToHex()] or w end
+	local function tetap(o) -- contoh tema di Settings jangan ikut dicat
+		while o and o ~= gui do
+			if o:GetAttribute("Tetap") then return true end
+			o = o.Parent
+		end
+	end
+	for _, o in ipairs(gui:GetDescendants()) do
+		if not tetap(o) then
+			if o:IsA("GuiObject") then o.BackgroundColor3 = ubah(o.BackgroundColor3) end
+			if o:IsA("TextLabel") or o:IsA("TextButton") or o:IsA("TextBox") then o.TextColor3 = ubah(o.TextColor3) end
+			if o:IsA("TextBox") then o.PlaceholderColor3 = ubah(o.PlaceholderColor3) end
+			if o:IsA("UIStroke") then o.Color = ubah(o.Color) end
+			if o:IsA("UIGradient") then
+				local k = {}
+				for _, p in ipairs(o.Color.Keypoints) do
+					table.insert(k, ColorSequenceKeypoint.new(p.Time, ubah(p.Value)))
+				end
+				o.Color = ColorSequence.new(k)
+			end
+		end
+	end
+	TEMA = baru
+	LATAR, DALAM, KARTU = TEMA.latar, TEMA.dalam, TEMA.kartu
+	TEPI, MATI, BLURPLE, REDUP = TEMA.tepi, TEMA.mati, TEMA.utama, TEMA.redup
+	SETTING.tema = nama
+	simpanSetting()
+	catTema()
 end
 
 for i, w in ipairs(WARNA) do
@@ -2414,8 +2615,121 @@ reset.Activated:Connect(function()
 	notif("Efek direset")
 end)
 
+---------------------------------------------------------------- TAB 4: SETTINGS (tombol gear)
+do
+	local sisi = kotak(halaman[TAB_SETTING], 16, 0, 156, 356, DALAM, 18)
+	tepi(sisi, TEPI, 1)
+	tulisan(sisi, "SETTINGS", 16, 14, 130, 18, 12, TEKS, Enum.Font.Michroma)
+	tulisan(sisi, "Menu baru muncul di sini", 10, 324, 136, 18, 10, REDUP, nil, TENGAH)
+	local isi = kotak(halaman[TAB_SETTING], 182, 0, 542, 356, DALAM, 18)
+	tepi(isi, TEPI, 1)
+
+	local menu, terbuka = {}, 1
+	local function bukaMenu(n)
+		terbuka = n
+		for i, m in ipairs(menu) do
+			m.hal.Visible = i == n
+			isiChrome(m.tombol, i == n, KARTU)
+			m.tombol.TextColor3 = i == n and HITAM or TEKS
+		end
+	end
+	-- MAU NAMBAH MENU: local hal = tambahMenu("Nama"), lalu isi "hal" (542 x 356)
+	local function tambahMenu(nama)
+		local i = #menu + 1
+		local b = tombol(sisi, 10, 44 + (i - 1) * 46, 136, 40, nama, KARTU, 12)
+		b.TextSize = 13
+		menu[i] = { tombol = b, hal = kotak(isi, 0, 0, 542, 356) }
+		b.Activated:Connect(function() bukaMenu(i) end)
+		return menu[i].hal
+	end
+
+	------------------------------------------------ menu Tema
+	local halTema = tambahMenu("Tema")
+	tulisan(halTema, "TEMA PANEL", 16, 12, 510, 20, 14, TEKS, Enum.Font.GothamBlack)
+	tulisan(halTema, "Warna api Deathwalker tidak ikut berubah.", 16, 32, 510, 16, 11, REDUP)
+
+	local pilihan = {}
+	local TEMA_URUT = {
+		{ "Chrome", "Purple Chrome", "Ungu perak (bawaan)" },
+		{ "Malam", "Malam", "Biru gelap" },
+		{ "Sakura", "Sakura", "Merah muda" },
+		{ "Arang", "Arang", "Hitam perak" },
+	}
+	for i, it in ipairs(TEMA_URUT) do
+		local d = DAFTAR_TEMA[it[1]]
+		local b = tombol(halTema, 12 + ((i - 1) % 2) * 264, 58 + math.floor((i - 1) / 2) * 142, 254, 132, "", KARTU, 16)
+		local garis = tepi(b, TEPI, 2)
+
+		-- contoh mini tema itu
+		local mini = kotak(b, 12, 14, 92, 104, nil, nil, 2)
+		mini:SetAttribute("Tetap", true)
+		for j, a in ipairs({ { 18, 22, 1 }, { 34, 32, 2 }, { 52, 24, 1 }, { 68, 30, 2 } }) do
+			local api = kotak(mini, a[1], 32, 14, a[2], d.api[a[3]], 7, 2)
+			api.AnchorPoint = Vector2.new(0.5, 1)
+			ulang(buat("UIScale", {}, api), 0.35, { Scale = 1.18 }, true, j * 0.09)
+		end
+		local layar = kotak(mini, 4, 26, 84, 72, d.latar, 10, 3)
+		buat("UIGradient", { Color = urutan(d.chrome), Rotation = 30 }, tepi(layar, PUTIH, 2))
+		buat("UIGradient", { Color = urutan(d.chrome), Rotation = 30 }, kotak(layar, 8, 8, 68, 14, PUTIH, 7, 3))
+		kotak(layar, 8, 30, 32, 34, d.kartu, 6, 3)
+		kotak(layar, 44, 30, 32, 34, d.kartu, 6, 3)
+
+		tulisan(b, it[2], 116, 20, 132, 20, 13, TEKS, Enum.Font.GothamBlack)
+		tulisan(b, it[3], 116, 42, 132, 16, 10, REDUP)
+		local tanda = kotak(b, 116, 90, 80, 24, PUTIH, 12, 2)
+		chrome(tanda)
+		tulisan(tanda, "Dipakai", 0, 0, 80, 24, 11, HITAM, Enum.Font.GothamBlack, TENGAH)
+		pilihan[i] = { nama = it[1], garis = garis, tanda = tanda }
+
+		b.Activated:Connect(function()
+			gantiTema(it[1])
+			notif("Tema " .. it[2] .. " dipakai")
+		end)
+	end
+
+	------------------------------------------------ menu Api panel
+	local halApi = tambahMenu("Api panel")
+	tulisan(halApi, "API PINGGIR PANEL", 16, 12, 510, 20, 14, TEKS, Enum.Font.GothamBlack)
+	tulisan(halApi, "Api mata Deathwalker diatur di Avatar Panel.", 16, 32, 510, 16, 11, REDUP)
+
+	local segmen = {}
+	local function baris(y, judul, kunci, opsi)
+		tulisan(halApi, judul, 16, y, 300, 18, 12, TEKS, Enum.Font.GothamBold)
+		local lebar = math.floor((510 - (#opsi - 1) * 8) / #opsi)
+		for i, o in ipairs(opsi) do
+			local b = tombol(halApi, 16 + (i - 1) * (lebar + 8), y + 26, lebar, 38, o[1], KARTU, 12)
+			b.TextSize = 12
+			table.insert(segmen, { b = b, kunci = kunci, nilai = o[2] })
+			b.Activated:Connect(function()
+				SETTING[kunci] = o[2]
+				simpanSetting()
+				if kunci == "api" then susunApi() end
+				for _, f in ipairs(saatGantiTema) do f() end
+			end)
+		end
+	end
+	baris(66, "Mode", "api", { { "Mati", "Mati" }, { "Ringan (HP)", "Ringan" }, { "Penuh", "Penuh" } })
+	baris(146, "Tinggi api", "tinggi", { { "Kecil", 0.7 }, { "Sedang", 1 }, { "Besar", 1.35 } })
+	baris(226, "Warna", "warnaApi", { { "Ikut tema", "tema" }, { "Api asli (oranye)", "asli" } })
+
+	table.insert(saatGantiTema, function()
+		bukaMenu(terbuka)
+		for _, p in ipairs(pilihan) do
+			local dipakai = p.nama == SETTING.tema
+			p.tanda.Visible = dipakai
+			p.garis.Color = dipakai and TEMA.aksen or TEPI
+		end
+		for _, s in ipairs(segmen) do
+			local nyala = SETTING[s.kunci] == s.nilai
+			isiChrome(s.b, nyala, KARTU)
+			s.b.TextColor3 = nyala and HITAM or TEKS
+		end
+	end)
+end
+
 ---------------------------------------------------------------- GESER
 -- input disimpan supaya jari kedua (misal putar kamera) tidak ikut menggeser
+do
 local inputPanel, inputSlider, awal, posAwal = nil, nil, nil, nil
 
 local function klik(input)
@@ -2470,9 +2784,11 @@ sambung(UIS.InputBegan, function(input, dipakai)
 	if siap and not dipakai and input.KeyCode == TOMBOL_PANEL then tampil(not panel.Visible) end
 end)
 
+end
+
 ---------------------------------------------------------------- WELCOME
 local function welcome()
-	local aksen = WARNA[diri.warna][2]
+	local aksen = TEMA.aksen
 	local lewati = false
 
 	local layar = buat("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = rgb(8, 9, 16),
@@ -2540,20 +2856,22 @@ local function unload()
 	bersihAks()
 	bersihEmote()
 	bersihBaju()
-	RunService:UnbindFromRenderStep("BY200_Evade")
+	RunService:UnbindFromRenderStep("BY1_Evade")
 	for rig, c in pairs(catatan) do
 		bersihkan(rig, c)
 	end
 	table.clear(catatan)
 
 	gui:Destroy()
-	env.BY200_Unload = nil
+	env.BY1_Unload = nil
 end
 
-env.BY200_Unload = unload
+env.BY1_Unload = unload
 keluar.Activated:Connect(unload)
 
 catSlider()
 catWarna()
+catTema()
+susunApi()
 bukaTab(1)
 task.spawn(welcome)
