@@ -1,10 +1,12 @@
 -- PANEL BY 200: Headless + Korblox + Api Mata (visual saja, R6 & R15)
+-- Creator: BIVERR
 -- Versi executor (Solara): paste lalu Execute
 -- Execute ulang aman (panel lama otomatis dibuang). Tombol X = matikan total
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UIS = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
 
 if not game:IsLoaded() then game.Loaded:Wait() end
 local player = Players.LocalPlayer
@@ -20,6 +22,9 @@ end
 
 ---------------------------------------------------------------- PENGATURAN
 local NAMA_PANEL = "BY 200"
+local NAMA_CREATOR = "BIVERR"
+local CREATOR_USERID = 0 -- isi UserId Roblox creator biar foto avatarnya muncul
+local VERSI = "v2.0"
 local TOMBOL_PANEL = Enum.KeyCode.RightShift -- buka / tutup panel di PC
 local KAKI_SIZE = 1
 local KAKI_TEXTURE = 101851254
@@ -32,11 +37,11 @@ local KAKI = {
 
 local rgb = Color3.fromRGB
 local WARNA = {
-	{ rgb(178, 254, 255), rgb(146, 231, 255), rgb(0, 119, 246), rgb(33, 0, 198) }, -- biru (asli)
-	{ rgb(255, 220, 190), rgb(255, 130, 90), rgb(230, 20, 20), rgb(90, 0, 0) },    -- merah
-	{ rgb(245, 210, 255), rgb(210, 140, 255), rgb(140, 40, 230), rgb(50, 0, 110) }, -- ungu
-	{ rgb(215, 255, 200), rgb(130, 255, 130), rgb(20, 190, 70), rgb(0, 70, 30) },   -- hijau
-	{ rgb(255, 255, 255), rgb(235, 240, 255), rgb(190, 200, 215), rgb(110, 120, 140) }, -- putih
+	{ rgb(178, 254, 255), rgb(146, 231, 255), rgb(0, 119, 246), rgb(33, 0, 198), nama = "Biru" },
+	{ rgb(255, 220, 190), rgb(255, 130, 90), rgb(230, 20, 20), rgb(90, 0, 0), nama = "Merah" },
+	{ rgb(245, 210, 255), rgb(210, 140, 255), rgb(140, 40, 230), rgb(50, 0, 110), nama = "Ungu" },
+	{ rgb(215, 255, 200), rgb(130, 255, 130), rgb(20, 190, 70), rgb(0, 70, 30), nama = "Hijau" },
+	{ rgb(255, 255, 255), rgb(235, 240, 255), rgb(190, 200, 215), rgb(110, 120, 140), nama = "Putih" },
 }
 
 local state = { headless = true, api = true, Kiri = true, Kanan = true, warna = 1, skala = 1 }
@@ -59,6 +64,11 @@ local function pulihkan(grup)
 	table.clear(hidden[grup])
 end
 
+local function nilaiSkala(humanoid, nama)
+	local v = humanoid:FindFirstChild(nama)
+	return v and v.Value or 1
+end
+
 local function hapusApi(head)
 	for _, nama in ipairs({ "BY200_ApiKiri", "BY200_ApiKanan" }) do
 		local a = head:FindFirstChild(nama)
@@ -66,7 +76,7 @@ local function hapusApi(head)
 	end
 end
 
-local function buatApi(head, nama, posisi, skala)
+local function buatApi(head, nama, posisi, ukuran)
 	local a = Instance.new("Attachment")
 	a.Name = nama
 	a.Position = posisi
@@ -82,7 +92,7 @@ local function buatApi(head, nama, posisi, skala)
 	})
 	p.Size = NumberSequence.new({
 		NumberSequenceKeypoint.new(0, 0),
-		NumberSequenceKeypoint.new(0.162, 0.2 * skala),
+		NumberSequenceKeypoint.new(0.162, 0.2 * ukuran),
 		NumberSequenceKeypoint.new(1, 0),
 	})
 	p.Transparency = NumberSequence.new({
@@ -120,22 +130,28 @@ local function updateKepala(char, humanoid)
 		pulihkan("head")
 	end
 
-	-- api mata khusus R15
-	if not state.api or humanoid.RigType ~= Enum.HumanoidRigType.R15 then
+	if not state.api then
 		hapusApi(head)
 		return
 	end
 	if head:FindFirstChild("BY200_ApiKiri") then return end
 
-	local leher = head:FindFirstChild("NeckRigAttachment")
-	if not leher then return end
-	local hs = humanoid:FindFirstChild("HeadScale")
-	local skala = state.skala * (hs and hs.Value or 1)
-	buatApi(head, "BY200_ApiKiri", leher.Position + Vector3.new(-0.185, 0.469, -0.227) * skala, skala)
-	buatApi(head, "BY200_ApiKanan", leher.Position + Vector3.new(0.185, 0.469, -0.227) * skala, skala)
+	-- R15 pakai NeckRigAttachment, R6 pakai titik leher bawaan
+	local titikLeher = Vector3.new(0, -0.5, 0)
+	if humanoid.RigType == Enum.HumanoidRigType.R15 then
+		local leher = head:FindFirstChild("NeckRigAttachment")
+		if not leher then return end
+		titikLeher = leher.Position
+	end
+
+	-- posisi ikut skala kepala saja, slider cuma mengubah besar api
+	local hs = nilaiSkala(humanoid, "HeadScale")
+	local ukuran = state.skala * hs
+	buatApi(head, "BY200_ApiKiri", titikLeher + Vector3.new(-0.185, 0.469, -0.227) * hs, ukuran)
+	buatApi(head, "BY200_ApiKanan", titikLeher + Vector3.new(0.185, 0.469, -0.227) * hs, ukuran)
 end
 
-local function updateKaki(char, sisi)
+local function updateKaki(char, humanoid, sisi)
 	local info = KAKI[sisi]
 	local nama = "BY200_Kaki" .. sisi
 	local kaki = char:FindFirstChild(nama)
@@ -155,9 +171,18 @@ local function updateKaki(char, sisi)
 		if ruas then sembunyi(sisi, ruas) end
 	end
 
+	-- ikut skala badan avatar
+	local tinggi = nilaiSkala(humanoid, "BodyHeightScale")
+	local skala = Vector3.new(
+		nilaiSkala(humanoid, "BodyWidthScale"),
+		tinggi,
+		nilaiSkala(humanoid, "BodyDepthScale")
+	) * KAKI_SIZE
+
 	if kaki then
 		local w = kaki:FindFirstChildOfClass("Weld")
-		if w and w.Part0 == paha then return end
+		local m = kaki:FindFirstChildOfClass("SpecialMesh")
+		if w and m and w.Part0 == paha and m.Scale == skala then return end
 		kaki:Destroy()
 	end
 
@@ -174,10 +199,10 @@ local function updateKaki(char, sisi)
 	mesh.MeshType = Enum.MeshType.FileMesh
 	mesh.MeshId = url(info.mesh)
 	mesh.TextureId = url(KAKI_TEXTURE)
-	mesh.Scale = Vector3.new(1, 1, 1) * KAKI_SIZE
+	mesh.Scale = skala
 	mesh.Parent = kaki
 
-	local offset = CFrame.new(0, paha.Size.Y / 2 - KAKI_SIZE, 0)
+	local offset = CFrame.new(0, paha.Size.Y / 2 - KAKI_SIZE * tinggi, 0)
 	kaki.CFrame = paha.CFrame * offset
 
 	local weld = Instance.new("Weld")
@@ -197,17 +222,15 @@ sambung(RunService.RenderStepped, function()
 	local humanoid = char and char:FindFirstChildOfClass("Humanoid")
 	if not humanoid then return end
 	updateKepala(char, humanoid)
-	updateKaki(char, "Kiri")
-	updateKaki(char, "Kanan")
+	updateKaki(char, humanoid, "Kiri")
+	updateKaki(char, humanoid, "Kanan")
 end)
 
----------------------------------------------------------------- PANEL
-local TweenService = game:GetService("TweenService")
-
-local LATAR, BARIS, SOROT = rgb(13, 15, 24), rgb(23, 27, 42), rgb(33, 39, 60)
-local TEKS, REDUP, MATI = rgb(236, 242, 255), rgb(130, 142, 172), rgb(58, 65, 90)
-local PUTIH = rgb(255, 255, 255)
-local LEBAR, TINGGI = 280, 394
+---------------------------------------------------------------- ALAT UI
+local LATAR, KARTU, SOROT = rgb(12, 13, 19), rgb(22, 24, 35), rgb(31, 34, 49)
+local TEPI, MATI = rgb(42, 46, 66), rgb(56, 61, 84)
+local TEKS, REDUP, PUTIH = rgb(238, 242, 255), rgb(132, 141, 170), rgb(255, 255, 255)
+local LEBAR, TINGGI = 320, 364
 
 local function buat(kelas, props, induk)
 	local o = Instance.new(kelas)
@@ -220,75 +243,103 @@ local function bulat(o, r)
 	buat("UICorner", { CornerRadius = UDim.new(0, r or 10) }, o)
 end
 
-local function halus(o, props, durasi, gaya)
-	TweenService:Create(o, TweenInfo.new(durasi or 0.18, gaya or Enum.EasingStyle.Quad), props):Play()
+local function tepi(o, warna, tebal)
+	return buat("UIStroke", { Color = warna or TEPI, Thickness = tebal or 1,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, o)
 end
 
-local function tulisan(induk, isi, x, y, w, h, ukuran, warna, font)
+local function halus(o, props, durasi, gaya)
+	TweenService:Create(o, TweenInfo.new(durasi or 0.2, gaya or Enum.EasingStyle.Quint), props):Play()
+end
+
+local function kotak(induk, x, y, w, h, warna, r)
+	local f = buat("Frame", { Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h),
+		BackgroundColor3 = warna, BorderSizePixel = 0 }, induk)
+	if r then bulat(f, r) end
+	return f
+end
+
+local function tulisan(induk, isi, x, y, w, h, ukuran, warna, font, rata)
 	return buat("TextLabel", {
 		Text = isi, Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h),
 		BackgroundTransparency = 1, TextSize = ukuran, TextColor3 = warna or TEKS,
-		Font = font or Enum.Font.GothamMedium, TextXAlignment = Enum.TextXAlignment.Left,
+		Font = font or Enum.Font.GothamMedium, TextXAlignment = rata or Enum.TextXAlignment.Left,
 	}, induk)
 end
 
-local function tombol(induk, props, warnaBiasa, warnaSorot)
-	props.AutoButtonColor = false
-	props.BorderSizePixel = 0
-	props.BackgroundColor3 = warnaBiasa
-	props.Text = props.Text or ""
-	props.TextColor3 = TEKS
-	props.Font = props.Font or Enum.Font.GothamBold
-	local b = buat("TextButton", props, induk)
+local function tombol(induk, x, y, w, h, isi, warnaBiasa, warnaSorot)
+	local b = buat("TextButton", {
+		Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h), Text = isi,
+		BackgroundColor3 = warnaBiasa, BorderSizePixel = 0, AutoButtonColor = false,
+		TextColor3 = TEKS, TextSize = 13, Font = Enum.Font.GothamBold,
+	}, induk)
 	b.MouseEnter:Connect(function() halus(b, { BackgroundColor3 = warnaSorot }) end)
 	b.MouseLeave:Connect(function() halus(b, { BackgroundColor3 = warnaBiasa }) end)
 	return b
 end
 
-local gui = buat("ScreenGui", { Name = "PanelBY200", ResetOnSpawn = false }, player:WaitForChild("PlayerGui"))
+---------------------------------------------------------------- PANEL
+local gui = buat("ScreenGui", { Name = "PanelBY200", ResetOnSpawn = false, DisplayOrder = 50,
+	ZIndexBehavior = Enum.ZIndexBehavior.Sibling }, player:WaitForChild("PlayerGui"))
 
 local panel = buat("Frame", {
-	Size = UDim2.fromOffset(LEBAR, TINGGI), Position = UDim2.new(0, 20, 0.5, -TINGGI / 2),
-	BackgroundColor3 = PUTIH, BorderSizePixel = 0, Active = true,
+	Size = UDim2.fromOffset(LEBAR, TINGGI), AnchorPoint = Vector2.new(0, 0.5),
+	Position = UDim2.new(0, 20, 0.5, 0), BackgroundColor3 = LATAR,
+	BorderSizePixel = 0, Active = true,
 }, gui)
-bulat(panel, 16)
-buat("UIGradient", { Rotation = 90, Color = ColorSequence.new(rgb(22, 26, 42), LATAR) }, panel)
+bulat(panel, 18)
 local skalaPanel = buat("UIScale", { Scale = 1 }, panel)
 
 -- garis tepi bercahaya yang berputar
-local garis = buat("UIStroke", { Thickness = 2, Color = PUTIH }, panel)
+local garis = tepi(panel, PUTIH, 1.6)
 local kilau = buat("UIGradient", {}, garis)
-TweenService:Create(kilau, TweenInfo.new(4, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, -1), { Rotation = 360 }):Play()
+TweenService:Create(kilau, TweenInfo.new(5, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, -1), { Rotation = 360 }):Play()
 
--- kepala panel
-local kepala = buat("Frame", { Size = UDim2.new(1, 0, 0, 56), BackgroundTransparency = 1, Active = true }, panel)
-local judul = tulisan(kepala, NAMA_PANEL, 16, 6, 150, 30, 30, PUTIH, Enum.Font.GrenzeGotisch)
-local warnaJudul = buat("UIGradient", {}, judul)
-tulisan(kepala, "visual only • cuma kamu yang lihat", 16, 36, 180, 14, 11, REDUP)
+-- header
+local kepala = buat("Frame", { Size = UDim2.new(1, 0, 0, 62), BackgroundTransparency = 1, Active = true }, panel)
+local logo = kotak(kepala, 14, 13, 38, 38, PUTIH, 11)
+local warnaLogo = buat("UIGradient", { Rotation = 45 }, logo)
+local teksLogo = tulisan(logo, "200", 0, 0, 38, 38, 13, LATAR, Enum.Font.GothamBlack, Enum.TextXAlignment.Center)
+tulisan(kepala, NAMA_PANEL, 62, 13, 150, 22, 19, PUTIH, Enum.Font.GothamBlack)
+tulisan(kepala, "visual only • cuma kamu yang lihat", 62, 36, 180, 14, 10, REDUP)
 
-local kecilkan = tombol(kepala, { Size = UDim2.fromOffset(28, 28), Position = UDim2.new(1, -72, 0, 14),
-	Text = "–", TextSize = 18 }, BARIS, SOROT)
-bulat(kecilkan, 8)
-local keluar = tombol(kepala, { Size = UDim2.fromOffset(28, 28), Position = UDim2.new(1, -38, 0, 14),
-	Text = "X", TextSize = 13 }, BARIS, rgb(190, 45, 65))
-bulat(keluar, 8)
+local kecilkan = tombol(kepala, LEBAR - 74, 18, 28, 28, "–", KARTU, SOROT)
+bulat(kecilkan, 9)
+local keluar = tombol(kepala, LEBAR - 40, 18, 28, 28, "X", KARTU, rgb(196, 48, 72))
+bulat(keluar, 9)
 
--- tombol bulat saat panel disembunyikan
-local buka = tombol(gui, { Size = UDim2.fromOffset(50, 50), Position = UDim2.new(0, 14, 0.5, -25),
-	Text = "200", TextSize = 15, Visible = false }, LATAR, SOROT)
-bulat(buka, 25)
-local garisBuka = buat("UIStroke", { Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, buka)
+-- tab
+local batangTab = kotak(panel, 12, 66, LEBAR - 24, 34, KARTU, 11)
+local LEBAR_TAB = (LEBAR - 30) / 3
+local penanda = kotak(batangTab, 3, 3, LEBAR_TAB, 28, PUTIH, 9)
 
-local function tampil(ya)
-	panel.Visible = ya
-	buka.Visible = not ya
-	if ya then
-		skalaPanel.Scale = 0.85
-		halus(skalaPanel, { Scale = 1 }, 0.25, Enum.EasingStyle.Back)
+local isi = buat("Frame", { Position = UDim2.fromOffset(12, 112), Size = UDim2.fromOffset(LEBAR - 24, 204),
+	BackgroundTransparency = 1, ClipsDescendants = true }, panel)
+
+local halaman, tabList, tabAktif = {}, {}, 1
+local function warnaTab()
+	for i, t in ipairs(tabList) do
+		t.TextColor3 = i == tabAktif and LATAR or REDUP
 	end
 end
-kecilkan.Activated:Connect(function() tampil(false) end)
-buka.Activated:Connect(function() tampil(true) end)
+
+local function bukaTab(n)
+	tabAktif = n
+	for i, h in ipairs(halaman) do h.Visible = i == n end
+	halaman[n].Position = UDim2.fromOffset(0, 10)
+	halus(halaman[n], { Position = UDim2.fromOffset(0, 0) }, 0.25)
+	halus(penanda, { Position = UDim2.fromOffset(3 + (n - 1) * LEBAR_TAB, 3) }, 0.25)
+	warnaTab()
+end
+
+for i, nama in ipairs({ "Avatar", "Api Mata", "Creator" }) do
+	halaman[i] = buat("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false }, isi)
+	local t = buat("TextButton", { Position = UDim2.fromOffset(3 + (i - 1) * LEBAR_TAB, 3),
+		Size = UDim2.fromOffset(LEBAR_TAB, 28), BackgroundTransparency = 1, Text = nama,
+		TextSize = 12, Font = Enum.Font.GothamBold, TextColor3 = REDUP, ZIndex = 2 }, batangTab)
+	t.Activated:Connect(function() bukaTab(i) end)
+	tabList[i] = t
+end
 
 -- saklar
 local saklarList = {}
@@ -298,26 +349,19 @@ local function catSaklar()
 		local nyala = state[kunci]
 		halus(s.pil, { BackgroundColor3 = nyala and aksen or MATI })
 		halus(s.titik, {
-			Position = nyala and UDim2.fromOffset(21, 3) or UDim2.fromOffset(3, 3),
+			Position = nyala and UDim2.fromOffset(23, 3) or UDim2.fromOffset(3, 3),
 			BackgroundColor3 = (nyala and state.warna == 5) and LATAR or PUTIH,
 		})
 	end
 end
 
-local function bagian(isi, y)
-	tulisan(panel, isi, 16, y, 150, 16, 11, REDUP, Enum.Font.GothamBold)
-end
-
-local function saklar(y, label, kunci)
-	local f = tombol(panel, { Size = UDim2.new(1, -24, 0, 36), Position = UDim2.fromOffset(12, y) }, BARIS, SOROT)
-	bulat(f)
-	tulisan(f, label, 12, 0, 180, 36, 13)
-	local pil = buat("Frame", { Size = UDim2.fromOffset(40, 22), Position = UDim2.new(1, -50, 0.5, -11),
-		BackgroundColor3 = MATI, BorderSizePixel = 0 }, f)
-	bulat(pil, 11)
-	local titik = buat("Frame", { Size = UDim2.fromOffset(16, 16), Position = UDim2.fromOffset(3, 3),
-		BackgroundColor3 = PUTIH, BorderSizePixel = 0 }, pil)
-	bulat(titik, 8)
+local function saklar(induk, y, label, keterangan, kunci)
+	local f = tombol(induk, 0, y, LEBAR - 24, 60, "", KARTU, SOROT)
+	bulat(f, 12)
+	tulisan(f, label, 14, 13, 200, 18, 14, TEKS, Enum.Font.GothamBold)
+	tulisan(f, keterangan, 14, 33, 210, 14, 11, REDUP)
+	local pil = kotak(f, LEBAR - 82, 19, 42, 22, MATI, 11)
+	local titik = kotak(pil, 3, 3, 16, 16, PUTIH, 8)
 	saklarList[kunci] = { pil = pil, titik = titik }
 	f.Activated:Connect(function()
 		state[kunci] = not state[kunci]
@@ -325,27 +369,27 @@ local function saklar(y, label, kunci)
 	end)
 end
 
-bagian("AVATAR", 62)
-saklar(82, "Headless", "headless")
-saklar(124, "Api mata (R15)", "api")
-saklar(166, "Korblox kiri", "Kiri")
-saklar(208, "Korblox kanan", "Kanan")
+-- halaman 1: avatar
+saklar(halaman[1], 0, "Headless", "Sembunyikan kepala dan muka", "headless")
+saklar(halaman[1], 68, "Korblox kiri", "Ganti tampilan kaki kiri", "Kiri")
+saklar(halaman[1], 136, "Korblox kanan", "Ganti tampilan kaki kanan", "Kanan")
 
--- pilihan warna dan slider ukuran
-bagian("WARNA API", 254)
-bagian("UKURAN API", 318)
-local angka = tulisan(panel, "100%", LEBAR - 76, 318, 60, 16, 12, TEKS, Enum.Font.GothamBold)
-angka.TextXAlignment = Enum.TextXAlignment.Right
+-- halaman 2: api mata
+saklar(halaman[2], 0, "Api mata", "Efek api di kedua mata (R6 & R15)", "api")
 
-local area = buat("TextButton", { Size = UDim2.new(1, -36, 0, 22), Position = UDim2.fromOffset(18, 338),
-	BackgroundTransparency = 1, Text = "", AutoButtonColor = false }, panel)
-local rel = buat("Frame", { Size = UDim2.new(1, 0, 0, 6), Position = UDim2.new(0, 0, 0.5, -3),
-	BackgroundColor3 = MATI, BorderSizePixel = 0 }, area)
-bulat(rel, 3)
-local isiRel = buat("Frame", { BackgroundColor3 = PUTIH, BorderSizePixel = 0 }, rel)
-bulat(isiRel, 3)
-local gagang = buat("Frame", { Size = UDim2.fromOffset(14, 14), BackgroundColor3 = PUTIH, BorderSizePixel = 0 }, rel)
-bulat(gagang, 7)
+local kartuWarna = kotak(halaman[2], 0, 68, LEBAR - 24, 68, KARTU, 12)
+tulisan(kartuWarna, "WARNA", 14, 8, 100, 14, 10, REDUP, Enum.Font.GothamBold)
+local namaWarna = tulisan(kartuWarna, "", LEBAR - 138, 8, 100, 14, 11, TEKS, Enum.Font.GothamBold, Enum.TextXAlignment.Right)
+
+local kartuUkuran = kotak(halaman[2], 0, 144, LEBAR - 24, 60, KARTU, 12)
+tulisan(kartuUkuran, "UKURAN", 14, 8, 100, 14, 10, REDUP, Enum.Font.GothamBold)
+local angka = tulisan(kartuUkuran, "100%", LEBAR - 98, 8, 60, 14, 11, TEKS, Enum.Font.GothamBold, Enum.TextXAlignment.Right)
+
+local area = buat("TextButton", { Size = UDim2.fromOffset(LEBAR - 56, 26), Position = UDim2.fromOffset(16, 27),
+	BackgroundTransparency = 1, Text = "", AutoButtonColor = false }, kartuUkuran)
+local rel = kotak(area, 0, 10, LEBAR - 56, 6, MATI, 3)
+local isiRel = kotak(rel, 0, 0, 0, 6, PUTIH, 3)
+local gagang = kotak(rel, 0, -4, 14, 14, PUTIH, 7)
 
 local function catSlider()
 	local porsi = (state.skala - 0.5) / 1.5
@@ -354,17 +398,78 @@ local function catSlider()
 	angka.Text = math.floor(state.skala * 100 + 0.5) .. "%"
 end
 
+-- halaman 3: creator
+local kartuCreator = kotak(halaman[3], 0, 0, LEBAR - 24, 204, KARTU, 14)
+local bingkai = kotak(kartuCreator, (LEBAR - 24) / 2 - 38, 16, 76, 76, LATAR, 38)
+local garisFoto = tepi(bingkai, PUTIH, 2.5)
+local inisial = tulisan(bingkai, string.sub(NAMA_CREATOR, 1, 1), 0, 0, 76, 76, 32, PUTIH,
+	Enum.Font.GothamBlack, Enum.TextXAlignment.Center)
+if CREATOR_USERID > 0 then
+	inisial.Visible = false
+	local foto = buat("ImageLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
+		Image = "rbxthumb://type=AvatarHeadShot&id=" .. CREATOR_USERID .. "&w=150&h=150" }, bingkai)
+	bulat(foto, 38)
+end
+tulisan(kartuCreator, NAMA_CREATOR, 0, 102, LEBAR - 24, 26, 22, PUTIH, Enum.Font.GothamBlack, Enum.TextXAlignment.Center)
+tulisan(kartuCreator, "Creator & Developer", 0, 130, LEBAR - 24, 16, 12, REDUP, nil, Enum.TextXAlignment.Center)
+local lencana = tulisan(kartuCreator, NAMA_PANEL .. "  •  " .. VERSI, (LEBAR - 24) / 2 - 60, 162, 120, 24, 11,
+	TEKS, Enum.Font.GothamBold, Enum.TextXAlignment.Center)
+lencana.BackgroundTransparency = 0
+lencana.BackgroundColor3 = LATAR
+bulat(lencana, 12)
+local garisLencana = tepi(lencana)
+
+-- footer: nama creator selalu terlihat
+kotak(panel, 14, TINGGI - 40, LEBAR - 28, 1, TEPI)
+tulisan(panel, "Created by", 16, TINGGI - 32, 70, 22, 11, REDUP)
+local namaFooter = tulisan(panel, NAMA_CREATOR, 82, TINGGI - 32, 120, 22, 12, PUTIH, Enum.Font.GothamBlack)
+tulisan(panel, "RightShift", LEBAR - 96, TINGGI - 32, 80, 22, 10, REDUP, nil, Enum.TextXAlignment.Right)
+
+-- tombol bulat saat panel disembunyikan
+local buka = tombol(gui, 14, 0, 52, 52, "200", LATAR, SOROT)
+buka.Position = UDim2.new(0, 14, 0.5, -26)
+buka.Visible = false
+bulat(buka, 26)
+local garisBuka = tepi(buka, PUTIH, 2)
+
+-- ukuran panel menyesuaikan layar (penting buat HP)
+local function skalaLayar()
+	local kamera = workspace.CurrentCamera
+	if not kamera then return 1 end
+	return math.clamp((kamera.ViewportSize.Y - 60) / TINGGI, 0.55, 1)
+end
+
+local function tampil(ya)
+	panel.Visible = ya
+	buka.Visible = not ya
+	if ya then
+		skalaPanel.Scale = skalaLayar() * 0.85
+		halus(skalaPanel, { Scale = skalaLayar() }, 0.3, Enum.EasingStyle.Back)
+	end
+end
+kecilkan.Activated:Connect(function() tampil(false) end)
+buka.Activated:Connect(function() tampil(true) end)
+
+---------------------------------------------------------------- WARNA
 local cincin = {}
 local function catWarna()
 	local w = WARNA[state.warna]
+	local aksen = w[3]
 	kilau.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, w[3]),
+		ColorSequenceKeypoint.new(0, aksen),
 		ColorSequenceKeypoint.new(0.5, w[1]),
-		ColorSequenceKeypoint.new(1, w[3]),
+		ColorSequenceKeypoint.new(1, aksen),
 	})
-	warnaJudul.Color = ColorSequence.new(w[1], w[3])
-	garisBuka.Color = w[3]
-	isiRel.BackgroundColor3 = w[3]
+	warnaLogo.Color = ColorSequence.new(w[1], aksen)
+	teksLogo.TextColor3 = LATAR
+	penanda.BackgroundColor3 = w[2]
+	garisBuka.Color = aksen
+	garisFoto.Color = aksen
+	garisLencana.Color = aksen
+	namaFooter.TextColor3 = w[2]
+	isiRel.BackgroundColor3 = aksen
+	namaWarna.Text = w.nama
+	namaWarna.TextColor3 = w[2]
 	for i, s in ipairs(cincin) do s.Transparency = i == state.warna and 0 or 1 end
 	catSaklar()
 end
@@ -376,11 +481,11 @@ local function ulangApi()
 end
 
 for i, w in ipairs(WARNA) do
-	local b = buat("TextButton", { Size = UDim2.fromOffset(30, 30), Position = UDim2.fromOffset(20 + (i - 1) * 52, 278),
-		BackgroundColor3 = PUTIH, BorderSizePixel = 0, Text = "", AutoButtonColor = false }, panel)
+	local b = buat("TextButton", { Size = UDim2.fromOffset(30, 30), Position = UDim2.fromOffset(16 + (i - 1) * 58, 29),
+		BackgroundColor3 = PUTIH, BorderSizePixel = 0, Text = "", AutoButtonColor = false }, kartuWarna)
 	bulat(b, 15)
 	buat("UIGradient", { Rotation = 90, Color = ColorSequence.new(w[2], w[3]) }, b)
-	cincin[i] = buat("UIStroke", { Thickness = 2, Color = PUTIH, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, b)
+	cincin[i] = tepi(b, PUTIH, 2.5)
 	b.Activated:Connect(function()
 		state.warna = i
 		catWarna()
@@ -388,15 +493,25 @@ for i, w in ipairs(WARNA) do
 	end)
 end
 
-local kaki = tulisan(panel, "RightShift untuk buka / tutup", 0, 368, LEBAR, 16, 11, REDUP)
-kaki.TextXAlignment = Enum.TextXAlignment.Center
-
--- geser panel dan slider (mouse atau sentuh)
-local geserPanel, geserSlider, awal, posAwal = false, false, nil, nil
+---------------------------------------------------------------- GESER
+-- input disimpan supaya jari kedua (misal putar kamera) tidak ikut menggeser
+local inputPanel, inputSlider, awal, posAwal = nil, nil, nil, nil
 
 local function klik(input)
 	local t = input.UserInputType
 	return t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch
+end
+
+local function gerak(aktif, input)
+	if not aktif then return false end
+	if aktif.UserInputType == Enum.UserInputType.Touch then return input == aktif end
+	return input.UserInputType == Enum.UserInputType.MouseMovement
+end
+
+local function lepas(aktif, input)
+	if not aktif then return false end
+	if aktif.UserInputType == Enum.UserInputType.Touch then return input == aktif end
+	return input.UserInputType == Enum.UserInputType.MouseButton1
 end
 
 local function aturSkala(x)
@@ -410,27 +525,26 @@ local function aturSkala(x)
 end
 
 kepala.InputBegan:Connect(function(input)
-	if klik(input) then geserPanel, awal, posAwal = true, input.Position, panel.Position end
+	if klik(input) then inputPanel, awal, posAwal = input, input.Position, panel.Position end
 end)
 area.InputBegan:Connect(function(input)
 	if klik(input) then
-		geserSlider = true
+		inputSlider = input
 		aturSkala(input.Position.X)
 	end
 end)
 
 sambung(UIS.InputChanged, function(input)
-	local t = input.UserInputType
-	if t ~= Enum.UserInputType.MouseMovement and t ~= Enum.UserInputType.Touch then return end
-	if geserSlider then
+	if gerak(inputSlider, input) then
 		aturSkala(input.Position.X)
-	elseif geserPanel then
+	elseif gerak(inputPanel, input) then
 		local d = input.Position - awal
 		panel.Position = UDim2.new(posAwal.X.Scale, posAwal.X.Offset + d.X, posAwal.Y.Scale, posAwal.Y.Offset + d.Y)
 	end
 end)
 sambung(UIS.InputEnded, function(input)
-	if klik(input) then geserPanel, geserSlider = false, false end
+	if lepas(inputSlider, input) then inputSlider = nil end
+	if lepas(inputPanel, input) then inputPanel = nil end
 end)
 sambung(UIS.InputBegan, function(input, dipakai)
 	if not dipakai and input.KeyCode == TOMBOL_PANEL then tampil(not panel.Visible) end
@@ -438,6 +552,7 @@ end)
 
 catSlider()
 catWarna()
+bukaTab(1)
 tampil(true)
 
 ---------------------------------------------------------------- MATIKAN
