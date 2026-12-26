@@ -1452,6 +1452,139 @@ do
 	end)
 end
 
+---------------------------------------------------------------- PREVIEW AVATAR ASLI
+do
+	badan.Visible, bayangan.Visible, colek.Visible = false, false, false
+
+	local vp = buat("ViewportFrame", { Position = UDim2.fromOffset(4, 4), Size = UDim2.fromOffset(192, 232),
+		BackgroundTransparency = 1, Ambient = rgb(190, 190, 200), LightColor = PUTIH,
+		LightDirection = Vector3.new(-1, -2, -1), ZIndex = 2 }, panggung)
+	local dunia = buat("WorldModel", {}, vp)
+	local kamera = buat("Camera", { FieldOfView = 30 }, vp)
+	vp.CurrentCamera = kamera
+
+	local model, charLama, capLama
+	local sudut, dekat, tunggu = 0, false, 0
+
+	-- avatar siapa yang lagi diatur
+	local function yangDiatur()
+		if type(target) == "number" then return Players:GetPlayerByUserId(target) end
+		if target == "semua" then
+			for _, p in ipairs(Players:GetPlayers()) do
+				if p ~= player and not orang[p.UserId] then return p end
+			end
+		end
+		return player
+	end
+
+	-- ringkasan tampilan, preview disusun ulang cuma kalau ini berubah
+	local function cap(char)
+		local cfg = cfgEdit()
+		local t = { tostring(cfg.api), cfg.warna, cfg.skala }
+		for _, v in ipairs(char:GetDescendants()) do
+			if v:IsA("BasePart") then
+				table.insert(t, v.Name .. v.Transparency .. tostring(v.Size))
+			elseif v:IsA("Weld") then
+				table.insert(t, tostring(v.C0))
+			elseif v:IsA("SpecialMesh") then
+				table.insert(t, tostring(v.Scale) .. tostring(v.Offset))
+			end
+		end
+		return table.concat(t, "|")
+	end
+
+	local function arahkan()
+		local root = model and model:FindFirstChild("HumanoidRootPart")
+		if not root then return end
+		local head = model:FindFirstChild("Head")
+		local cf, ukuran = model:GetBoundingBox()
+		local fokus, jarak = cf.Position, ukuran.Y * 2.1
+		if dekat and head then fokus, jarak = head.Position + Vector3.new(0, 0.3, 0), 9 end
+		local arah = (root.CFrame.Rotation * CFrame.Angles(0, sudut, 0)).LookVector
+		kamera.CFrame = CFrame.lookAt(fokus + arah * jarak, fokus)
+	end
+
+	local function susun(char)
+		local boleh = char.Archivable
+		char.Archivable = true
+		local m = char:Clone()
+		char.Archivable = boleh
+		if not m then return end
+		for _, v in ipairs(m:GetDescendants()) do
+			if v:IsA("LuaSourceContainer") or v:IsA("Sound") then v:Destroy() end
+		end
+		local root = m:FindFirstChild("HumanoidRootPart")
+		if root then root.Anchored = true end
+		dunia:ClearAllChildren()
+		m.Parent = dunia
+		model = m
+
+		-- partikel api gak tampil di ViewportFrame, jadi diganti titik menyala
+		local head, cfg = m:FindFirstChild("Head"), cfgEdit()
+		for _, a in ipairs(head and head:GetChildren() or {}) do
+			if a.Name == "BY200_ApiKiri" or a.Name == "BY200_ApiKanan" then
+				local api = Instance.new("Part")
+				api.Shape = Enum.PartType.Ball
+				api.Size = Vector3.new(1, 1, 1) * 0.22 * cfg.skala
+				api.Material = Enum.Material.Neon
+				api.Color = WARNA[cfg.warna][2]
+				api.Anchored = true
+				api.CFrame = head.CFrame * CFrame.new(a.Position)
+				api.Parent = m
+			end
+		end
+		arahkan()
+	end
+
+	sambung(RunService.Heartbeat, function(dt)
+		if not panel.Visible or tabAktif ~= 1 then return end
+		tunggu = tunggu + dt
+		if tunggu < 0.25 then return end
+		tunggu = 0
+		local p = yangDiatur()
+		local char = p and p.Character
+		if not char or not char:FindFirstChild("HumanoidRootPart") then
+			dunia:ClearAllChildren()
+			model, charLama = nil, nil
+			return
+		end
+		local baru = cap(char)
+		if char ~= charLama or baru ~= capLama then
+			charLama, capLama = char, baru
+			susun(char)
+		end
+	end)
+
+	-- geser kiri kanan buat muter avatar
+	local layarGeser = buat("TextButton", { Position = vp.Position, Size = vp.Size,
+		BackgroundTransparency = 1, Text = "", AutoButtonColor = false, ZIndex = 2 }, panggung)
+	local pegang, x0, sudut0
+	layarGeser.InputBegan:Connect(function(i)
+		if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+			pegang, x0, sudut0 = i, i.Position.X, sudut
+		end
+	end)
+	sambung(UIS.InputChanged, function(i)
+		if not pegang then return end
+		if i == pegang or (pegang.UserInputType == Enum.UserInputType.MouseButton1
+			and i.UserInputType == Enum.UserInputType.MouseMovement) then
+			sudut = sudut0 - (i.Position.X - x0) * 0.015
+			arahkan()
+		end
+	end)
+	sambung(UIS.InputEnded, function(i)
+		if i == pegang or i.UserInputType == Enum.UserInputType.MouseButton1 then pegang = nil end
+	end)
+
+	local lihat = tombol(panggung, 8, 210, 86, 24, "Zoom kepala", KARTU, 10)
+	lihat.TextSize, lihat.ZIndex = 11, 3
+	lihat.Activated:Connect(function()
+		dekat = not dekat
+		lihat.Text = dekat and "Lihat badan" or "Zoom kepala"
+		arahkan()
+	end)
+end
+
 ---------------------------------------------------------------- BUKA / TUTUP
 -- tombol bulat saat panel dikecilkan
 local buka, skalaBuka = tombol(gui, 14, 0, 64, 64, "#1", PUTIH, 32)
