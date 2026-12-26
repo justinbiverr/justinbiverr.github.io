@@ -1,4 +1,4 @@
--- PANEL #1: Headless + Korblox + Efek Api Deathwalker (visual saja, api khusus R15)
+-- PANEL #1: Headless + Korblox + Efek Api Deathwalker + Larp Accessories (visual saja, api khusus R15)
 -- Creator: BIVERR
 -- Versi executor (Solara): paste lalu Execute
 -- Execute ulang aman (panel lama otomatis dibuang). Tombol X = matikan total
@@ -56,7 +56,7 @@ local function salin(c)
 	return n
 end
 local function adaEfek(c)
-	return c.headless or c.api or c.Kiri or c.Kanan
+	return c.headless or c.api or c.Kiri or c.Kanan or (c.aks ~= nil and next(c.aks) ~= nil)
 end
 
 -- yang langsung aktif pas execute: headless, api Deathwalker, korblox kanan
@@ -692,10 +692,22 @@ end
 local judulTarget = tulisan(halaman[1], "", 274, 0, 320, 26, 13, TEKS, Enum.Font.GothamBlack)
 local balik = tombol(halaman[1], 614, 0, 110, 26, "Balik ke gua", MATI, 9)
 balik.TextSize = 11
-local gulir = buat("ScrollingFrame", { Position = UDim2.fromOffset(266, 32), Size = UDim2.fromOffset(462, 264),
-	BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 4,
+
+-- 3 panel di sisi kanan, yang tampil cuma satu
+local kartu = kotak(halaman[1], 266, 32, 462, 264)
+local daftar = buat("ScrollingFrame", { Position = UDim2.fromOffset(266, 32), Size = UDim2.fromOffset(462, 264),
+	BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 4, Visible = false,
 	ScrollingDirection = Enum.ScrollingDirection.Y, CanvasSize = UDim2.fromOffset(0, 0) }, halaman[1])
-ikutWarna(gulir, "ScrollBarImageColor3")
+ikutWarna(daftar, "ScrollBarImageColor3")
+local larp = kotak(halaman[1], 266, 32, 462, 264)
+larp.Visible = false
+
+local function bukaPanel(p)
+	kartu.Visible, daftar.Visible, larp.Visible = p == kartu, p == daftar, p == larp
+	p.Position = UDim2.fromOffset(290, 32)
+	halus(p, { Position = UDim2.fromOffset(266, 32) }, 0.3)
+end
+
 local catDaftar = function() end
 local catWarna -- isinya di bagian WARNA
 
@@ -759,17 +771,16 @@ local function catUI()
 	for i, s in ipairs(cincin) do s.Transparency = i == cfg.warna and 0 or 1 end
 end
 
-local tinggiKartu = 108
 for i, e in ipairs(DAFTAR_EFEK) do
 	local kunci, label = e[1], e[2]
-	local x, y = 4 + ((i - 1) % 2) * 228, 4 + math.floor((i - 1) / 2) * (tinggiKartu + 8)
-	local t, s = tombol(gulir, x, y, 220, tinggiKartu, "", KARTU, 18)
+	local x, y = 4 + ((i - 1) % 2) * 228, 4 + math.floor((i - 1) / 2) * 88
+	local t, s = tombol(kartu, x, y, 220, 80, "", KARTU, 18)
 	local isi, garisIkon = buatIkon(t, kunci)
 	kartuEfek[i] = {
 		kunci = kunci, tombol = t, skala = s, isi = isi, garis = garisIkon,
 		glow = tepi(t, PUTIH, 4, 1),
-		nama = tulisan(t, label, 13, 76, 168, 20, 13, TEKS, Enum.Font.GothamBlack),
-		saklar = tulisan(t, "", 177, 76, 30, 20, 12, TEKS, Enum.Font.GothamBlack, Enum.TextXAlignment.Right),
+		nama = tulisan(t, label, 13, 54, 168, 20, 13, TEKS, Enum.Font.GothamBlack),
+		saklar = tulisan(t, "", 177, 54, 30, 20, 12, TEKS, Enum.Font.GothamBlack, Enum.TextXAlignment.Right),
 	}
 	t.Activated:Connect(function()
 		if kunci == "api" and pakaiR6() then
@@ -784,25 +795,210 @@ for i, e in ipairs(DAFTAR_EFEK) do
 	end)
 end
 
----------------------------------------------------------------- DAFTAR PEMAIN
-local ATAS_DAFTAR = 4 + 2 * (tinggiKartu + 8) + 6
+---------------------------------------------------------------- LARP ACCESSORIES
+local bersihAks -- dipakai waktu panel dimatikan
 
-tulisan(gulir, "PASANG KE PEMAIN LAIN", 8, ATAS_DAFTAR, 260, 30, 12, TEKS, Enum.Font.GothamBlack)
-local lepasSemua = tombol(gulir, 336, ATAS_DAFTAR, 112, 30, "Lepas semua", rgb(74, 32, 48), 10)
+do
+	local function kecil(induk, x, y, w, isi, aksi)
+		local b = tombol(induk, x, y, w, 28, isi, MATI, 8)
+		b.TextSize = 12
+		b.Activated:Connect(aksi)
+		return b
+	end
+	local function menu(y, judul, aksi)
+		local b = tombol(kartu, 4, y, 448, 38, "", KARTU, 14)
+		tepi(b, BLURPLE, 2)
+		tulisan(b, judul, 16, 0, 300, 38, 13, TEKS, Enum.Font.GothamBlack)
+		tulisan(b, "Buka  ›", 360, 0, 72, 38, 12, REDUP, Enum.Font.GothamBlack, Enum.TextXAlignment.Right)
+		b.Activated:Connect(aksi)
+	end
+
+	menu(180, "Larp accessories", function() bukaPanel(larp) end)
+	menu(224, "Pasang ke pemain lain", function() bukaPanel(daftar) end)
+	kecil(daftar, 4, 4, 100, "‹ Kembali", function() bukaPanel(kartu) end)
+	kecil(larp, 4, 4, 100, "‹ Kembali", function() bukaPanel(kartu) end)
+	tulisan(larp, "LARP ACCESSORIES", 116, 4, 300, 28, 12, TEKS, Enum.Font.GothamBlack)
+
+	local listItem = kotak(larp, 0, 72, 462, 92)
+	local cariID = kotak(larp, 0, 72, 462, 92)
+	cariID.Visible = false
+	local atur = kotak(larp, 0, 166, 462, 96)
+	atur.Visible = false
+	local judulAcc = tulisan(atur, "", 4, 0, 350, 28, 12, TEKS, Enum.Font.GothamBlack)
+	local dipilih = nil
+	local terpasang = {} -- [Player] = { [id] = { part, data } }
+
+	local function muat(id)
+		local ok, acc = pcall(function() return game:GetObjects(url(id))[1] end)
+		if not (ok and acc) then -- cara cadangan
+			ok, acc = pcall(function()
+				local d = Instance.new("HumanoidDescription")
+				d.HatAccessory = tostring(id)
+				local m = Players:CreateHumanoidModelFromDescription(d, Enum.HumanoidRigType.R15)
+				return m:FindFirstChildOfClass("Accessory")
+			end)
+		end
+		return ok and acc and acc:FindFirstChild("Handle", true)
+	end
+
+	local function pasangAcc(a, char)
+		local head = char:FindFirstChild("Head")
+		if not head then return end
+		local p = a.asli:Clone()
+		for _, v in ipairs(p:GetDescendants()) do
+			if v:IsA("LuaSourceContainer") or v:IsA("JointInstance") then v:Destroy() end
+		end
+		local at = p:FindFirstChildOfClass("Attachment")
+		local tempel = at and head:FindFirstChild(at.Name)
+		local mesh = p:FindFirstChildOfClass("SpecialMesh")
+		if mesh then
+			mesh.Scale, mesh.Offset = mesh.Scale * a.besar, mesh.Offset * a.besar
+		else
+			p.Size = p.Size * a.besar
+		end
+		local c0 = CFrame.new(0, a.naik, 0)
+			* (tempel and tempel.CFrame or CFrame.new(0, head.Size.Y / 2, 0))
+			* CFrame.Angles(0, math.rad(a.putar), math.rad(a.miring))
+		local c1 = at and (at.CFrame - at.Position * (1 - a.besar)) or CFrame.new()
+		p.Name, p.Anchored, p.CanCollide, p.Massless = "BY200_Acc", false, false, true
+		p.CanTouch, p.CanQuery = false, false
+		p.CFrame = head.CFrame * c0 * c1:Inverse()
+		local w = Instance.new("Weld")
+		w.Part0, w.Part1, w.C0, w.C1 = head, p, c0, c1
+		w.Parent = p
+		p.Parent = char
+		return p
+	end
+
+	sambung(RunService.RenderStepped, function()
+		for _, pemain in ipairs(Players:GetPlayers()) do
+			local char, mau = pemain.Character, cfgUntuk(pemain).aks or {}
+			local t = terpasang[pemain] or {}
+			terpasang[pemain] = t
+			for id, x in pairs(t) do
+				if mau[id] ~= x.data or x.part.Parent ~= char then
+					x.part:Destroy()
+					t[id] = nil
+				end
+			end
+			for id, data in pairs(mau) do
+				if char and not t[id] then
+					local part = pasangAcc(data, char)
+					if part then t[id] = { part = part, data = data } end
+				end
+			end
+		end
+	end)
+	sambung(Players.PlayerRemoving, function(pemain) terpasang[pemain] = nil end)
+
+	bersihAks = function()
+		for _, t in pairs(terpasang) do
+			for _, x in pairs(t) do x.part:Destroy() end
+		end
+		table.clear(terpasang)
+	end
+
+	local function punya(id)
+		local a = cfgEdit().aks
+		return a and a[id]
+	end
+	local function simpanAks(id, data) -- disalin dulu biar orang lain gak ikut berubah
+		local c = cfgUbah()
+		local baru = c.aks and table.clone(c.aks) or {}
+		baru[id] = data
+		c.aks = baru
+		catDaftar()
+	end
+	local function tambah(id, nama)
+		local data = punya(id)
+		if not data then
+			local awal = target
+			local h = muat(id)
+			if not h then notif("Item gagal dimuat") return end
+			if target ~= awal then return end
+			data = { asli = h, nama = nama, naik = 0, besar = 1, miring = 0, putar = 0 }
+			simpanAks(id, data)
+			reaksi(true)
+		end
+		dipilih = id
+		judulAcc.Text = data.nama .. " → " .. namaTarget()
+		atur.Visible = true
+	end
+	local function tutupAtur()
+		dipilih, atur.Visible = nil, false
+	end
+	larp:GetPropertyChangedSignal("Visible"):Connect(tutupAtur)
+	judulTarget:GetPropertyChangedSignal("Text"):Connect(tutupAtur)
+
+	kecil(larp, 4, 38, 220, "Item tersedia", function() listItem.Visible, cariID.Visible = true, false end)
+	kecil(larp, 232, 38, 220, "Cari ID sendiri", function() listItem.Visible, cariID.Visible = false, true end)
+
+	local ITEM = {
+		{ 10159600649, "8-Bit Royal Crown" },
+		{ 73030805068953, "Arcane Fedora" },
+		{ 1744060292, "Poisoned Horns" },
+		{ 439946101, "Adurite King of the Night" },
+		{ 215718515, "Fiery Horns" },
+		{ 74891470, "Frozen Horns" },
+	}
+	for i, it in ipairs(ITEM) do
+		local b = tombol(listItem, 4 + (i - 1) * 76, 0, 72, 90, "", MATI, 10)
+		buat("ImageLabel", { Position = UDim2.fromOffset(8, 4), Size = UDim2.fromOffset(56, 56),
+			BackgroundTransparency = 1, ZIndex = 3,
+			Image = "rbxthumb://type=Asset&id=" .. it[1] .. "&w=150&h=150" }, b)
+		local n = tulisan(b, it[2], 3, 60, 66, 28, 9, TEKS, Enum.Font.GothamBold, TENGAH)
+		n.TextWrapped = true
+		b.Activated:Connect(function() tambah(it[1], it[2]) end)
+	end
+
+	local isian = buat("TextBox", { Position = UDim2.fromOffset(4, 4), Size = UDim2.fromOffset(360, 28),
+		BackgroundColor3 = DALAM, BorderSizePixel = 0, Text = "", PlaceholderText = "Tempel ID atau link item Roblox",
+		TextColor3 = TEKS, TextSize = 12, Font = Enum.Font.GothamMedium, ClearTextOnFocus = false }, cariID)
+	bulat(isian, 8)
+	kecil(cariID, 372, 4, 80, "Pakai", function()
+		local id = string.match(isian.Text, "%d+")
+		if id then tambah(tonumber(id), "ID " .. id) else notif("Isi ID-nya dulu") end
+	end)
+
+	kecil(atur, 372, 0, 80, "Lepas", function()
+		if punya(dipilih) then simpanAks(dipilih, nil) end
+		tutupAtur()
+	end)
+	local GESER = { { "naik", "Naik / turun", 0.1 }, { "besar", "Ukuran", 0.1 },
+		{ "miring", "Miring", 10 }, { "putar", "Putar", 15 } }
+	for i, g in ipairs(GESER) do
+		local x, y = 4 + ((i - 1) % 2) * 228, 32 + math.floor((i - 1) / 2) * 32
+		tulisan(atur, g[2], x, y, 120, 28, 12)
+		for j, arah in ipairs({ -1, 1 }) do
+			kecil(atur, x + 100 + j * 40, y, 36, j == 1 and "−" or "+", function()
+				local data = punya(dipilih)
+				if not data then return end
+				data = table.clone(data)
+				data[g[1]] = data[g[1]] + arah * g[3]
+				data.besar = math.max(data.besar, 0.3)
+				simpanAks(dipilih, data)
+			end)
+		end
+	end
+end
+
+---------------------------------------------------------------- DAFTAR PEMAIN
+tulisan(daftar, "PEMAIN LAIN", 116, 4, 200, 28, 12, TEKS, Enum.Font.GothamBlack)
+local lepasSemua = tombol(daftar, 336, 4, 112, 28, "Lepas semua", rgb(74, 32, 48), 10)
 lepasSemua.TextSize = 12
 
-local kotakCari = buat("TextBox", { Position = UDim2.fromOffset(4, ATAS_DAFTAR + 38), Size = UDim2.fromOffset(444, 34),
+local kotakCari = buat("TextBox", { Position = UDim2.fromOffset(4, 42), Size = UDim2.fromOffset(444, 34),
 	BackgroundColor3 = DALAM, BorderSizePixel = 0, Text = "", PlaceholderText = "Cari nama teman...",
 	PlaceholderColor3 = REDUP, TextColor3 = TEKS, TextSize = 13, Font = Enum.Font.GothamMedium,
-	ClearTextOnFocus = false }, gulir)
+	ClearTextOnFocus = false }, daftar)
 bulat(kotakCari, 10)
 tepi(kotakCari, TEPI, 1)
 
-local ATAS_BARIS = ATAS_DAFTAR + 80
+local ATAS_BARIS = 84
 local baris = {} -- [Player] = baris di daftar
 
 local function buatBaris(judul, userId)
-	local f = kotak(gulir, 4, ATAS_BARIS, 444, 50, KARTU, 12)
+	local f = kotak(daftar, 4, ATAS_BARIS, 444, 50, KARTU, 12)
 	local bingkai = kotak(f, 8, 6, 38, 38, DALAM, 19)
 	if userId then
 		fotoAvatar(bingkai, userId, 19)
@@ -823,6 +1019,7 @@ local function jumlahEfek(c)
 	for _, k in ipairs(DAFTAR_EFEK) do
 		if c[k[1]] then n = n + 1 end
 	end
+	for _ in pairs(c.aks or {}) do n = n + 1 end
 	return n
 end
 
@@ -843,7 +1040,7 @@ local function catBaris(b, cfg, keterangan, dipilih)
 end
 
 local barisSemua = buatBaris("Semua pemain lain", nil)
-local kosong = tulisan(gulir, "Belum ada pemain lain di server.", 4, ATAS_BARIS + 60, 444, 30, 12, REDUP, nil, TENGAH)
+local kosong = tulisan(daftar, "Belum ada pemain lain di server.", 4, ATAS_BARIS + 60, 444, 30, 12, REDUP, nil, TENGAH)
 
 catDaftar = function()
 	catBaris(barisSemua, semuaOrang,
@@ -866,7 +1063,7 @@ local function pilih(sasaran, nama)
 	target = sasaran
 	catSlider()
 	catWarna()
-	gulir.CanvasPosition = Vector2.new(0, 0) -- balik ke kartu efek
+	bukaPanel(kartu)
 	notif("Mengatur " .. nama)
 end
 
@@ -915,7 +1112,7 @@ local function susunDaftar()
 	end
 	kosong.Visible = not ada
 	if not ada then y = y + 36 end
-	gulir.CanvasSize = UDim2.fromOffset(0, y + 4)
+	daftar.CanvasSize = UDim2.fromOffset(0, y + 4)
 end
 
 barisSemua.atur.Activated:Connect(function() pilih("semua", "semua pemain lain") end)
@@ -954,7 +1151,7 @@ sambung(Players.PlayerRemoving, function(p)
 	end
 	-- tunggu pemainnya benar-benar keluar dari daftar
 	task.defer(function()
-		if not gulir.Parent then return end
+		if not daftar.Parent then return end
 		if target == p.UserId then
 			target = nil
 			catSlider()
@@ -1143,7 +1340,7 @@ semua.Activated:Connect(function()
 end)
 reset.Activated:Connect(function()
 	local c = cfgUbah()
-	c.warna, c.skala = 1, 1
+	c.warna, c.skala, c.aks = 1, 1, nil -- aksesoris ikut dilepas
 	aturSemua(false)
 	catWarna()
 	catSlider()
@@ -1274,6 +1471,7 @@ end
 local function unload()
 	for _, c in ipairs(koneksi) do c:Disconnect() end
 	table.clear(koneksi)
+	bersihAks()
 	for _, c in pairs(catatan) do
 		if c.char then
 			for _, simpan in pairs(c.simpan) do pulihkan(simpan) end
