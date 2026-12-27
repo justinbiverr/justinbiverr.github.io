@@ -2915,11 +2915,42 @@ end
 	local efek = {} -- efek buatan script
 	local asliLight -- { prop = {}, mati = {}, atmos = {} }
 
+	------------------------------------------------ SETELAN EFEK (slider)
+	-- simpan = yang diubah user per preset, dasar = nilai asli cahaya preset
+	local ATUR = { simpan = {}, dasar = {} }
+	ATUR.UMUM = { langit = "asli", pohon = "asli", kaca = 0, suaraHujan = 1, suaraApi = 1 }
+	ATUR.PRESET = {
+		[1] = { langit = "realism", kaca = 1, debu = 1 },
+		[2] = { daun = 1, lampu = 1 },
+		[3] = { gugur = 1, debu = 1, lampu = 1 },
+		[4] = { langit = "sinematik", pohon = "sinematik", lampu = 1 },
+		[5] = { kunang = 1, lampu = 1 },
+		[6] = { langit = "sakura", pohon = "sakura", kaca = 1, sakura = 1 },
+		[7] = { langit = "abu", pohon = "salju", kaca = 1, salju = 1 },
+		[8] = { hujan = 1, tetes = 1, basah = 1, lampu = 1 },
+		[9] = { debu = 1, lampu = 1 },
+		[10] = { aurora = 1, lampu = 1 },
+		[11] = { lampu = 1 },
+		[12] = { butiran = 1, asteroid = 1, api = 1, lampu = 1 },
+	}
+	function ATUR.ambil(kunci)
+		local s = ATUR.simpan[presetAktif]
+		if s and s[kunci] ~= nil then return s[kunci] end
+		local b = ATUR.PRESET[presetAktif]
+		if b and b[kunci] ~= nil then return b[kunci] end
+		if ATUR.UMUM[kunci] ~= nil then return ATUR.UMUM[kunci] end
+		return ATUR.dasar[kunci] or 0
+	end
+	function ATUR.diubah(kunci) -- nil kalau masih bawaan preset
+		local s = ATUR.simpan[presetAktif]
+		return s and s[kunci]
+	end
+
 	local function isiCahaya()
 		local p = PRESET[presetAktif]
-		Lighting.ClockTime = p.jam
+		Lighting.ClockTime = ATUR.diubah("jam") or p.jam
 		Lighting.Brightness = p.terang
-		Lighting.ExposureCompensation = p.exposure
+		Lighting.ExposureCompensation = ATUR.diubah("terang") or p.exposure
 		Lighting.Ambient = p.dalam
 		Lighting.OutdoorAmbient = p.luar
 	end
@@ -2942,11 +2973,80 @@ end
 		tambah("SunRaysEffect", { Intensity = p.sinar, Spread = p.spread or 0.8 })
 		tambah("Atmosphere", { Density = p.kabut, Haze = p.haze, Color = p.warnaKabut, Decay = p.decay or p.warnaKabut,
 			Glare = p.glare or 0.2, Offset = p.offset or 0.2 })
-		if p.dof > 0 then
-			tambah("DepthOfFieldEffect", { FarIntensity = p.dof, FocusDistance = p.fokus or 25, InFocusRadius = p.radius or 40,
-				NearIntensity = p.dekat or 0 })
-		end
+		tambah("DepthOfFieldEffect", { FarIntensity = p.dof, FocusDistance = p.fokus or 25, InFocusRadius = p.radius or 40,
+			NearIntensity = p.dekat or 0 })
+		tambah("BlurEffect", { Size = 0 })
 		isiCahaya()
+	end
+
+	local function cariEfek(kelas)
+		for _, o in ipairs(efek) do
+			if o:IsA(kelas) then return o end
+		end
+	end
+	local function langitKita()
+		for _, v in ipairs(Lighting:GetChildren()) do
+			if v:IsA("Sky") and v.Name == "BY1_Langit" then return v end
+		end
+	end
+	local function awanKita()
+		local tanah = workspace:FindFirstChildOfClass("Terrain")
+		return tanah and tanah:FindFirstChild("BY1_Awan"), tanah
+	end
+
+	function ATUR.buangAwan()
+		if ATUR.awan then ATUR.awan:Destroy() ATUR.awan = nil end
+	end
+
+	-- catat nilai preset sebelum ditimpa slider
+	function ATUR.rekamDasar()
+		local p = PRESET[presetAktif]
+		local cc, bloom = cariEfek("ColorCorrectionEffect"), cariEfek("BloomEffect")
+		local sinar, udara = cariEfek("SunRaysEffect"), cariEfek("Atmosphere")
+		local dof, awan, langit = cariEfek("DepthOfFieldEffect"), awanKita(), langitKita()
+		ATUR.dasar = {
+			jam = p.jam, terang = p.exposure,
+			jenuh = cc and cc.Saturation or p.jenuh, kontras = cc and cc.Contrast or p.kontras,
+			bloom = bloom and bloom.Intensity or p.bloom[1], sinar = sinar and sinar.Intensity or p.sinar,
+			kabut = udara and udara.Density or p.kabut, haze = udara and udara.Haze or p.haze,
+			dof = dof and dof.FarIntensity or p.dof,
+			awan = awan and awan.Cover or 0, bintang = langit and langit.StarCount or 0,
+			cerah = p.cerah, blur = 0,
+		}
+	end
+
+	-- timpa cuma yang memang diubah user
+	function ATUR.terap()
+		if not aktif.shader then return end
+		isiCahaya()
+		local function set(kelas, prop, kunci)
+			local o, v = cariEfek(kelas), ATUR.diubah(kunci)
+			if o and v then o[prop] = v end
+		end
+		set("ColorCorrectionEffect", "Saturation", "jenuh")
+		set("ColorCorrectionEffect", "Contrast", "kontras")
+		set("BloomEffect", "Intensity", "bloom")
+		set("SunRaysEffect", "Intensity", "sinar")
+		set("DepthOfFieldEffect", "FarIntensity", "dof")
+		local udara, kabut = cariEfek("Atmosphere"), ATUR.diubah("kabut")
+		if udara and kabut then
+			udara.Density = kabut
+			udara.Haze = (ATUR.dasar.haze or 0) * math.clamp(kabut / math.max(ATUR.dasar.kabut or 0.3, 0.05), 0, 2)
+		end
+		set("ColorCorrectionEffect", "Brightness", "cerah")
+		set("BlurEffect", "Size", "blur")
+		set("Atmosphere", "Haze", "haze") -- sesudah kabut, biar pilihan user yang menang
+		local tutup = ATUR.diubah("awan")
+		if tutup then
+			local awan, tanah = awanKita()
+			if not awan and tanah and tutup > 0 then
+				awan = buat("Clouds", { Name = "BY1_Awan", Density = 0.35, Color = rgb(235, 238, 245) }, tanah)
+				ATUR.awan = awan
+			end
+			if awan then awan.Cover, awan.Enabled = tutup, tutup > 0 end
+		end
+		local bintang, langit = ATUR.diubah("bintang"), langitKita()
+		if bintang and langit then langit.StarCount = math.floor(bintang) end
 	end
 
 	local function setShader(nyala)
@@ -2982,7 +3082,7 @@ end
 		hitung = hitung + dt
 		if hitung >= 0.5 then
 			hitung = 0
-			isiCahaya()
+			ATUR.terap()
 		end
 	end)
 
@@ -4576,10 +4676,6 @@ end
 
 	------------------------------------------------ SHADER: LANGIT & POHON
 	;(function()
-		-- urutan sama dengan PRESET: { langit, pohon }
-		local DUNIA = { { "realism", "asli" }, { "asli", "asli" }, { "asli", "asli" }, { "sinematik", "sinematik" },
-			{ "asli", "asli" }, { "sakura", "sakura" }, { "abu", "salju" },
-			{ "asli", "asli" }, { "asli", "asli" }, { "asli", "asli" }, { "asli", "asli" }, { "asli", "asli" } }
 		-- atas, ufuk, bawah, jumlah bintang, awan (tutupan, warna)
 		local LANGIT = {
 			realism = {},
@@ -4876,7 +4972,7 @@ end
 		end
 
 		sambung(RunService.Heartbeat, function(dt) -- yang baru join, respawn, ganti outfit ikut kena
-			if not aktif.shader or not (presetAktif == 1 or presetAktif == 6 or presetAktif == 7) then return end
+			if not aktif.shader or ATUR.ambil("kaca") ~= 1 then return end
 			hitungKaca = hitungKaca + dt
 			if hitungKaca >= 0.5 then
 				hitungKaca = 0
@@ -4889,9 +4985,9 @@ end
 		setShader = function(nyala)
 			if nyala and aktif.fpsboost then setFitur.fpsboost(false) end
 			shaderCahaya(nyala)
-			terapLangit(nyala and DUNIA[presetAktif][1] or "asli")
-			terapPohon(nyala and DUNIA[presetAktif][2] or "asli")
-			if nyala and (presetAktif == 1 or presetAktif == 6 or presetAktif == 7) then kacaSemua() else lepasKaca() end
+			terapLangit(nyala and ATUR.ambil("langit") or "asli")
+			terapPohon(nyala and ATUR.ambil("pohon") or "asli")
+			if nyala and ATUR.ambil("kaca") == 1 then kacaSemua() else lepasKaca() end
 		end
 		setFitur.shader = function(nyala)
 			if nyala then presetAktif = 1 end
@@ -4947,17 +5043,24 @@ end
 		end
 
 		-- lampu studio di tiap pemain: depan (utama) + belakang (garis tepi)
+		local LAMPU_BIASA = { utama = { rgb(255, 232, 214), 1.2 }, tepi = { rgb(190, 215, 255), 1.6 } }
 		local function pasangLampu()
-			local e = EKSTRA[presetAktif]
-			if not e then return end
+			local e = EKSTRA[presetAktif] or LAMPU_BIASA
+			local kuat = ATUR.ambil("lampu")
 			for _, p in ipairs(Players:GetPlayers()) do
 				for _, rig in pairs(semuaRig(p)) do
 					local root = rig:FindFirstChild("HumanoidRootPart") or rig:FindFirstChild("UpperTorso")
 						or rig:FindFirstChild("Torso")
-					if root and not root:FindFirstChild("BY1_Lampu") then
+					if root and root:FindFirstChild("BY1_Lampu") then
+						for _, a in ipairs(root:GetChildren()) do
+							local l = a.Name == "BY1_Lampu" and a:FindFirstChildOfClass("PointLight")
+							if l then l.Brightness = (l:GetAttribute("Dasar") or 1) * kuat end
+						end
+					elseif root and kuat > 0 then
 						for _, l in ipairs({ { e.utama, Vector3.new(3, 2.5, -4) }, { e.tepi, Vector3.new(-3, 2, 3) } }) do
 							local a = buat("Attachment", { Name = "BY1_Lampu", Position = l[2] }, root)
-							buat("PointLight", { Color = l[1][1], Brightness = l[1][2], Range = 10 }, a)
+							local lampu = buat("PointLight", { Color = l[1][1], Brightness = l[1][2] * kuat, Range = 10 }, a)
+							lampu:SetAttribute("Dasar", l[1][2])
 							table.insert(benda, a)
 						end
 					end
@@ -5230,6 +5333,7 @@ end
 				local papan = buat("BillboardGui", { Name = "BY1_Partikel", Adornee = part, ResetOnSpawn = false,
 					Size = UDim2.fromScale(u, u), LightInfluence = 0 }, player:FindFirstChildOfClass("PlayerGui"))
 				table.insert(benda, papan)
+				k.papan = papan
 				local pijar = buat("ImageLabel", { BackgroundTransparency = 1, Image = gambar.pijar, ImageColor3 = warna,
 					AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
 					Size = UDim2.fromScale(1, 1) }, papan)
@@ -5252,22 +5356,56 @@ end
 			table.insert(kelopak, k)
 		end
 
-		local function buatPartikel()
-			local lapisan = PARTIKEL[presetAktif]
-			if not lapisan then return end
+		-- jumlah partikel tiap jenis disesuaikan sama slidernya
+		local function lapisanUntuk(kunci)
+			if kunci == "debu" then
+				for _, c in ipairs(PARTIKEL[presetAktif] or {}) do
+					if c.gaya == "debu" then return { c } end
+				end
+				return { PARTIKEL[1][1] }
+			elseif kunci == "salju" then
+				return { PARTIKEL[7][1], PARTIKEL[7][2] }
+			end
+			local nomor = ({ daun = 2, gugur = 3, kunang = 5, sakura = 6 })[kunci]
+			return { PARTIKEL[nomor][1] }
+		end
+
+		local sibuk, gambar = false, {}
+		local function aturPartikel()
+			if sibuk or not aktif.shader then return end
+			sibuk = true
 			local giliran = nomorPartikel
 			task.spawn(function()
-				local gambar = {}
-				for _, c in ipairs(lapisan) do
-					local perlu = c.bentuk or (c.gaya == "debu" and { "pijar" })
-						or (c.gaya == "kunang" and { "pijar", "kunang" }) or {}
-					for _, nama in ipairs(perlu) do gambar[nama] = tekstur(nama) end
-				end
-				if giliran ~= nomorPartikel then return end -- preset sudah diganti
-				local pusat = tengah()
-				for _, c in ipairs(lapisan) do
-					for i = 1, c.jumlah do buatSatu(c, i, pusat, gambar) end
-				end
+				local ok, pesan = pcall(function()
+					for _, kunci in ipairs({ "debu", "daun", "gugur", "kunang", "sakura", "salju" }) do
+						for _, c in ipairs(lapisanUntuk(kunci)) do
+							local mau = math.floor(c.jumlah * ATUR.ambil(kunci) + 0.5)
+							local ada = 0
+							for i = #kelopak, 1, -1 do
+								local k = kelopak[i]
+								if k.c == c then
+									if ada < mau then
+										ada = ada + 1
+									else
+										if k.papan then k.papan:Destroy() end
+										k.part:Destroy()
+										table.remove(kelopak, i)
+									end
+								end
+							end
+							if ada < mau then
+								local perlu = c.bentuk or (c.gaya == "debu" and { "pijar" })
+									or (c.gaya == "kunang" and { "pijar", "kunang" }) or {}
+								for _, nama in ipairs(perlu) do gambar[nama] = tekstur(nama) end
+								if giliran ~= nomorPartikel then return end -- preset sudah diganti
+								local pusat = tengah()
+								for i = ada + 1, mau do buatSatu(c, i, pusat, gambar) end
+							end
+						end
+					end
+				end)
+				sibuk = false
+				if not ok then warn("[Panel by #1] partikel:", pesan) end
 			end)
 		end
 
@@ -5375,10 +5513,9 @@ end
 			bersih()
 			shaderLama(nyala)
 			if not nyala then return end
-			buatPartikel()
+			aturPartikel()
 			local e = EKSTRA[presetAktif]
-			if not e then return end
-			if presetAktif == 4 then
+			if not e or presetAktif == 4 then
 				pasangLampu()
 				return
 			end
@@ -5393,14 +5530,16 @@ end
 			end
 
 			-- langit bawaan Roblox (matahari, bulan, bintang asli)
-			for _, v in ipairs(Lighting:GetChildren()) do
-				if v:IsA("Sky") then
-					table.insert(langitGame, v)
-					v.Parent = nil
+			if ATUR.ambil("langit") == "asli" then
+				for _, v in ipairs(Lighting:GetChildren()) do
+					if v:IsA("Sky") then
+						table.insert(langitGame, v)
+						v.Parent = nil
+					end
 				end
+				table.insert(benda, buat("Sky", { Name = "BY1_Langit", StarCount = e.bintang,
+					SunAngularSize = e.matahari or 11 }, Lighting))
 			end
-			table.insert(benda, buat("Sky", { Name = "BY1_Langit", StarCount = e.bintang,
-				SunAngularSize = e.matahari or 11 }, Lighting))
 
 			local tanah = workspace:FindFirstChildOfClass("Terrain")
 			if tanah then
@@ -5420,9 +5559,10 @@ end
 		sambung(RunService.Heartbeat, function(dt) -- yang baru join / respawn ikut dapet lampu
 			if not aktif.shader then return end
 			jeda = jeda + dt
-			if jeda >= 0.5 then
+			if jeda >= 0.25 then
 				jeda = 0
 				pasangLampu()
+				aturPartikel()
 			end
 		end)
 
@@ -5523,7 +5663,7 @@ end
 			end
 			---------------- alat bersama
 			local isiFX, sambunganBasah = {}, {}
-			local langkah -- fungsi tiap frame efek yang lagi aktif
+			local langkah, jalan = {}, {} -- fungsi tiap frame & modul yang sudah dinyalakan
 			local nomorFX = 0
 			local basah = {} -- [part] = { Color, Reflectance }
 			local acak = Random.new()
@@ -5541,7 +5681,8 @@ end
 
 			local function bersihFX()
 				nomorFX = nomorFX + 1
-				langkah = nil
+				table.clear(langkah)
+				table.clear(jalan)
 				for _, o in ipairs(isiFX) do o:Destroy() end
 				table.clear(isiFX)
 				for _, c in ipairs(sambunganBasah) do c:Disconnect() end
@@ -5614,6 +5755,10 @@ end
 			end
 
 			---------------- LANTAI & JALAN BASAH
+			local function catBasah(v, a, k)
+				v.Color = a[1]:Lerp(rgb(0, 0, 0), 0.28 * k)
+				v.Reflectance = math.max(a[2], 0.14 * k)
+			end
 			local function basahi(v)
 				if basah[v] or not v:IsA("BasePart") or v:IsA("Terrain") or v.Transparency > 0.5 then return end
 				if v.Size.X < 4 or v.Size.Z < 4 or math.abs(v.CFrame.UpVector.Y) < 0.9 then return end
@@ -5621,8 +5766,29 @@ end
 				local m = v:FindFirstAncestorWhichIsA("Model")
 				if m and m:FindFirstChildOfClass("Humanoid") then return end
 				basah[v] = { v.Color, v.Reflectance }
-				v.Color = v.Color:Lerp(rgb(0, 0, 0), 0.28)
-				v.Reflectance = math.max(v.Reflectance, 0.14)
+				catBasah(v, basah[v], ATUR.ambil("basah"))
+			end
+
+			local function mulaiBasah(giliran)
+				table.insert(sambunganBasah, workspace.DescendantAdded:Connect(function(v)
+					task.delay(0.2, function()
+						if giliran == nomorFX and v.Parent then basahi(v) end
+					end)
+				end))
+				local terakhir = ATUR.ambil("basah")
+				task.spawn(function()
+					for i, v in ipairs(workspace:GetDescendants()) do
+						if giliran ~= nomorFX then return end
+						basahi(v)
+						if i % 1500 == 0 then task.wait() end
+					end
+				end)
+				langkah.basah = function()
+					local k = ATUR.ambil("basah")
+					if math.abs(k - terakhir) < 0.03 and not (k == 0 and terakhir ~= 0) then return end
+					terakhir = k
+					for part, a in pairs(basah) do pcall(catBasah, part, a, k) end
+				end
 			end
 
 			---------------- HUJAN
@@ -5632,19 +5798,6 @@ end
 				local gTetes = { tekstur("tetes1"), tekstur("tetes2") }
 				local gAlir = tekstur("alir")
 				if giliran ~= nomorFX then return end
-
-				table.insert(sambunganBasah, workspace.DescendantAdded:Connect(function(v)
-					task.delay(0.2, function()
-						if giliran == nomorFX and v.Parent then basahi(v) end
-					end)
-				end))
-				task.spawn(function()
-					for i, v in ipairs(workspace:GetDescendants()) do
-						if giliran ~= nomorFX then return end
-						basahi(v)
-						if i % 1500 == 0 then task.wait() end
-					end
-				end)
 
 				-- air jatuh: 3 lapis (dekat lensa, tengah, jauh), satu arah angin,
 				-- berhenti di permukaan pertama yang kena, jadi gak tembus atap
@@ -5671,7 +5824,7 @@ end
 							NumberSequenceKeypoint.new(0.5, v + 0.14), NumberSequenceKeypoint.new(0.85, v),
 							NumberSequenceKeypoint.new(1, v + 0.12) })
 					end
-					for i = 1, L.n do
+					for i = 1, math.floor(L.n * 1.5) do -- cadangan sampai 150%
 						local a = buat("Attachment", {}, induk) -- ekor
 						local b = buat("Attachment", {}, induk) -- kepala
 						local tebal = acak:NextNumber(L.tebal0, L.tebal1) * (gButir and 1 or 0.5)
@@ -5682,7 +5835,8 @@ end
 							beam.Texture, beam.TextureMode = gButir, Enum.TextureMode.Stretch
 							beam.TextureLength, beam.TextureSpeed = 1, 0
 						end
-						table.insert(drops, { a = a, b = b, beam = beam, L = L })
+						beam.Enabled = false
+						table.insert(drops, { a = a, b = b, beam = beam, L = L, ambang = acak:NextNumber(0, 1.5) })
 					end
 				end
 
@@ -5805,7 +5959,6 @@ end
 				end
 
 				local teduh, cek, jatuh, cipratKe = false, 1, 0, 0
-				local pertama = true
 
 				local function ciprat(titik)
 					cipratKe = cipratKe % #cipratan + 1
@@ -5817,9 +5970,10 @@ end
 					if c.uap and acak:NextNumber() < 0.04 then c.uap:Emit(1) end
 				end
 
-				langkah = function(dt)
+				langkah.hujan = function(dt)
 					local kamera = workspace.CurrentCamera
 					local pos, ukur = kamera.CFrame.Position, kamera.ViewportSize
+					local deras, lensa = ATUR.ambil("hujan"), ATUR.ambil("tetes")
 					local skala = ukur.Y / 720
 
 					cek = cek + dt
@@ -5827,15 +5981,21 @@ end
 						cek = 0
 						segarkanFilter()
 						teduh = tembak(pos, Vector3.new(0, 250, 0), abaikan) ~= nil
-						if suara then suara.Volume = teduh and 0.02 or 0.045 end
 					end
-					if pertama then
-						pertama = false
-						for _, d in ipairs(drops) do jatuhkan(d, true) end
+					if suara then
+						suara.Volume = (teduh and 0.02 or 0.045) * ATUR.ambil("suaraHujan") * math.min(1, deras)
 					end
-					local maju, sisaCiprat = math.min(dt, 0.05), 9
+					local maju, sisaCiprat = math.min(dt, 0.05), math.floor(9 * deras + 0.5)
 					local pusat = kamera.Focus.Position
 					for _, d in ipairs(drops) do
+						if d.ambang >= deras then
+							if d.nyala then d.nyala, d.beam.Enabled = false, false end
+							continue
+						end
+						if not d.nyala then
+							d.nyala = true
+							jatuhkan(d, true)
+						end
 						d.jarak = d.jarak + d.laju * maju
 						if d.jarak >= d.jalur then
 							local kena = d.kena
@@ -5851,7 +6011,7 @@ end
 					end
 
 					-- titik-titik air tambahan di tanah sekitar, biar kelihatan deras
-					for _ = 1, HP and 3 or 7 do
+					for _ = 1, math.floor((HP and 3 or 7) * deras + acak:NextNumber()) do
 						local sudut, jari = acak:NextNumber(0, 6.28), math.sqrt(acak:NextNumber()) * 30
 						local kena = cepat(Vector3.new(pusat.X + math.cos(sudut) * jari, pusat.Y + 120,
 							pusat.Z + math.sin(sudut) * jari), Vector3.new(0, -170, 0))
@@ -5861,7 +6021,7 @@ end
 					-- lensa: makin dongak makin banyak air yang kena
 					if not teduh then
 						local dongak = math.clamp(1 + kamera.CFrame.LookVector.Y * 2.5, 0.35, 3)
-						jatuh = jatuh + math.min(dt, 0.1) * 7 * dongak
+						jatuh = jatuh + math.min(dt, 0.1) * 7 * dongak * lensa
 						while jatuh >= 1 do
 							jatuh = jatuh - 1
 							local r = acak:NextNumber()
@@ -5950,7 +6110,7 @@ end
 				end
 
 				local jeda = 1
-				langkah = function(dt)
+				langkah.aurora = function(dt)
 					local pos = workspace.CurrentCamera.CFrame.Position
 					induk.CFrame = CFrame.new(pos.X, pos.Y, pos.Z)
 					jeda = jeda + dt
@@ -5969,7 +6129,7 @@ end
 						s.b.Position = Vector3.new(x + math.sin(w * 0.3 + q * 4) * 20, alas + tinggi, z)
 						local nyala = math.clamp(0.55 + math.noise(q * 14 - w * 0.25, w * 0.18, s.n * 3) * 1.1, 0.08, 1)
 						nyala = nyala * math.clamp(math.min(q, 1 - q) * 6, 0, 1) -- ujung tirai memudar
-						local alpha = nyala * (1 - s.tebal)
+						local alpha = math.min(1, nyala * (1 - s.tebal) * ATUR.ambil("aurora"))
 						s.beam.Transparency = NumberSequence.new({
 							NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.1, 1 - alpha),
 							NumberSequenceKeypoint.new(0.45, 1 - alpha * 0.55),
@@ -6144,6 +6304,7 @@ end
 						task.delay((titik - workspace.CurrentCamera.CFrame.Position).Magnitude / 650, function()
 							if giliran ~= nomorFX then return end
 							dentumKe = dentumKe % #dentum + 1
+							dentum[dentumKe].Volume = 0.11 * ATUR.ambil("suaraApi")
 							dentum[dentumKe].PlaybackSpeed = acak:NextNumber(0.85, 1.15)
 							dentum[dentumKe]:Play()
 						end)
@@ -6161,6 +6322,7 @@ end
 							acak:NextNumber(-30, 30)),
 						warna = WARNA_API[acak:NextInteger(1, #WARNA_API)], p = ambilPercik(rgb(255, 196, 120), 1.2) })
 					if siul then
+						siul.Volume = 0.035 * ATUR.ambil("suaraApi")
 						siul.PlaybackSpeed = acak:NextNumber(0.9, 1.1)
 						siul:Play()
 					end
@@ -6170,7 +6332,7 @@ end
 
 				return function(dt)
 					-- sesekali aja: 1 kembang api, kadang disusul 1 lagi
-					tunggu = tunggu - dt
+					tunggu = tunggu - dt * ATUR.ambil("api")
 					if tunggu <= 0 then
 						tunggu = acak:NextNumber(20, 35)
 						if acak:NextNumber() < 0.35 then susulan = 0.7 end
@@ -6295,8 +6457,13 @@ end
 				return function(dt)
 					local kamera = workspace.CurrentCamera
 					induk.CFrame = CFrame.new(kamera.CFrame.Position) -- ikut kamera, jadi kayak benda langit
+					local sering = ATUR.ambil("asteroid")
+					if jalan and sering <= 0 then
+						jalan, tunggu = nil, 2
+						nyalakan(false)
+					end
 					if not jalan then
-						tunggu = tunggu - dt
+						tunggu = tunggu - dt * sering
 						if tunggu > 0 then return end
 						local lihat = kamera.CFrame.LookVector
 						local sisi = acak:NextNumber() < 0.5 and -1 or 1
@@ -6346,7 +6513,7 @@ end
 				end
 			end
 
-			local function mulaiBlueHour(giliran)
+			local function mulaiButiran(giliran)
 				local gBintik = tekstur("bintik")
 				if giliran ~= nomorFX then return end
 				local HP = UIS.TouchEnabled and not UIS.KeyboardEnabled
@@ -6368,7 +6535,7 @@ end
 						SpreadAngle = Vector2.new(180, 180), Acceleration = Vector3.new(0.06, 0.12, 0.02),
 						Drag = 0.25, LightEmission = 1, LightInfluence = 0 }, awan)
 					pcall(function() e.Brightness = 3 end)
-					table.insert(butiran, e)
+					table.insert(butiran, { e = e, dasar = e.Rate })
 				end
 				-- kedip halus: transparansinya naik turun selama hidup
 				local KEDIP = kunci({ { 0, 1 }, { 0.12, 0.05 }, { 0.32, 0.6 }, { 0.5, 0 }, { 0.7, 0.65 },
@@ -6378,35 +6545,56 @@ end
 				pancar(gBintik, rgb(140, 185, 255), rgb(200, 226, 255), 26,
 					kunci({ { 0, 0.17, 0.08 }, { 1, 0.12, 0.05 } }), KEDIP, NumberRange.new(5, 8))
 
-				local kembangApi = siapkanKembangApi(giliran, HP)
-				local asteroid = siapkanAsteroid(giliran)
-				if giliran ~= nomorFX then return end
-
-				local pertama = true
-				langkah = function(dt)
-					dt = math.min(dt, 0.05)
+				local terakhir = 0
+				langkah.butiran = function()
+					local v = ATUR.ambil("butiran")
 					awan.CFrame = CFrame.new(workspace.CurrentCamera.Focus.Position + Vector3.new(0, 4, 0))
-					if pertama then -- langsung penuh, gak nunggu muncul satu-satu
-						pertama = false
-						for _, e in ipairs(butiran) do e:Emit(math.floor(e.Rate * 5)) end
+					if v == terakhir then return end
+					for _, b in ipairs(butiran) do
+						b.e.Rate = b.dasar * v
+						if terakhir == 0 then b.e:Emit(math.floor(b.dasar * v * 5)) end -- langsung penuh
 					end
-					kembangApi(dt)
-					asteroid(dt)
+					terakhir = v
 				end
 			end
 
+			local function mulaiAsteroid(giliran)
+				local f = siapkanAsteroid(giliran)
+				if f then langkah.asteroid = function(dt) f(math.min(dt, 0.05)) end end
+			end
+
+			local function mulaiApi(giliran)
+				local f = siapkanKembangApi(giliran, UIS.TouchEnabled and not UIS.KeyboardEnabled)
+				if f then langkah.api = function(dt) f(math.min(dt, 0.05)) end end
+			end
+
 			sambung(RunService.RenderStepped, function(dt)
-				if langkah then langkah(dt) end
+				for _, f in pairs(langkah) do f(dt) end
 			end)
 
-			local MULAI = { [8] = mulaiHujan, [10] = mulaiAurora, [12] = mulaiBlueHour }
+			local MULAI = { basah = mulaiBasah, hujan = mulaiHujan, aurora = mulaiAurora, butiran = mulaiButiran,
+				asteroid = mulaiAsteroid, api = mulaiApi }
+			-- nyalakan modul yang nilainya di atas nol (boleh barengan)
+			function ATUR.segarkanFX()
+				if not aktif.shader then return end
+				for nama, mulai in pairs(MULAI) do
+					if not jalan[nama] and (ATUR.ambil(nama) > 0 or (nama == "hujan" and ATUR.ambil("tetes") > 0)) then
+						jalan[nama] = true
+						task.spawn(mulai, nomorFX)
+					end
+				end
+			end
 			local shaderSebelum = setShader
 			setShader = function(nyala)
 				bersihFX()
+				ATUR.buangAwan()
 				shaderSebelum(nyala)
-				if nyala and MULAI[presetAktif] then
-					task.spawn(MULAI[presetAktif], nomorFX)
+				if nyala then
+					ATUR.rekamDasar()
+					ATUR.terap()
+					ATUR.segarkanFX()
 				end
+				if ATUR.cat then ATUR.cat() end
 			end
 		end)()
 	end)()
@@ -6457,7 +6645,7 @@ end
 		end)
 	end
 
-	local listShader = buat("ScrollingFrame", { Size = UDim2.fromOffset(470, 290), BackgroundTransparency = 1,
+	local listShader = buat("ScrollingFrame", { Size = UDim2.fromOffset(470, 252), BackgroundTransparency = 1,
 		BorderSizePixel = 0, ScrollBarThickness = 4, ScrollingDirection = Enum.ScrollingDirection.Y,
 		CanvasSize = UDim2.fromOffset(0, math.ceil(#PRESET / 3) * 98 + 4) }, isi.shader)
 	ikutTema(listShader, "ScrollBarImageColor3")
@@ -6475,9 +6663,213 @@ end
 			setShader(true)
 			catUniversal()
 			reaksi(true)
-			notif("Shader " .. p.nama)
+			notif("Shader " .. p.nama .. " · atur di tombol bawah")
 		end)
 	end
+
+	------------------------------------------------ PANEL ATUR EFEK (di bawah kartu preset)
+	;(function()
+		local function persen(v) return math.floor(v * 100 + 0.5) .. "%" end
+		local function posisi(v, s) return math.floor((v - s.min) / (s.max - s.min) * 100 + 0.5) .. "%" end
+		local function jamTeks(v)
+			local menit = math.floor(v * 60 + 0.5) % 1440
+			return string.format("%02d:%02d", menit // 60, menit % 60)
+		end
+		-- { kunci, nama, min, max, tulisan angka }
+		local DAFTAR = {
+			{ judul = "CUACA" },
+			{ "hujan", "Hujan", 0, 1.5 }, { "suaraHujan", "Suara hujan", 0, 2 },
+			{ "tetes", "Tetesan di layar", 0, 2 }, { "basah", "Lantai basah", 0, 1.5 },
+			{ "salju", "Salju", 0, 2 }, { "awan", "Awan", 0, 1, posisi },
+			{ "kabut", "Kabut", 0, 0.7, posisi }, { "haze", "Uap udara", 0, 10, posisi },
+			{ judul = "PARTIKEL & LANGIT MALAM" },
+			{ "sakura", "Bunga sakura", 0, 2 }, { "daun", "Daun hijau", 0, 2 }, { "gugur", "Daun gugur", 0, 2 },
+			{ "debu", "Debu cahaya", 0, 2 }, { "kunang", "Kunang-kunang", 0, 3 }, { "butiran", "Bintik cahaya", 0, 2 },
+			{ "aurora", "Aurora", 0, 1.5 }, { "asteroid", "Asteroid (sering)", 0, 3 },
+			{ "api", "Kembang api (sering)", 0, 4 }, { "suaraApi", "Suara kembang api", 0, 2 },
+			{ "bintang", "Bintang", 0, 5000, function(v) return tostring(math.floor(v)) end },
+			{ judul = "CAHAYA & WARNA" },
+			{ "jam", "Waktu", 0, 24, jamTeks }, { "terang", "Terang", -1.5, 1.5, posisi },
+			{ "jenuh", "Warna", -1, 0.8, posisi }, { "kontras", "Kontras", -0.2, 0.6, posisi },
+			{ "bloom", "Silau (bloom)", 0, 2, posisi }, { "sinar", "Sinar matahari", 0, 0.5, posisi },
+			{ "dof", "Blur latar", 0, 1, posisi }, { "lampu", "Lampu karakter", 0, 2 },
+			{ "cerah", "Kecerahan", -0.25, 0.35, posisi }, { "blur", "Blur layar", 0, 24, posisi },
+			{ judul = "GANTI TAMPILAN" },
+			{ "langit", "Langit", pilihan = { { "asli", "Bawaan" }, { "realism", "Realism" }, { "cerah", "Cerah" },
+				{ "senja", "Senja" }, { "galaksi", "Galaksi" }, { "sakura", "Sakura" }, { "sinematik", "Sinematik" },
+				{ "abu", "Abu" } } },
+			{ "pohon", "Pohon", pilihan = { { "asli", "Asli" }, { "rimbun", "Rimbun" }, { "sinematik", "Sinematik" },
+				{ "sakura", "Sakura" }, { "gugur", "Gugur" }, { "salju", "Salju" }, { "neon", "Neon" } } },
+			{ "kaca", "Avatar kaca", pilihan = { { 0, "Mati" }, { 1, "Nyala" } } },
+		}
+
+		local baris = {}
+		local y = math.ceil(#PRESET / 3) * 98 + 10
+
+		local function ubah(kunci, v)
+			if not aktif.shader then
+				setShader(true)
+				catUniversal()
+			end
+			local s = ATUR.simpan[presetAktif] or {}
+			ATUR.simpan[presetAktif] = s
+			s[kunci] = v
+		end
+
+		local function nilaiSekarang(kunci)
+			if aktif.shader or ATUR.diubah(kunci) then return ATUR.ambil(kunci) end
+			local p = PRESET[presetAktif]
+			local awal = { jam = p.jam, terang = p.exposure, jenuh = p.jenuh, kontras = p.kontras,
+				bloom = p.bloom[1], sinar = p.sinar, kabut = p.kabut, dof = p.dof, haze = p.haze, cerah = p.cerah, blur = 0 }
+			return awal[kunci] or ATUR.ambil(kunci)
+		end
+
+		local function gambarSlider(r)
+			local s = r.data
+			local v = nilaiSekarang(s[1])
+			local porsi = math.clamp((v - s[3]) / (s[4] - s[3]), 0, 1)
+			r.isi.Size = UDim2.new(porsi, 0, 1, 0)
+			r.gagang.Position = UDim2.new(porsi, -10, 0.5, -10)
+			r.angka.Text = s[5] and s[5](v, { min = s[3], max = s[4] }) or persen(v)
+		end
+
+		local geser, sentuhan -- slider yang lagi ditarik
+		local function pasangNilai(r, v)
+			local s = r.data
+			v = math.floor(math.clamp(v, s[3], s[4]) * 100 + 0.5) / 100
+			ubah(s[1], v)
+			ATUR.terap()
+			ATUR.segarkanFX()
+			gambarSlider(r)
+		end
+		local function tarik(x)
+			local r = geser
+			local s = r.data
+			local porsi = math.clamp((x - r.rel.AbsolutePosition.X) / math.max(r.rel.AbsoluteSize.X, 1), 0, 1)
+			pasangNilai(r, s[3] + (s[4] - s[3]) * porsi)
+		end
+		local function lepas()
+			geser, sentuhan = nil, nil
+			listShader.ScrollingEnabled = true
+		end
+
+		for _, s in ipairs(DAFTAR) do
+			if s.judul then
+				ikutTema(tulisan(listShader, s.judul, 16, y + 6, 300, 20, 12, PUTIH, Enum.Font.GothamBlack), "TextColor3")
+				y = y + 28
+			elseif s.pilihan then
+				tulisan(listShader, s[2], 16, y, 130, 30, 12, TEKS, Enum.Font.GothamBold)
+				local kiri = tombol(listShader, 150, y + 2, 36, 26, "<", KARTU, 9)
+				local teks = tulisan(listShader, "", 190, y, 180, 30, 12, TEKS, Enum.Font.GothamBold, TENGAH)
+				local kanan = tombol(listShader, 374, y + 2, 36, 26, ">", KARTU, 9)
+				local function nomor()
+					local v = ATUR.ambil(s[1])
+					for i, p in ipairs(s.pilihan) do
+						if p[1] == v then return i end
+					end
+					return 1
+				end
+				table.insert(baris, function() teks.Text = s.pilihan[nomor()][2] end)
+				local function pindah(arah)
+					ubah(s[1], s.pilihan[(nomor() - 1 + arah) % #s.pilihan + 1][1])
+					setShader(true)
+					catUniversal()
+				end
+				kiri.Activated:Connect(function() pindah(-1) end)
+				kanan.Activated:Connect(function() pindah(1) end)
+				y = y + 34
+			else
+				tulisan(listShader, s[2], 16, y, 130, 36, 12, TEKS, Enum.Font.GothamBold)
+				local kurang = tombol(listShader, 148, y + 5, 26, 26, "-", KARTU, 9)
+				local area = buat("TextButton", { Position = UDim2.fromOffset(176, y), Size = UDim2.fromOffset(198, 36),
+					BackgroundTransparency = 1, Text = "", AutoButtonColor = false, ZIndex = 3 }, listShader)
+				local tambahNilai = tombol(listShader, 376, y + 5, 26, 26, "+", KARTU, 9)
+				local rel = kotak(area, 9, 13, 180, 10, MATI, 5)
+				local isiRel = kotak(rel, 0, 0, 0, 10, PUTIH, 5)
+				ikutTema(isiRel, "BackgroundColor3")
+				local r = { data = s, rel = rel, isi = isiRel, gagang = kotak(rel, 0, -5, 20, 20, PUTIH, 10, 3),
+					angka = tulisan(listShader, "", 406, y, 50, 36, 11, TEKS, Enum.Font.GothamBold,
+						Enum.TextXAlignment.Right) }
+				table.insert(baris, function() gambarSlider(r) end)
+				area.InputBegan:Connect(function(input)
+					local jenis = input.UserInputType
+					if jenis == Enum.UserInputType.Touch or jenis == Enum.UserInputType.MouseButton1 then
+						geser, sentuhan = r, input
+						listShader.ScrollingEnabled = false
+						tarik(input.Position.X)
+					end
+				end)
+				local function langkahNilai(arah) -- sekali pencet = 5%
+					pasangNilai(r, nilaiSekarang(s[1]) + arah * (s[4] - s[3]) / 20)
+				end
+				kurang.Activated:Connect(function() langkahNilai(-1) end)
+				tambahNilai.Activated:Connect(function() langkahNilai(1) end)
+				y = y + 36
+			end
+		end
+
+		sambung(UIS.InputChanged, function(input)
+			if not geser then return end
+			if input == sentuhan or (input.UserInputType == Enum.UserInputType.MouseMovement
+				and sentuhan.UserInputType == Enum.UserInputType.MouseButton1) then
+				tarik(input.Position.X)
+			end
+		end)
+		sambung(UIS.InputEnded, function(input)
+			if not geser then return end
+			if input == sentuhan or (input.UserInputType == Enum.UserInputType.MouseButton1
+				and sentuhan.UserInputType == Enum.UserInputType.MouseButton1) then
+				lepas()
+			end
+		end)
+
+		local reset = tombol(listShader, 16, y + 10, 214, 34, "Reset preset ini", KARTU, 12)
+		reset.Activated:Connect(function()
+			ATUR.simpan[presetAktif] = nil
+			setShader(true)
+			catUniversal()
+			notif("Setelan balik ke bawaan")
+		end)
+		local kosong = tombol(listShader, 240, y + 10, 214, 34, "Matikan semua efek", KARTU, 12)
+		kosong.Activated:Connect(function()
+			for _, k in ipairs({ "hujan", "tetes", "basah", "salju", "sakura", "daun", "gugur", "debu", "kunang",
+				"butiran", "aurora", "asteroid", "api", "kaca", "blur" }) do
+				ubah(k, 0)
+			end
+			setShader(true)
+			catUniversal()
+			notif("Semua efek dimatikan")
+		end)
+		listShader.CanvasSize = UDim2.fromOffset(0, y + 54)
+
+		-- tombol tetap di bawah preset: loncat ke slider / balik ke preset
+		local mulaiAtur = math.ceil(#PRESET / 3) * 98 + 10
+		local loncat = tombol(isi.shader, 16, 257, 438, 34, "", KARTU, 12)
+		loncat.TextSize = 12
+		ikutTema(tepi(loncat, TEPI, 2), "Color")
+		local function satuan() -- panel diskala UIScale, posisi scroll ikut skalanya
+			local penuh = listShader.CanvasSize.Y.Offset
+			local asli = listShader.AbsoluteCanvasSize.Y
+			return (penuh > 0 and asli > 0) and asli / penuh or 1
+		end
+		local function lagiAtur()
+			return listShader.CanvasPosition.Y >= (mulaiAtur - 130) * satuan()
+		end
+		local function catLoncat()
+			loncat.Text = lagiAtur() and "▲  BALIK KE PRESET" or "▼  ATUR EFEK (campur & kecil-besarin)"
+		end
+		loncat.Activated:Connect(function()
+			local tujuan = lagiAtur() and 0 or mulaiAtur * satuan()
+			halus(listShader, { CanvasPosition = Vector2.new(0, tujuan) }, 0.35)
+		end)
+		sambung(listShader:GetPropertyChangedSignal("CanvasPosition"), catLoncat)
+		catLoncat()
+
+		function ATUR.cat()
+			for _, f in ipairs(baris) do f() end
+		end
+		ATUR.cat()
+	end)()
 
 	catUniversal = function()
 		for _, k in ipairs(kartuU) do
