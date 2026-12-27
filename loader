@@ -1181,28 +1181,65 @@ end
 -- header
 local kepala = buat("Frame", { Size = UDim2.new(1, 0, 0, 64), BackgroundTransparency = 1, Active = true }, panel)
 do
-	-- foto & nama pemakai script (bukan creator): disapa dulu, lalu tinggal nama
-	local lencana = kotak(kepala, 16, 12, 40, 40, PUTIH, 20)
-	chrome(lencana) -- jadi cincin di sekeliling foto
-	local foto = fotoAvatar(lencana, player.UserId, 18)
+	-- profil pemakai script (bukan creator): ring muter, titik online, sapaan sesuai jam
+	local cincin = kotak(kepala, 16, 12, 40, 40, PUTIH, 20)
+	local gradasi = buat("UIGradient", {}, cincin)
+	local foto = fotoAvatar(cincin, player.UserId, 18)
 	foto.Position, foto.Size = UDim2.fromOffset(2, 2), UDim2.fromOffset(36, 36)
 	foto.BackgroundColor3, foto.BackgroundTransparency = DALAM, 0
 
-	local sapa = tulisan(kepala, "Selamat datang,", 66, 14, 122, 16, 11, REDUP)
-	local nama = tulisan(kepala, player.DisplayName, 66, 31, 122, 18, 14, PUTIH, Enum.Font.GothamBlack)
-	nama.TextScaled, nama.TextTruncate = true, Enum.TextTruncate.AtEnd
-	buat("UITextSizeConstraint", { MaxTextSize = 14, MinTextSize = 9 }, nama)
+	local titik = kotak(kepala, 45, 41, 12, 12, Color3.fromRGB(59, 214, 113), 6, 5)
+	tepi(titik, HITAM, 2)
+
+	local warnaRing
+	sambung(RunService.RenderStepped, function()
+		if not panel.Visible then return end
+		if warnaRing ~= TEMA.aksen then -- ikut tema kalau diganti
+			warnaRing = TEMA.aksen
+			gradasi.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, warnaRing),
+				ColorSequenceKeypoint.new(0.5, PUTIH), ColorSequenceKeypoint.new(1, warnaRing) })
+		end
+		gradasi.Rotation = (os.clock() * 140) % 360
+	end)
+
+	local function baris(isi, y, tinggi, ukuran, warna, font)
+		local t = tulisan(kepala, isi, 66, y, 122, tinggi, ukuran, warna, font)
+		t.TextScaled, t.TextTruncate = true, Enum.TextTruncate.AtEnd
+		buat("UITextSizeConstraint", { MaxTextSize = ukuran, MinTextSize = 8 }, t)
+		t.MaxVisibleGraphemes = 0
+		return t
+	end
+	local sapa = baris("", 14, 16, 11, REDUP)
+	local nama = baris(player.DisplayName, 31, 18, 14, PUTIH, Enum.Font.GothamBlack)
+	local akun = baris("@" .. player.Name, 33, 14, 11, REDUP)
+
+	local function ketik(t)
+		for n = 1, utf8.len(t.Text) or #t.Text do
+			t.MaxVisibleGraphemes = n
+			task.wait(0.045)
+		end
+		t.MaxVisibleGraphemes = -1
+	end
 
 	task.spawn(function()
-		while not panel.Visible do -- hitungan mulai saat panel pertama kali muncul
+		while not panel.Visible do -- mulai saat panel pertama kali muncul
 			if not panel.Parent then return end
 			task.wait(0.2)
 		end
-		task.wait(3.5)
+		local jam = os.date("*t").hour -- jam di device pemakai
+		local waktu = (jam >= 4 and jam < 11 and "pagi") or (jam >= 11 and jam < 15 and "siang")
+			or (jam >= 15 and jam < 18 and "sore") or "malam"
+		sapa.Text = "Selamat " .. waktu .. ","
+		task.wait(0.4)
+		ketik(sapa)
+		ketik(nama)
+		task.wait(3)
 		if not panel.Parent then return end
-		local info = TweenInfo.new(0.5, Enum.EasingStyle.Quad)
+		local info = TweenInfo.new(0.45, Enum.EasingStyle.Quad)
 		TweenService:Create(sapa, info, { TextTransparency = 1 }):Play()
-		TweenService:Create(nama, info, { Position = UDim2.fromOffset(66, 23) }):Play()
+		TweenService:Create(nama, info, { Position = UDim2.fromOffset(66, 14) }):Play()
+		task.wait(0.45)
+		ketik(akun)
 	end)
 	kotak(kepala, 16, 63, 708, 1, TEPI)
 end
