@@ -7493,8 +7493,9 @@ YdPCzO2yINnhq1b4zsJnc7hA7J3aQ3z+AFlZcGHuEdkcg4t4Vl0Xn1/l47PN1nKHr16tGHf4pjb0adrx
 	}) }, cincinFoto), 3)
 	kotak(profil, 81, 73, 70, 70, DALAM, 35, 6)
 	local foto = kotak(profil, 84, 76, 64, 64, KARTU, 32, 7)
+	local fotoBesar, fotoKecil
 	if CREATOR_USERID > 0 then
-		fotoAvatar(foto, CREATOR_USERID, 32)
+		fotoBesar = fotoAvatar(foto, CREATOR_USERID, 32)
 	else
 		tulisan(foto, string.sub(NAMA_CREATOR, 1, 1), 0, 0, 64, 64, 28, PUTIH, Enum.Font.GothamBlack, TENGAH)
 	end
@@ -7647,7 +7648,30 @@ YdPCzO2yINnhq1b4zsJnc7hA7J3aQ3z+AFlZcGHuEdkcg4t4Vl0Xn1/l47PN1nKHr16tGHf4pjb0adrx
 	salinBtn.TextColor3 = HITAM
 
 	local mini = kotak(hero, 22, 252, 22, 22, KARTU, 11, 2)
-	if CREATOR_USERID > 0 then fotoAvatar(mini, CREATOR_USERID, 11) end
+	if CREATOR_USERID > 0 then fotoKecil = fotoAvatar(mini, CREATOR_USERID, 11) end
+
+	-- cadangan kalau rbxthumb kosong: foto creator diunduh langsung dari web Roblox
+	task.spawn(function()
+		local ambil = getcustomasset or getsynasset
+		if CREATOR_USERID <= 0 or not (ambil and writefile) then return end
+		local ok, hasil = pcall(function()
+			local data = game:GetService("HttpService"):JSONDecode(game:HttpGet(
+				"https://thumbnails.roblox.com/v1/users/avatar-headshot?size=150x150&format=Png&userIds="
+				.. string.format("%.0f", CREATOR_USERID)))
+			local info = data.data[1]
+			assert(info, "UserId creator tidak ditemukan")
+			assert(info.state == "Completed", "status foto: " .. tostring(info.state))
+			writefile("BY1_foto_creator.png", game:HttpGet(info.imageUrl))
+			return ambil("BY1_foto_creator.png")
+		end)
+		if not ok then
+			warn("[Panel by #1] foto creator:", hasil)
+			return
+		end
+		for _, o in pairs({ fotoBesar, fotoKecil }) do
+			if o.Parent then o.Image = hasil end
+		end
+	end)
 	tulisan(hero, "Undangan dari " .. NAMA_CREATOR, 52, 253, 300, 20, 12, PUTIH).TextTransparency = 0.15
 
 	local nomorSalin = 0
