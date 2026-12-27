@@ -5426,7 +5426,7 @@ end
 			end
 		end)
 
-		------------------------------------------------ HUJAN, AURORA & LAMPION (preset 8, 10, 12)
+		------------------------------------------------ HUJAN, AURORA & BLUE HOUR (preset 8, 10, 12)
 		;(function()
 			local SoundService = game:GetService("SoundService")
 
@@ -5471,9 +5471,58 @@ end
 				if tengah < 0 then return 225, 235, 248, a end
 				return 40, 55, 75, a
 			end
-			BENTUK.rintik = function(x, y) -- garis air hujan, kepalanya di bawah
-				local panjang = halusin(0.98, 0.2, y) * halusin(-0.98, -0.75, y)
-				return 228, 238, 255, math.exp(-(x / 0.022) ^ 2) * panjang
+			BENTUK.butir = function(x, y) -- garis air: pinggir lembut, ujung memudar
+				local a = math.exp(-(x / 0.42) ^ 2) * math.max(0, 1 - y * y) ^ 0.8
+				return 232, 241, 255, a * halusin(1, 0.7, math.abs(x))
+			end
+			BENTUK.mahkota = function(x, y) -- cipratan "mahkota" pas air nabrak tanah
+				local a = math.exp(-((x / 0.34) ^ 2 + (y / 0.07) ^ 2)) * 0.6
+				for i = 1, 9 do
+					local ujungX = -0.8 + 1.6 * (i - 1) / 8 + (derau(i, 5) - 0.5) * 0.14
+					local ujungY = 0.2 + 0.5 * derau(i, 9)
+					local q = math.clamp(x / (ujungX == 0 and 0.001 or ujungX), 0, 1)
+					local lengkung = ujungY * (1 - (1 - q) ^ 2)
+					if x * ujungX >= 0 and math.abs(x) <= math.abs(ujungX) then
+						a = math.max(a, math.exp(-((y - lengkung) / 0.045) ^ 2) * 0.55 * (1 - q * 0.6))
+					end
+					a = math.max(a, math.exp(-((x - ujungX) ^ 2 + (y - ujungY - 0.07) ^ 2) / 0.0022))
+				end
+				return 228, 238, 255, math.min(1, a)
+			end
+			BENTUK.bintik = function(x, y) -- butiran cahaya: inti terang + pendar
+				local r = math.sqrt(x * x + y * y)
+				local a = math.exp(-(r / 0.2) ^ 2) + 0.4 * math.exp(-(r / 0.5) ^ 2)
+				return 255, 255, 255, math.min(1, a) * halusin(1, 0.7, r)
+			end
+			BENTUK.bokeh = function(x, y) -- bulatan lensa kamera
+				local r = math.sqrt(x * x + y * y)
+				local a = 0.55 + 0.4 * math.exp(-((r - 0.76) / 0.07) ^ 2)
+				return 255, 255, 255, a * halusin(0.9, 0.78, r)
+			end
+			BENTUK.lampion = function(x, y) -- lampion terbang, sudah berwarna
+				local t = (y + 0.4) / 0.9 -- 0 = mulut bawah, 1 = puncak
+				local lebar = 0
+				if t >= 0 and t <= 1 then
+					if t < 0.7 then
+						lebar = 0.23 + 0.15 * math.sin(t / 0.7 * math.pi / 2)
+					else
+						lebar = 0.38 * math.sqrt(math.max(0, 1 - ((t - 0.7) / 0.3) ^ 2))
+					end
+				end
+				local api = math.exp(-((x / 0.09) ^ 2 + ((y + 0.34) / 0.11) ^ 2))
+				if lebar > 0 and math.abs(x) < lebar then
+					local sisi = math.abs(x) / lebar
+					local panas = math.clamp(1 - t * 1.05 - sisi * sisi * 0.35, 0, 1)
+					local rusuk = 1 - 0.16 * math.exp(-((math.abs(sisi - 0.55)) / 0.07) ^ 2)
+						- 0.1 * math.exp(-(x / 0.018) ^ 2)
+					local r = (210 + 45 * panas) * rusuk
+					local g = (78 + 150 * panas + 90 * api) * rusuk
+					local b = (30 + 85 * panas + 120 * api) * rusuk
+					return math.min(255, r), math.min(255, g), math.min(255, b), 0.96 * halusin(1, 0.86, sisi)
+				end
+				if api > 0.4 and y < -0.38 then return 255, 236, 170, api end
+				local d = math.sqrt((x / 0.85) ^ 2 + (y / 0.95) ^ 2)
+				return 255, 150, 60, 0.42 * math.max(0, 1 - d) ^ 1.6
 			end
 			BENTUK.riak = function(x, y)
 				local r = math.sqrt(x * x + y * y)
@@ -5483,38 +5532,6 @@ end
 			BENTUK.sinar = function(x, y)
 				return 255, 255, 255, math.max(0, 1 - x * x) ^ 2 * math.max(0, 1 - y * y) ^ 0.7
 			end
-			BENTUK.lampion = function(x, y)
-				local atas, bawah = 0.86, -0.72
-				if y > atas or y < bawah - 0.1 then return 0, 0, 0, 0 end
-				local t = math.clamp((y - bawah) / (atas - bawah), 0, 1)
-				local lebar = 0.4 + 0.24 * halusin(0, 0.75, t)
-				if t > 0.72 then lebar = lebar * math.sqrt(math.max(0, 1 - ((t - 0.72) / 0.28) ^ 2)) end
-				if y < bawah then -- mulut lampion + api
-					if math.abs(x) > 0.4 then return 0, 0, 0, 0 end
-					local api = math.exp(-(x * x / 0.012 + (y - bawah + 0.03) ^ 2 / 0.003))
-					return 90 + 165 * api, 36 + 210 * api, 14 + 150 * api, 1
-				end
-				if math.abs(x) > lebar then return 0, 0, 0, 0 end
-				local u = x / lebar
-				local r, g, b
-				if t < 0.3 then
-					local k = t / 0.3
-					r, g, b = 255, 242 - 70 * k, 180 - 108 * k
-				else
-					local k = (t - 0.3) / 0.7
-					r, g, b = 255 - 70 * k, 172 - 108 * k, 72 - 44 * k
-				end
-				local bulatan = 1 - 0.34 * u ^ 4 -- pinggir lebih gelap
-				local rusuk = 1
-				for _, s in ipairs({ -0.95, -0.35, 0.35, 0.95 }) do
-					rusuk = rusuk - 0.13 * math.exp(-((math.asin(math.clamp(u, -1, 1)) - s) / 0.05) ^ 2)
-				end
-				rusuk = rusuk - 0.12 * math.exp(-((t - 0.04) / 0.025) ^ 2)
-				local serat = 0.94 + derau(math.floor(x * 30), math.floor(y * 22)) * 0.08
-				local k = bulatan * rusuk * serat
-				return r * k, g * k, b * k, 0.97 * halusin(1, 0.94, math.abs(u))
-			end
-
 			---------------- alat bersama
 			local isiFX, sambunganBasah = {}, {}
 			local langkah -- fungsi tiap frame efek yang lagi aktif
@@ -5621,7 +5638,8 @@ end
 
 			---------------- HUJAN
 			local function mulaiHujan(giliran)
-				local gRintik, gRiak = tekstur("rintik"), tekstur("riak")
+				local gRiak = tekstur("riak")
+				local gPijar = tekstur("pijar")
 				local gTetes = { tekstur("tetes1"), tekstur("tetes2") }
 				local gAlir = tekstur("alir")
 				if giliran ~= nomorFX then return end
@@ -5639,44 +5657,121 @@ end
 					end
 				end)
 
-				-- air jatuh: kotak-kotak kecil, yang di bawah atap dimatikan
-				local SEL, SISI = 12, 3
-				local sel = {}
-				for ix = -SISI, SISI do
-					for iz = -SISI, SISI do
-						local part = bendaKecil("BY1_Hujan", Vector3.new(SEL, 0.2, SEL))
-						local e = buat("ParticleEmitter", {
-							Texture = gRintik or "rbxasset://textures/particles/sparkles_main.dds",
-							Color = ColorSequence.new(rgb(210, 224, 245)), Size = NumberSequence.new(2.6, 3.4),
-							Transparency = NumberSequence.new(0.3, 0.45), Lifetime = NumberRange.new(0.6, 0.7),
-							Speed = NumberRange.new(62, 76), Rate = 0, SpreadAngle = Vector2.new(2, 2),
-							EmissionDirection = Enum.NormalId.Bottom, LightEmission = 0.35, LightInfluence = 0.4 }, part)
-						pcall(function() e.Orientation = Enum.ParticleOrientation.FacingCameraWorldUp end)
-						if not gRintik then e.Squash = NumberSequence.new(2.5) end
-						table.insert(sel, { part = part, e = e, geser = Vector3.new(ix * SEL, 0, iz * SEL) })
+				-- air jatuh: 3 lapis (dekat lensa, tengah, jauh), satu arah angin,
+				-- berhenti di permukaan pertama yang kena, jadi gak tembus atap
+				local induk = bendaKecil("BY1_Hujan")
+				induk.CFrame = CFrame.new()
+				local HP = UIS.TouchEnabled and not UIS.KeyboardEnabled
+				-- r = jarak dari pusat, tinggi = muncul di atas kamera, rana = panjang buram
+				local LAPIS = {
+					{ n = HP and 45 or 100, r0 = 2.5, r1 = 11, maju = 5, tinggi0 = 8, tinggi1 = 20,
+						tebal0 = 0.04, tebal1 = 0.065, tembus = 0.6, rana0 = 0.022, rana1 = 0.032 },
+					{ n = HP and 260 or 540, r0 = 8, r1 = 36, maju = 14, tinggi0 = 12, tinggi1 = 34,
+						tebal0 = 0.07, tebal1 = 0.11, tembus = 0.42, rana0 = 0.018, rana1 = 0.03 },
+					{ n = HP and 110 or 260, r0 = 34, r1 = 80, maju = 20, tinggi0 = 14, tinggi1 = 50,
+						tebal0 = 0.15, tebal1 = 0.27, tembus = 0.68, rana0 = 0.03, rana1 = 0.048 },
+				}
+				local gButir = tekstur("butir")
+				if giliran ~= nomorFX then return end
+				local drops = {}
+				for _, L in ipairs(LAPIS) do
+					local tembus = {}
+					for i, geser in ipairs({ -0.08, 0, 0.1 }) do
+						local v = L.tembus + geser
+						tembus[i] = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1),
+							NumberSequenceKeypoint.new(0.5, v + 0.14), NumberSequenceKeypoint.new(0.85, v),
+							NumberSequenceKeypoint.new(1, v + 0.12) })
+					end
+					for i = 1, L.n do
+						local a = buat("Attachment", {}, induk) -- ekor
+						local b = buat("Attachment", {}, induk) -- kepala
+						local tebal = acak:NextNumber(L.tebal0, L.tebal1) * (gButir and 1 or 0.5)
+						local beam = buat("Beam", { Attachment0 = a, Attachment1 = b, Width0 = tebal * 0.6, Width1 = tebal,
+							FaceCamera = true, Segments = 1, LightEmission = 0.18, LightInfluence = 0.45,
+							Color = ColorSequence.new(rgb(206, 218, 236)), Transparency = tembus[i % 3 + 1] }, induk)
+						if gButir then
+							beam.Texture, beam.TextureMode = gButir, Enum.TextureMode.Stretch
+							beam.TextureLength, beam.TextureSpeed = 1, 0
+						end
+						table.insert(drops, { a = a, b = b, beam = beam, L = L })
 					end
 				end
 
-				-- cipratan & riak di tanah
-				local induk = bendaKecil("BY1_Cipratan")
-				induk.CFrame = CFrame.new()
+				local abaikan, prm
+				local function segarkanFilter()
+					abaikan = daftarAbaikan()
+					prm = RaycastParams.new()
+					prm.FilterType = Enum.RaycastFilterType.Exclude
+					prm.FilterDescendantsInstances = abaikan
+				end
+				local function cepat(asal, arah)
+					local kena = workspace:Raycast(asal, arah, prm)
+					if kena and not kena.Instance:IsA("Terrain") and kena.Instance.Transparency >= 0.8 then
+						return tembak(asal, arah, abaikan)
+					end
+					return kena
+				end
+
+				local function jatuhkan(d, awal)
+					local kamera = workspace.CurrentCamera
+					local pos, lihat = kamera.CFrame.Position, kamera.CFrame.LookVector
+					local L = d.L
+					local sudut = acak:NextNumber(0, 6.28)
+					local jari = math.sqrt(acak:NextNumber(L.r0 * L.r0, L.r1 * L.r1)) -- sebaran rata
+					local angin = 1 + math.noise(os.clock() * 0.22, 0.5) * 0.9 -- hembusan
+					local vel = Vector3.new(6.5 * angin + acak:NextNumber(-0.7, 0.7), -acak:NextNumber(44, 56),
+						2.8 * angin + acak:NextNumber(-0.7, 0.7))
+					d.arah, d.laju = vel.Unit, vel.Magnitude
+					d.mulai = Vector3.new(pos.X + lihat.X * L.maju + math.cos(sudut) * jari,
+						pos.Y + acak:NextNumber(L.tinggi0, L.tinggi1), pos.Z + lihat.Z * L.maju + math.sin(sudut) * jari)
+					d.ekor = d.laju * acak:NextNumber(L.rana0, L.rana1)
+					if cepat(d.mulai, Vector3.new(0, 200, 0)) then -- di atasnya ada atap
+						d.kena, d.jalur = nil, 30
+						d.beam.Enabled = false
+					else
+						d.kena = cepat(d.mulai, d.arah * 100)
+						d.jalur = d.kena and (d.kena.Position - d.mulai).Magnitude or 100
+						d.beam.Enabled = true
+					end
+					d.jarak = awal and acak:NextNumber(0, d.jalur) or 0
+				end
+
+				-- cipratan, riak & uap air di tanah
+				local tanahAir = bendaKecil("BY1_Cipratan")
+				tanahAir.CFrame = CFrame.new()
+				local gMahkota, gBintik = tekstur("mahkota"), tekstur("bintik")
+				if giliran ~= nomorFX then return end
 				local cipratan = {}
-				for i = 1, 40 do
-					local a = buat("Attachment", {}, induk)
+				for i = 1, 90 do
+					local a = buat("Attachment", {}, tanahAir)
 					local riak = buat("ParticleEmitter", {
 						Texture = gRiak or "rbxasset://textures/particles/sparkles_main.dds", Enabled = false,
-						Size = NumberSequence.new(0.15, 1.3), Transparency = NumberSequence.new(0.35, 1),
-						Lifetime = NumberRange.new(0.35, 0.5), Speed = NumberRange.new(0.01),
-						LightEmission = 0.3, LightInfluence = 0.5, EmissionDirection = Enum.NormalId.Top }, a)
+						Size = NumberSequence.new(0.12, 1.15), Transparency = NumberSequence.new(0.42, 1),
+						Lifetime = NumberRange.new(0.32, 0.5), Speed = NumberRange.new(0.01),
+						LightEmission = 0.25, LightInfluence = 0.5, EmissionDirection = Enum.NormalId.Top }, a)
 					pcall(function() riak.Orientation = Enum.ParticleOrientation.VelocityPerpendicular end)
+					local mahkota = gMahkota and buat("ParticleEmitter", { Enabled = false, Texture = gMahkota,
+						Size = NumberSequence.new(0.35, 0.8), Transparency = NumberSequence.new(0.2, 0.85),
+						Lifetime = NumberRange.new(0.09, 0.15), Speed = NumberRange.new(0.01),
+						LightEmission = 0.25, LightInfluence = 0.5, EmissionDirection = Enum.NormalId.Top }, a)
+					if mahkota then
+						pcall(function() mahkota.Orientation = Enum.ParticleOrientation.FacingCameraWorldUp end)
+					end
 					local percik = buat("ParticleEmitter", { Enabled = false,
-						Texture = "rbxasset://textures/particles/sparkles_main.dds",
-						Color = ColorSequence.new(rgb(215, 228, 248)), Size = NumberSequence.new(0.16, 0),
-						Transparency = NumberSequence.new(0.2, 1), Lifetime = NumberRange.new(0.15, 0.28),
-						Speed = NumberRange.new(3, 6), SpreadAngle = Vector2.new(55, 55),
-						Acceleration = Vector3.new(0, -35, 0), LightEmission = 0.4,
+						Texture = gBintik or "rbxasset://textures/particles/sparkles_main.dds",
+						Color = ColorSequence.new(rgb(215, 228, 248)), Size = NumberSequence.new(0.13, 0.05),
+						Transparency = NumberSequence.new(0.2, 0.9), Lifetime = NumberRange.new(0.16, 0.28),
+						Speed = NumberRange.new(3, 7), SpreadAngle = Vector2.new(42, 42),
+						Acceleration = Vector3.new(0, -48, 0), LightEmission = 0.25, LightInfluence = 0.5,
 						EmissionDirection = Enum.NormalId.Top }, a)
-					cipratan[i] = { a = a, riak = riak, percik = percik }
+					local uap = buat("ParticleEmitter", { Enabled = false, Texture = gPijar or "",
+						Color = ColorSequence.new(rgb(182, 194, 212)), Size = NumberSequence.new(2, 8),
+						Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1),
+							NumberSequenceKeypoint.new(0.3, 0.9), NumberSequenceKeypoint.new(1, 1) }),
+						Lifetime = NumberRange.new(1.1, 1.8), Speed = NumberRange.new(0.4, 1.2),
+						Acceleration = Vector3.new(3, 0, 1.3), LightEmission = 0.2, LightInfluence = 0.6,
+						EmissionDirection = Enum.NormalId.Top }, a)
+					cipratan[i] = { a = a, riak = riak, mahkota = mahkota, percik = percik, uap = gPijar and uap }
 				end
 
 				-- suara
@@ -5690,7 +5785,7 @@ end
 					end)
 					if ok and giliran == nomorFX then
 						suara = punya(buat("Sound", { Name = "BY1_Hujan", SoundId = hasil, Looped = true,
-							Volume = 0.4 }, SoundService))
+							Volume = 0.045 }, SoundService))
 						suara:Play()
 					end
 				end)
@@ -5720,7 +5815,18 @@ end
 					return d
 				end
 
-				local teduh, cek, jatuh, cipratKe, sisaCiprat = false, 1, 0, 0, 0
+				local teduh, cek, jatuh, cipratKe = false, 1, 0, 0
+				local pertama = true
+
+				local function ciprat(titik)
+					cipratKe = cipratKe % #cipratan + 1
+					local c = cipratan[cipratKe]
+					c.a.Position = titik + Vector3.new(0, 0.06, 0)
+					c.riak:Emit(1)
+					if c.mahkota then c.mahkota:Emit(1) end
+					c.percik:Emit(acak:NextInteger(1, 3))
+					if c.uap and acak:NextNumber() < 0.04 then c.uap:Emit(1) end
+				end
 
 				langkah = function(dt)
 					local kamera = workspace.CurrentCamera
@@ -5730,35 +5836,37 @@ end
 					cek = cek + dt
 					if cek >= 0.3 then -- cek atap
 						cek = 0
-						local abaikan = daftarAbaikan()
+						segarkanFilter()
 						teduh = tembak(pos, Vector3.new(0, 250, 0), abaikan) ~= nil
-						local px = math.floor(pos.X / SEL + 0.5) * SEL
-						local pz = math.floor(pos.Z / SEL + 0.5) * SEL
-						for _, c in ipairs(sel) do
-							local titik = Vector3.new(px + c.geser.X, pos.Y, pz + c.geser.Z)
-							c.part.CFrame = CFrame.new(titik + Vector3.new(0, 28, 0))
-							c.e.Rate = tembak(titik, Vector3.new(0, 250, 0), abaikan) and 0 or 42
+						if suara then suara.Volume = teduh and 0.02 or 0.045 end
+					end
+					if pertama then
+						pertama = false
+						for _, d in ipairs(drops) do jatuhkan(d, true) end
+					end
+					local maju, sisaCiprat = math.min(dt, 0.05), 9
+					local pusat = kamera.Focus.Position
+					for _, d in ipairs(drops) do
+						d.jarak = d.jarak + d.laju * maju
+						if d.jarak >= d.jalur then
+							local kena = d.kena
+							if kena and sisaCiprat > 0 and kena.Normal.Y > 0.6
+								and (kena.Position - pusat).Magnitude < 34 then
+								sisaCiprat = sisaCiprat - 1
+								ciprat(kena.Position)
+							end
+							jatuhkan(d, false)
 						end
-						if suara then suara.Volume = teduh and 0.18 or 0.4 end
+						d.a.Position = d.mulai + d.arah * math.max(d.jarak - d.ekor, 0)
+						d.b.Position = d.mulai + d.arah * d.jarak
 					end
 
-					sisaCiprat = sisaCiprat + math.min(dt, 0.1) * 130
-					if sisaCiprat >= 1 then
-						local abaikan = daftarAbaikan()
-						local pusat = kamera.Focus.Position
-						while sisaCiprat >= 1 do
-							sisaCiprat = sisaCiprat - 1
-							local asal = Vector3.new(pusat.X + acak:NextNumber(-26, 26), pos.Y + 25,
-								pusat.Z + acak:NextNumber(-26, 26))
-							local kena = tembak(asal, Vector3.new(0, -90, 0), abaikan)
-							if kena and kena.Normal.Y > 0.7 then
-								cipratKe = cipratKe % #cipratan + 1
-								local c = cipratan[cipratKe]
-								c.a.WorldPosition = kena.Position + Vector3.new(0, 0.05, 0)
-								c.riak:Emit(1)
-								c.percik:Emit(3)
-							end
-						end
+					-- titik-titik air tambahan di tanah sekitar, biar kelihatan deras
+					for _ = 1, HP and 3 or 7 do
+						local sudut, jari = acak:NextNumber(0, 6.28), math.sqrt(acak:NextNumber()) * 30
+						local kena = cepat(Vector3.new(pusat.X + math.cos(sudut) * jari, pusat.Y + 120,
+							pusat.Z + math.sin(sudut) * jari), Vector3.new(0, -170, 0))
+						if kena and kena.Normal.Y > 0.9 then ciprat(kena.Position) end
 					end
 
 					-- lensa: makin dongak makin banyak air yang kena
@@ -5881,69 +5989,129 @@ end
 				end
 			end
 
-			---------------- LAMPION TERBANG
-			local function mulaiLampion(giliran)
-				local gLampion, gPijar = tekstur("lampion"), tekstur("pijar")
+			---------------- BLUE HOUR: butiran cahaya, bokeh, lampion & bintang jatuh
+			local function mulaiBlueHour(giliran)
+				local gBintik, gBokeh = tekstur("bintik"), tekstur("bokeh")
+				local gLampion = tekstur("lampion")
 				if giliran ~= nomorFX then return end
-				local daftar = {}
+				local HP = UIS.TouchEnabled and not UIS.KeyboardEnabled
 
-				local function taruh(l, awal)
+				local function kunci(daftar)
+					local t = {}
+					for i, v in ipairs(daftar) do t[i] = NumberSequenceKeypoint.new(v[1], v[2], v[3] or 0) end
+					return NumberSequence.new(t)
+				end
+
+				-- butiran cahaya melayang (menyebar di ruang sekitar karakter)
+				local awan = bendaKecil("BY1_Biru", Vector3.new(56, 18, 56))
+				local butiran = {}
+				local function pancar(gambar, warna1, warna2, rate, ukuran, tembus, umur)
+					local e = buat("ParticleEmitter", {
+						Texture = gambar or "rbxasset://textures/particles/sparkles_main.dds",
+						Color = ColorSequence.new(warna1, warna2), Size = ukuran, Transparency = tembus,
+						Lifetime = umur, Rate = HP and rate * 0.55 or rate, Speed = NumberRange.new(0.2, 0.9),
+						SpreadAngle = Vector2.new(180, 180), Acceleration = Vector3.new(0.06, 0.12, 0.02),
+						Drag = 0.25, LightEmission = 1, LightInfluence = 0 }, awan)
+					pcall(function() e.Brightness = 3 end)
+					table.insert(butiran, e)
+				end
+				-- kedip halus: transparansinya naik turun selama hidup
+				local KEDIP = kunci({ { 0, 1 }, { 0.12, 0.05 }, { 0.32, 0.6 }, { 0.5, 0 }, { 0.7, 0.65 },
+					{ 0.84, 0.15 }, { 1, 1 } })
+				pancar(gBintik, rgb(255, 188, 105), rgb(255, 226, 165), 34,
+					kunci({ { 0, 0.22, 0.1 }, { 1, 0.16, 0.08 } }), KEDIP, NumberRange.new(5, 8))
+				pancar(gBintik, rgb(140, 185, 255), rgb(200, 226, 255), 26,
+					kunci({ { 0, 0.17, 0.08 }, { 1, 0.12, 0.05 } }), KEDIP, NumberRange.new(5, 8))
+				if gBokeh then
+					pancar(gBokeh, rgb(150, 180, 255), rgb(255, 196, 150), 4,
+						kunci({ { 0, 0.9, 0.4 }, { 1, 1.2, 0.5 } }),
+						kunci({ { 0, 1 }, { 0.25, 0.86 }, { 0.75, 0.86 }, { 1, 1 } }), NumberRange.new(6, 9))
+				end
+
+				-- lampion naik pelan di kejauhan
+				local lampion = {}
+				local function tempatkan(l, awal)
 					local pusat = workspace.CurrentCamera.Focus.Position
-					local sudut, jauh = acak:NextNumber(0, 6.28), 14 + acak:NextNumber() ^ 1.4 * 110
-					local tinggi = awal and acak:NextNumber(3, 75) or acak:NextNumber(-4, 6)
-					l.pos = pusat + Vector3.new(math.cos(sudut) * jauh, tinggi, math.sin(sudut) * jauh)
-					l.batas = pusat.Y + acak:NextNumber(70, 110)
+					local sudut, jauh = acak:NextNumber(0, 6.28), acak:NextNumber(45, 170)
+					l.pos = pusat + Vector3.new(math.cos(sudut) * jauh,
+						awal and acak:NextNumber(4, 90) or acak:NextNumber(-4, 14), math.sin(sudut) * jauh)
+					l.naik, l.fase = acak:NextNumber(1.1, 2.6), acak:NextNumber(0, 6.28)
 					l.umur = awal and 3 or 0
+					local ukuran = acak:NextNumber(7, 11)
+					l.papan.Size = UDim2.fromScale(ukuran, ukuran)
+				end
+				if gLampion then
+					for i = 1, HP and 16 or 28 do
+						local part = bendaKecil("BY1_Biru")
+						local papan = punya(buat("BillboardGui", { Name = "BY1_Biru", Adornee = part, ResetOnSpawn = false,
+							LightInfluence = 0 }, player:FindFirstChildOfClass("PlayerGui")))
+						pcall(function() papan.Brightness = 1.7 end)
+						local g = buat("ImageLabel", { BackgroundTransparency = 1, Image = gLampion,
+							Size = UDim2.fromScale(1, 1) }, papan)
+						lampion[i] = { part = part, papan = papan, g = g }
+					end
 				end
 
-				for i = 1, 45 do
-					local u = acak:NextNumber(0.8, 1.25)
-					local badanL = bendaKecil("BY1_Lampion")
-					local api = bendaKecil("BY1_Lampion", Vector3.new(0.3, 0.3, 0.3) * u)
-					api.Shape, api.Material, api.Color = Enum.PartType.Ball, Enum.Material.Neon, rgb(255, 176, 70)
-					local papan = punya(buat("BillboardGui", { Name = "BY1_Lampion", Adornee = badanL,
-						ResetOnSpawn = false, LightInfluence = 0, Size = UDim2.fromScale(7 * u, 7 * u) },
-						player:FindFirstChildOfClass("PlayerGui")))
-					local function gambar(img, warna, x, y, z)
-						local g = buat("ImageLabel", { BackgroundTransparency = 1, Image = img or "", ImageColor3 = warna,
-							AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
-							Size = UDim2.fromScale(x, y), ZIndex = z }, papan)
-						if not img and z == 2 then
-							g.BackgroundColor3, g.BackgroundTransparency = rgb(255, 150, 60), 0.1
-							bulat(g, 14)
-						end
-						return g
-					end
-					local halo = gambar(gPijar, rgb(255, 140, 50), 1, 1, 1)
-					local kertas = gambar(gLampion, rgb(255, 255, 255), 0.42, 0.42, 2)
-					local l = { badan = badanL, api = api, halo = halo, kertas = kertas, u = u,
-						fase = acak:NextNumber(0, 6.28), naik = acak:NextNumber(0.7, 1.9) }
-					if i % 6 == 0 then
-						l.lampu = buat("PointLight", { Color = rgb(255, 160, 70), Range = 14, Brightness = 1.2 }, badanL)
-					end
-					taruh(l, true)
-					daftar[i] = l
-				end
+				-- bintang jatuh sesekali
+				local induk = bendaKecil("BY1_Biru")
+				induk.CFrame = CFrame.new()
+				local a, b = buat("Attachment", {}, induk), buat("Attachment", {}, induk)
+				local ekor = buat("Beam", { Attachment0 = a, Attachment1 = b, Width0 = 0, Width1 = 1.8,
+					FaceCamera = true, Segments = 1, LightEmission = 1, LightInfluence = 0, Enabled = false,
+					Color = ColorSequence.new(rgb(150, 185, 255), rgb(255, 255, 255)) }, induk)
+				pcall(function() ekor.Brightness = 4 end)
+				local meteor, tunggu = nil, 2
 
+				local pertama = true
 				langkah = function(dt)
-					local w = os.clock()
-					local pusat = workspace.CurrentCamera.Focus.Position
-					local angin = Vector3.new(0.55, 0, 0.25)
-					for _, l in ipairs(daftar) do
+					dt = math.min(dt, 0.05)
+					local kamera = workspace.CurrentCamera
+					local pos, w = kamera.CFrame.Position, os.clock()
+					awan.CFrame = CFrame.new(kamera.Focus.Position + Vector3.new(0, 4, 0))
+					if pertama then -- langsung penuh, gak nunggu muncul satu-satu
+						pertama = false
+						for _, e in ipairs(butiran) do e:Emit(math.floor(e.Rate * 5)) end
+						for _, l in ipairs(lampion) do tempatkan(l, true) end
+					end
+
+					for _, l in ipairs(lampion) do
 						l.umur = l.umur + dt
-						l.pos = l.pos + (angin + Vector3.new(math.sin(w * 0.35 + l.fase) * 0.4, l.naik,
-							math.cos(w * 0.28 + l.fase) * 0.4)) * math.min(dt, 0.1)
-						local d = l.pos - pusat
-						if l.pos.Y > l.batas or d.X * d.X + d.Z * d.Z > 150 * 150 then taruh(l, false) end
-						l.badan.CFrame = CFrame.new(l.pos)
-						l.api.CFrame = CFrame.new(l.pos - Vector3.new(0, 1.05 * l.u, 0))
-						local muncul = math.clamp(l.umur / 3, 0, 1) * math.clamp((l.batas - l.pos.Y) / 12, 0, 1)
-						local kedip = 0.5 + math.noise(w * 3, l.fase)
-						l.kertas.ImageTransparency = 1 - muncul
-						l.halo.ImageTransparency = 1 - muncul * (0.38 + kedip * 0.18)
-						l.kertas.Rotation = math.sin(w * 0.8 + l.fase) * 5
-						l.api.Transparency = 1 - muncul
-						if l.lampu then l.lampu.Brightness = muncul * (0.8 + kedip * 0.8) end
+						l.pos = l.pos + Vector3.new(0.7 + math.sin(w * 0.35 + l.fase) * 0.6, l.naik,
+							math.cos(w * 0.28 + l.fase) * 0.5) * dt
+						local beda = l.pos - pos
+						if beda.Y > 120 or beda.Magnitude > 240 then tempatkan(l, false) end
+						l.part.CFrame = CFrame.new(l.pos)
+						local jauh = math.clamp((beda.Magnitude - 90) / 160, 0, 0.55) -- makin jauh makin samar
+						local muncul = math.clamp(l.umur / 3, 0, 1)
+						local nyala = 0.05 + math.noise(w * 2.2, l.fase) * 0.08 -- api goyang
+						l.g.ImageTransparency = math.clamp(1 - muncul * (1 - jauh - nyala), 0, 1)
+					end
+
+					if meteor then
+						meteor.t = meteor.t + dt
+						local q = meteor.t / 1.1
+						if q >= 1 then
+							meteor, ekor.Enabled = nil, false
+						else
+							local kepala = meteor.asal + meteor.arah * (q * 190)
+							b.Position = kepala
+							a.Position = kepala - meteor.arah * (math.sin(q * math.pi) * 55)
+							ekor.Transparency = kunci({ { 0, 1 }, { 1, 1 - math.sin(q * math.pi) * 0.9 } })
+						end
+					else
+						tunggu = tunggu - dt
+						if tunggu <= 0 then
+							tunggu = acak:NextNumber(4, 10)
+							local lihat = kamera.CFrame.LookVector
+							local sudut = math.atan2(lihat.Z, lihat.X) + acak:NextNumber(-0.6, 0.6)
+							local samping = Vector3.new(-math.sin(sudut), 0, math.cos(sudut))
+								* (acak:NextNumber() < 0.5 and -1 or 1)
+							meteor = { t = 0, arah = (samping + Vector3.new(0, -0.45, 0)).Unit,
+								asal = pos + Vector3.new(math.cos(sudut) * 320, acak:NextNumber(130, 210),
+									math.sin(sudut) * 320) - samping * 90 }
+							ekor.Transparency = NumberSequence.new(1)
+							ekor.Enabled = true
+						end
 					end
 				end
 			end
@@ -5952,7 +6120,7 @@ end
 				if langkah then langkah(dt) end
 			end)
 
-			local MULAI = { [8] = mulaiHujan, [10] = mulaiAurora, [12] = mulaiLampion }
+			local MULAI = { [8] = mulaiHujan, [10] = mulaiAurora, [12] = mulaiBlueHour }
 			local shaderSebelum = setShader
 			setShader = function(nyala)
 				bersihFX()
@@ -5990,7 +6158,7 @@ end
 				dof = 0.75, fokus = 12, radius = 6, autofokus = true },
 			{ nama = "Blue Hour", jam = 18.15, terang = 2, exposure = 0.25, dalam = rgb(70, 82, 120),
 				luar = rgb(104, 122, 172), tint = rgb(226, 232, 255), cerah = 0.02, kontras = 0.14, jenuh = 0.1,
-				bloom = { 0.8, 34, 1.2 }, sinar = 0.02, spread = 0.6, kabut = 0.34, haze = 1.8,
+				bloom = { 0.8, 34, 1.2 }, sinar = 0.02, spread = 0.6, kabut = 0.26, haze = 1.3,
 				warnaKabut = rgb(116, 136, 196), decay = rgb(196, 120, 130), glare = 0.6, offset = 0.15,
 				dof = 0.2, fokus = 14, radius = 20, autofokus = true },
 		}) do
