@@ -3493,7 +3493,7 @@ end
 		{ kunci = "shader", judul = "Shader", jenis = "VISUAL", ket = "Efek cahaya & warna",
 			info = "Cuma di layar lu. Cahaya asli game balik kalau dimatikan." },
 		{ kunci = "pemain", judul = "Info Pemain", jenis = "ALAT", ket = "Salin ID & username",
-			info = "Tekan tombolnya, hasilnya masuk clipboard.", tanpaSaklar = true },
+			info = "Studs = jarak dari karakter lu. Ping orang lain sering gak tersedia.", tanpaSaklar = true },
 		{ kunci = "rejoin", judul = "Auto Rejoin", jenis = "ALAT", ket = "Masuk lagi otomatis",
 			info = "Kalau koneksi putus, dicoba terus sampai masuk lagi." },
 		{ kunci = "autoexec", judul = "Auto Execute", jenis = "ALAT", ket = "Jalan abis teleport",
@@ -3645,28 +3645,111 @@ end
 			notif("Gak ada clipboard, cek console (F9)")
 		end
 	end
-	local listPemain = buat("ScrollingFrame", { Position = UDim2.fromOffset(16, 0), Size = UDim2.fromOffset(438, 282),
-		BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 4,
-		ScrollingDirection = Enum.ScrollingDirection.Y, CanvasSize = UDim2.fromOffset(0, 0) }, isi.pemain)
-	ikutTema(listPemain, "ScrollBarImageColor3")
-	local function susunPemain()
-		for _, v in ipairs(listPemain:GetChildren()) do v:Destroy() end
-		local semuaPemain = pemainLain()
-		table.insert(semuaPemain, 1, player)
-		for i, p in ipairs(semuaPemain) do
-			local f = kotak(listPemain, 2, (i - 1) * 56, 430, 50, KARTU, 10)
-			fotoAvatar(kotak(f, 8, 7, 36, 36, DALAM, 18), p.UserId, 18)
-			local nama = tulisan(f, p == player and (p.DisplayName .. " (gua)") or p.DisplayName,
-				52, 7, 184, 18, 12, TEKS, Enum.Font.GothamBlack)
-			nama.TextTruncate = Enum.TextTruncate.AtEnd
-			tulisan(f, "@" .. p.Name, 52, 27, 184, 16, 10, REDUP).TextTruncate = Enum.TextTruncate.AtEnd
-			local salinId = tombol(f, 244, 9, 80, 32, "Salin ID", MATI, 9)
-			local salinNama = tombol(f, 332, 9, 92, 32, "Salin nama", MATI, 9)
-			salinId.TextSize, salinNama.TextSize = 11, 11
-			salinId.Activated:Connect(function() salinKe(tostring(p.UserId), "ID " .. p.UserId) end)
-			salinNama.Activated:Connect(function() salinKe(p.Name, "@" .. p.Name) end)
+	local susunPemain
+	do
+		local cari = buat("TextBox", { Position = UDim2.fromOffset(16, 0), Size = UDim2.fromOffset(438, 32),
+			BackgroundColor3 = KARTU, BorderSizePixel = 0, Text = "", PlaceholderText = "Cari pemain...",
+			PlaceholderColor3 = REDUP, TextColor3 = TEKS, TextSize = 13, Font = Enum.Font.GothamMedium,
+			ClearTextOnFocus = false }, isi.pemain)
+		bulat(cari, 10)
+		local listPemain = buat("ScrollingFrame", { Position = UDim2.fromOffset(16, 40), Size = UDim2.fromOffset(438, 242),
+			BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 4,
+			ScrollingDirection = Enum.ScrollingDirection.Y, CanvasSize = UDim2.fromOffset(0, 0) }, isi.pemain)
+		ikutTema(listPemain, "ScrollBarImageColor3")
+		local kosong = tulisan(isi.pemain, "Pemain gak ketemu.", 16, 90, 438, 20, 12, REDUP, nil, TENGAH)
+		local baris = {}
+
+		local function posisiBadan(p)
+			local rig = karakterUntuk(p)
+			local root = rig and (rig:FindFirstChild("HumanoidRootPart") or rig:FindFirstChild("UpperTorso")
+				or rig:FindFirstChild("Torso"))
+			return root and root.Position
 		end
-		listPemain.CanvasSize = UDim2.fromOffset(0, #semuaPemain * 56)
+
+		-- Roblox cuma ngasih ping milik sendiri. Ping orang lain cuma ada kalau game-nya yang nyediain
+		local function pingMs(p)
+			if p == player then
+				local ok, v = pcall(function()
+					return game:GetService("Stats").Network.ServerStatsItem["Data Ping"]:GetValue()
+				end)
+				return ok and math.floor(v + 0.5) or nil
+			end
+			local v = p:GetAttribute("Ping")
+			if type(v) ~= "number" then
+				local papan = p:FindFirstChild("leaderstats")
+				local nilai = papan and papan:FindFirstChild("Ping")
+				v = nilai and tonumber(nilai.Value)
+			end
+			return type(v) == "number" and math.floor(v + 0.5) or nil
+		end
+
+		local function segarkanAngka()
+			local pusat = posisiBadan(player)
+			for _, b in ipairs(baris) do
+				local ping = pingMs(b.p)
+				local posisi = posisiBadan(b.p)
+				local jarak = "-"
+				if b.p == player then
+					jarak = "0"
+				elseif pusat and posisi then
+					jarak = tostring(math.floor((posisi - pusat).Magnitude + 0.5))
+				end
+				b.info.Text = "Ping " .. (ping and (ping .. " ms") or "-") .. "   •   " .. jarak .. " studs"
+			end
+		end
+
+		local function saring()
+			local kata = string.lower(cari.Text)
+			local n = 0
+			for _, b in ipairs(baris) do
+				local cocok = string.find(string.lower(b.p.DisplayName .. " " .. b.p.Name), kata, 1, true) ~= nil
+				b.kotak.Visible = cocok
+				if cocok then
+					b.kotak.Position = UDim2.fromOffset(2, n * 66)
+					n = n + 1
+				end
+			end
+			kosong.Visible = n == 0
+			listPemain.CanvasSize = UDim2.fromOffset(0, n * 66)
+			listPemain.CanvasPosition = Vector2.new(0, 0)
+		end
+
+		susunPemain = function()
+			for _, v in ipairs(listPemain:GetChildren()) do v:Destroy() end
+			table.clear(baris)
+			local semuaPemain = pemainLain()
+			table.insert(semuaPemain, 1, player)
+			for _, p in ipairs(semuaPemain) do
+				local f = kotak(listPemain, 2, 0, 430, 60, KARTU, 12)
+				fotoAvatar(kotak(f, 8, 12, 36, 36, DALAM, 18), p.UserId, 18)
+				local nama = tulisan(f, p == player and (p.DisplayName .. " (gua)") or p.DisplayName,
+					52, 5, 184, 18, 12, TEKS, Enum.Font.GothamBlack)
+				nama.TextTruncate = Enum.TextTruncate.AtEnd
+				tulisan(f, "@" .. p.Name, 52, 23, 184, 16, 10, REDUP).TextTruncate = Enum.TextTruncate.AtEnd
+				local info = tulisan(f, "", 52, 40, 190, 15, 10, PUTIH, Enum.Font.GothamBold)
+				ikutTema(info, "TextColor3")
+				local salinId = tombol(f, 244, 14, 80, 32, "Salin ID", MATI, 9)
+				local salinNama = tombol(f, 332, 14, 92, 32, "Salin nama", MATI, 9)
+				salinId.TextSize, salinNama.TextSize = 11, 11
+				salinId.Activated:Connect(function() salinKe(tostring(p.UserId), "ID " .. p.UserId) end)
+				salinNama.Activated:Connect(function() salinKe(p.Name, "@" .. p.Name) end)
+				table.insert(baris, { p = p, kotak = f, info = info })
+			end
+			saring()
+			segarkanAngka()
+		end
+
+		sambung(cari:GetPropertyChangedSignal("Text"), saring)
+
+		local jeda = 0
+		sambung(RunService.Heartbeat, function(dt) -- angka ping & studs jalan terus selagi halamannya dibuka
+			if not (isi.pemain.Visible and hal.Visible) then return end
+			jeda = jeda + dt
+			if jeda >= 0.5 then
+				jeda = 0
+				segarkanAngka()
+			end
+		end)
 	end
 
 	-- daftar tontonan
