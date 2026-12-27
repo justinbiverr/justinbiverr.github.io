@@ -2695,7 +2695,7 @@ end
 
 	local function sumberBadan()
 		local char = karakterUntuk(player)
-		if char and char:FindFirstChild("UpperTorso") then return char end
+		if char and (char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso")) then return char end
 	end
 
 	-- posisi tiap bagian dihitung sendiri dari pose badan asli (tidak tergantung Motor6D / AnimationConstraint)
@@ -2703,7 +2703,13 @@ end
 		"LeftUpperArm", "LeftLowerArm", "LeftHand", "RightUpperArm", "RightLowerArm", "RightHand",
 		"LeftUpperLeg", "LeftLowerLeg", "LeftFoot", "RightUpperLeg", "RightLowerLeg", "RightFoot" }
 
+	-- R6: nama bagian badan asli yang ditiru tiap sendi (siku, lutut, dll. tidak ada di R6)
+	local GERAK_R6 = { Head = "Head", LeftUpperArm = "Left Arm", RightUpperArm = "Right Arm",
+		LeftUpperLeg = "Left Leg", RightUpperLeg = "Right Leg" }
+	local BADAN_R6 = { Torso = true, ["Left Arm"] = true, ["Right Arm"] = true, ["Left Leg"] = true, ["Right Leg"] = true }
+
 	local function tiruGerak(char, akar)
+		local torso = not char:FindFirstChild("UpperTorso") and char:FindFirstChild("Torso") -- ada = R6
 		local model = boneka.model
 		for _, nama in ipairs(URUTAN) do
 			local s = SENDI[nama]
@@ -2714,7 +2720,15 @@ end
 				local anak, induk = char:FindFirstChild(nama), char:FindFirstChild(s[2])
 				local a0 = induk and induk:FindFirstChild(s[1])
 				local a1 = anak and anak:FindFirstChild(s[1])
-				if nama == "LowerTorso" and akar.Name == "LowerTorso" then
+				if torso then
+					if nama == "LowerTorso" then
+						anakB.CFrame = indukB.CFrame * akar.CFrame:ToObjectSpace(torso.CFrame) * d0.CFrame * d1.CFrame:Inverse()
+					else
+						local bagian = GERAK_R6[nama] and char:FindFirstChild(GERAK_R6[nama])
+						local putar = bagian and torso.CFrame:ToObjectSpace(bagian.CFrame).Rotation or CFrame.new()
+						anakB.CFrame = indukB.CFrame * d0.CFrame * putar * d1.CFrame:Inverse()
+					end
+				elseif nama == "LowerTorso" and akar.Name == "LowerTorso" then
 					anakB.CFrame = akar.CFrame -- badan tanpa HumanoidRootPart
 				else
 					local pose = (a0 and a1) and a0.WorldCFrame:ToObjectSpace(a1.WorldCFrame) or CFrame.new()
@@ -2754,7 +2768,7 @@ end
 			x.obj:Destroy()
 			boneka.kaki[sisi], x = nil, nil
 		end
-		local paha, pahaBoneka = char:FindFirstChild(pihak .. "UpperLeg"), boneka.model:FindFirstChild(pihak .. "UpperLeg")
+		local paha, pahaBoneka = char:FindFirstChild(pihak .. "UpperLeg") or char:FindFirstChild(pihak .. " Leg"), boneka.model:FindFirstChild(pihak .. "UpperLeg")
 		if asli and not x and paha and pahaBoneka then
 			local obj = asli:Clone()
 			for _, v in ipairs(obj:GetChildren()) do
@@ -2839,7 +2853,7 @@ end
 	local function gambarBoneka()
 		if not boneka then return end
 		local char = sumberBadan()
-		local akar = char and (char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("LowerTorso"))
+		local akar = char and (char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("LowerTorso") or char:FindFirstChild("Torso"))
 		if not akar then
 			boneka.model.Parent = nil
 			return
@@ -2850,7 +2864,9 @@ end
 		local naik = 0 -- kaki tetap napak walau tinggi bundle beda
 		local humanoid = char:FindFirstChildOfClass("Humanoid")
 		if humanoid and akar.Name == "HumanoidRootPart" then
-			naik = (boneka.humanoid.HipHeight + boneka.akar.Size.Y / 2) - (humanoid.HipHeight + akar.Size.Y / 2)
+			local kakiR6 = not char:FindFirstChild("UpperTorso") and char:FindFirstChild("Left Leg")
+			naik = (boneka.humanoid.HipHeight + boneka.akar.Size.Y / 2)
+				- (humanoid.HipHeight + akar.Size.Y / 2 + (kakiR6 and kakiR6.Size.Y or 0))
 		end
 		boneka.akar.CFrame = akar.CFrame + Vector3.new(0, naik, 0)
 
@@ -2881,7 +2897,7 @@ end
 
 		-- sembunyikan badan asli
 		for _, v in ipairs(char:GetChildren()) do
-			if SENDI[v.Name] then
+			if SENDI[v.Name] or BADAN_R6[v.Name] then
 				sembunyikanAsli(v)
 				for _, d in ipairs(v:GetChildren()) do
 					if d:IsA("Decal") then sembunyikanAsli(d) end
@@ -2983,24 +2999,13 @@ end
 
 	local function gabungBundle(punya, desc, cumaKepala)
 		if desc.Head ~= 0 then punya.Head, punya.Face = desc.Head, desc.Face end
-		if cumaKepala then return punya end
-		for _, bagian in ipairs({ "Torso", "LeftArm", "RightArm", "LeftLeg", "RightLeg" }) do
-			if desc[bagian] ~= 0 then punya[bagian] = desc[bagian] end
-		end
-		local tambahan = desc:GetAccessories(true)
-		local adaRambut, adaId = false, {}
-		for _, a in ipairs(tambahan) do
-			adaId[a.AssetId] = true
-			if a.AccessoryType == Enum.AccessoryType.Hair then adaRambut = true end
-		end
-		local hasil = {}
-		for _, a in ipairs(punya:GetAccessories(true)) do
-			if not adaId[a.AssetId] and not (adaRambut and a.AccessoryType == Enum.AccessoryType.Hair) then
-				table.insert(hasil, a)
+		if not cumaKepala then
+			for _, bagian in ipairs({ "Torso", "LeftArm", "RightArm", "LeftLeg", "RightLeg" }) do
+				if desc[bagian] ~= 0 then punya[bagian] = desc[bagian] end
 			end
 		end
-		for _, a in ipairs(tambahan) do table.insert(hasil, a) end
-		punya:SetAccessories(hasil, true)
+		-- rambut & aksesoris bawaan avatar dibuang (biar tidak tembus), sisakan punya bundle
+		punya:SetAccessories(desc:GetAccessories(true), true)
 		return punya
 	end
 
@@ -3008,7 +3013,6 @@ end
 		if sumber == "asset" then notif("Pakai ID atau link bundle ya") return end
 		local _, hum = bagianKarakter()
 		if not hum then return end
-		if hum.RigType ~= Enum.HumanoidRigType.R15 then notif("Bundle cuma bisa di R15") return end
 		nomorBody = nomorBody + 1
 		local giliran = nomorBody
 		ket.Text = "Memuat " .. nama .. "..."
