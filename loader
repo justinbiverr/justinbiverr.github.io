@@ -2423,13 +2423,32 @@ susunDaftar()
 local kotakEvade = kotak(halaman[3], 16, 0, 708, 356, DALAM, 18)
 tepi(kotakEvade, TEPI, 2)
 do
-	tulisan(kotakEvade, "EVADE", 0, 90, 708, 30, 22, PUTIH, Enum.Font.Michroma, TENGAH)
-	local ket = tulisan(kotakEvade, "", 0, 140, 708, 18, 13, REDUP, nil, TENGAH)
-	local info = tombol(kotakEvade, 234, 190, 240, 46, "Salin info karakter", KARTU, 14)
+	local ID_EVADE = 9872472334
+	local Teleport = game:GetService("TeleportService")
+
+	-- foto latar: thumbnail resmi game Evade, bawahnya digelapin biar tulisan kebaca
+	local foto = buat("ImageLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 0,
+		Image = "rbxthumb://type=GameThumbnail&id=" .. ID_EVADE .. "&w=768&h=432",
+		ScaleType = Enum.ScaleType.Crop }, kotakEvade)
+	bulat(foto, 18)
+	local gelap = kotak(kotakEvade, 0, 0, 708, 356, HITAM, 18, 1)
+	gelap:SetAttribute("Tetap", true)
+	buat("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.75), NumberSequenceKeypoint.new(0.45, 0.6),
+		NumberSequenceKeypoint.new(1, 0.08) }) }, gelap)
+
+	local judul = tulisan(kotakEvade, "EVADE", 0, 202, 708, 34, 28, PUTIH, Enum.Font.Michroma, TENGAH)
+	local ket = tulisan(kotakEvade, "", 20, 244, 668, 34, 13, PUTIH, Enum.Font.GothamBold, TENGAH)
+	ket.TextWrapped = true
+	judul.TextStrokeTransparency, ket.TextStrokeTransparency = 0.6, 0.6
+	local main = tombol(kotakEvade, 234, 292, 240, 44, "Play evade", PUTIH, 22)
+	main.TextColor3 = HITAM
 
 	local function segarkan()
-		if not folderEvade() then
-			ket.Text = "Lagi bukan di Evade, semua jalan seperti biasa."
+		local diEvade = game.PlaceId == ID_EVADE or folderEvade() ~= nil
+		main.Visible = not diEvade -- sudah di Evade, tombolnya gak perlu
+		if not diEvade then
+			ket.Text = "Kamu bukan di map evade, semua jalan seperti biasa ketika kamu teleport"
 			return
 		end
 		local rig, humanoid = karakterUntuk(player)
@@ -2439,48 +2458,17 @@ do
 	sambung(RunService.Heartbeat, function()
 		if panel.Visible and tabAktif == 3 then segarkan() end
 	end)
+	segarkan()
 
-	info.Activated:Connect(function()
-		local baris = {}
-		local function catat(judul, model)
-			table.insert(baris, "== " .. judul .. ": " .. (model and model:GetFullName() or "tidak ada"))
-			if not model then return end
-			for _, v in ipairs(model:GetDescendants()) do
-				if #baris > 250 then return end
-				if v:IsA("BasePart") or v:IsA("Model") or v:IsA("Humanoid") or v:IsA("Accessory") then
-					table.insert(baris, v.ClassName .. " " .. v:GetFullName()
-						.. (v:IsA("BasePart") and (" T=" .. v.Transparency) or ""))
-				end
-			end
-		end
-		local folder = folderEvade()
-
-		-- cari badan yang benar-benar kelihatan di depan kamera
-		local pusat = workspace.CurrentCamera.Focus.Position
-		local sudah, jumlah = {}, 0
-		for _, v in ipairs(workspace:GetDescendants()) do
-			if jumlah >= 4 then break end
-			if v:IsA("BasePart") and not v:IsA("Terrain") and v.Transparency < 1
-				and v.Size.Magnitude < 8 and (v.Position - pusat).Magnitude < 5 then
-				local induk = v:FindFirstAncestorWhichIsA("Model")
-				if induk and induk ~= player.Character and not sudah[induk] then
-					sudah[induk] = true
-					jumlah = jumlah + 1
-					catat("Kelihatan dekat kamera", induk)
-				end
-			end
-		end
-
-		catat("Character", player.Character)
-		catat("Game.Players", folder and folder:FindFirstChild(player.Name))
-		local teks = table.concat(baris, "\n")
-		local salin = setclipboard or toclipboard
-		if salin and pcall(salin, teks) then
-			notif("Info tersalin, paste ke chat")
-		else
-			print(teks)
-			notif("Info dicetak di console (F9)")
-		end
+	local function gagal()
+		notif("Teleport gagal, buka Evade dari Roblox langsung")
+	end
+	sambung(Teleport.TeleportInitFailed, function(p)
+		if p == player then gagal() end
+	end)
+	main.Activated:Connect(function()
+		notif("Teleport ke Evade...")
+		if not pcall(function() Teleport:Teleport(ID_EVADE, player) end) then gagal() end
 	end)
 end
 
