@@ -7757,32 +7757,66 @@ YdPCzO2yINnhq1b4zsJnc7hA7J3aQ3z+AFlZcGHuEdkcg4t4Vl0Xn1/l47PN1nKHr16tGHf4pjb0adrx
 
 	---------------- 3 KOTAK INFO (kanan bawah), teksnya bebas diganti
 	local INFO = {
-		{ 260, 149, "Update", "Versi terbaru" },
-		{ 417, 150, "Request", "Usul fitur baru" },
-		{ 575, 149, "Support", "Lapor bug / error" },
+		{ 260, 149, "Update", "Versi terbaru", "update" },
+		{ 417, 150, "Request", "Usul fitur baru", "request" },
+		{ 575, 149, "Support", "Lapor bug", "support" },
 	}
+	-- kotak ikon (digambar dari Frame, warnanya ikut tema)
+	local function ikon(induk, jenis, x, y, ukuran)
+		local kotakIkon = kotak(induk, x, y, ukuran, ukuran, PUTIH, 10, 2)
+		ikutTema(kotakIkon, "BackgroundColor3")
+		kotakIkon.BackgroundTransparency = 0.84
+		local garis = tepi(kotakIkon, PUTIH, 1, 0.55)
+		ikutTema(garis, "Color")
+		local isi = kotak(kotakIkon, (ukuran - 34) // 2, (ukuran - 34) // 2, 34, 34)
+		local function bentuk(cx, cy, w, h, r, putaran)
+			local f = kotak(isi, 0, 0, w, h, PUTIH, r)
+			f.AnchorPoint, f.Position, f.Rotation = Vector2.new(0.5, 0.5), UDim2.fromOffset(cx, cy), putaran or 0
+			ikutTema(f, "BackgroundColor3")
+		end
+		if jenis == "update" then -- panah naik
+			bentuk(17, 18, 3, 15, 2)
+			bentuk(14, 14, 3, 11, 2, 45)
+			bentuk(20, 14, 3, 11, 2, -45)
+		elseif jenis == "request" then -- tanda tambah
+			bentuk(17, 17, 3, 16, 2)
+			bentuk(17, 17, 16, 3, 2)
+		else -- balon chat
+			bentuk(17, 15, 20, 14, 5)
+			bentuk(12, 21, 6, 6, 1, 45)
+			for i = -1, 1 do kotak(isi, 16 + i * 5, 14, 3, 3, DALAM, 2, 3) end
+		end
+		return kotakIkon
+	end
+
 	local klik = {} -- area klik tak terlihat di atas tiap kotak
 	for i, v in ipairs(INFO) do
 		local k = panelKartu(hal, v[1], 290, v[2], 66, 14)
-		ikutTema(kotak(k, 14, 12, 22, 3, PUTIH, 2), "BackgroundColor3")
-		tulisan(k, v[3], 14, 22, v[2] - 20, 18, 13, TEKS, Enum.Font.GothamBlack)
-		tulisan(k, v[4], 14, 42, v[2] - 20, 14, 11, REDUP)
+		k.BackgroundColor3 = PUTIH
+		buat("UIGradient", { Rotation = 90, Color = ColorSequence.new(KARTU, DALAM) }, k)
+		local kotakIkon = ikon(k, v[5], 10, 16, 34)
+		tulisan(k, v[3], 52, 16, v[2] - 66, 18, 13, TEKS, Enum.Font.GothamBlack)
+		tulisan(k, v[4], 52, 35, v[2] - 60, 14, 10, REDUP)
+		local panah = tulisan(k, "›", v[2] - 18, 15, 10, 18, 18, REDUP, Enum.Font.GothamBold)
+		local garisBawah = kotak(k, v[2] // 2, 62, 0, 2, PUTIH, 1, 3)
+		garisBawah.AnchorPoint = Vector2.new(0.5, 0)
+		ikutTema(garisBawah, "BackgroundColor3")
+		if v[5] == "update" then -- titik hijau berdenyut
+			ulang(kotak(k, 39, 13, 8, 8, HIJAU, 4, 4), 0.9, { BackgroundTransparency = 0.7 }, true)
+		end
 		klik[i] = buat("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
 			Text = "", ZIndex = 5 }, k)
 
-		-- penanda bisa dipencet: label BUKA + garis menyala saat disorot
-		local buka = tulisan(k, "BUKA  ›", v[2] - 66, 8, 52, 12, 10, PUTIH, Enum.Font.GothamBlack,
-			Enum.TextXAlignment.Right)
-		ikutTema(buka, "TextColor3")
 		local garisKotak = k:FindFirstChildOfClass("UIStroke")
-		klik[i].MouseEnter:Connect(function()
-			halus(garisKotak, { Color = TEMA.aksen })
-			halus(buka, { Position = UDim2.fromOffset(v[2] - 62, 8) })
-		end)
-		klik[i].MouseLeave:Connect(function()
-			halus(garisKotak, { Color = TEPI })
-			halus(buka, { Position = UDim2.fromOffset(v[2] - 66, 8) })
-		end)
+		local function sorot(ya)
+			halus(garisKotak, { Color = ya and TEMA.aksen or TEPI })
+			halus(k, { Position = UDim2.fromOffset(v[1], ya and 287 or 290) })
+			halus(garisBawah, { Size = UDim2.fromOffset(ya and v[2] - 28 or 0, 2) }, 0.3)
+			halus(kotakIkon, { BackgroundTransparency = ya and 0.65 or 0.84 })
+			halus(panah, { Position = UDim2.fromOffset(v[2] - (ya and 14 or 18), 15) })
+		end
+		klik[i].MouseEnter:Connect(function() sorot(true) end)
+		klik[i].MouseLeave:Connect(function() sorot(false) end)
 	end
 
 	---------------- ANIMASI MASUK: kartu muncul bergantian tiap tab dibuka
@@ -7880,43 +7914,64 @@ YdPCzO2yINnhq1b4zsJnc7hA7J3aQ3z+AFlZcGHuEdkcg4t4Vl0Xn1/l47PN1nKHr16tGHf4pjb0adrx
 	local function tutupSemua()
 		for _, p in ipairs(popup) do p.Visible = false end
 	end
-	local function buatPopup(judul)
+	local function buatPopup(judul, sub, jenis)
 		-- latar gelap ini juga menahan klik ke tombol di belakangnya
 		local latar = buat("TextButton", { Position = UDim2.fromOffset(16, 0), Size = UDim2.fromOffset(708, 356),
-			BackgroundColor3 = HITAM, BackgroundTransparency = 0.25, BorderSizePixel = 0, Text = "",
+			BackgroundColor3 = HITAM, BackgroundTransparency = 0.3, BorderSizePixel = 0, Text = "",
 			AutoButtonColor = false, Visible = false, ZIndex = 20 }, hal)
 		bulat(latar, 18)
-		local k = panelKartu(latar, 134, 18, 440, 320, 18)
-		local label = tulisan(k, judul, 20, 14, 340, 26, 16, TEKS, Enum.Font.GothamBlack)
-		ikutTema(kotak(k, 20, 46, 28, 3, PUTIH, 2), "BackgroundColor3")
-		local tutup = tombol(k, 392, 12, 32, 32, "X", KARTU, 10)
+		local k = kotak(latar, 0, 0, 460, 324, PUTIH, 20)
+		k.AnchorPoint, k.Position = Vector2.new(0.5, 0.5), UDim2.fromOffset(354, 178)
+		buat("UIGradient", { Rotation = 90, Color = ColorSequence.new(KARTU, DALAM) }, k)
+		garisKilau(k, TEPI)
+		local skala = buat("UIScale", {}, k)
+		ikon(k, jenis, 18, 16, 40)
+		tulisan(k, judul, 70, 17, 320, 20, 17, TEKS, Enum.Font.GothamBlack)
+		tulisan(k, sub, 70, 40, 320, 14, 11, REDUP)
+		local garis = kotak(k, 18, 68, 424, 1, PUTIH)
+		ikutTema(garis, "BackgroundColor3")
+		buat("UIGradient", { Transparency = NumberSequence.new(0.2, 1) }, garis)
+		local tutup = tombol(k, 412, 18, 30, 30, "X", KARTU, 15)
+		tutup.TextSize = 11
 		tutup.Activated:Connect(tutupSemua)
 		table.insert(popup, latar)
-		return latar, k, label
+		local function munculkan()
+			tutupSemua()
+			latar.Visible = true
+			latar.BackgroundTransparency, skala.Scale = 1, 0.9
+			halus(latar, { BackgroundTransparency = 0.3 }, 0.25)
+			halus(skala, { Scale = 1 }, 0.35, Enum.EasingStyle.Back)
+		end
+		return latar, k, munculkan
 	end
 
 	-- UPDATE: isinya diambil dari Worker setiap panel dibuka
 	do
-		local latar, k, label = buatPopup("Update terakhir  •  " .. VERSI)
-		local daftar = buat("ScrollingFrame", { Position = UDim2.fromOffset(16, 60), Size = UDim2.fromOffset(408, 244),
-			BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 4, ZIndex = 2,
+		local latar, k, munculkan = buatPopup("Update terakhir", "Yang baru di versi " .. VERSI, "update")
+		local daftar = buat("ScrollingFrame", { Position = UDim2.fromOffset(18, 80), Size = UDim2.fromOffset(424, 230),
+			BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 3, ZIndex = 2,
 			CanvasSize = UDim2.fromOffset(0, 0), AutomaticCanvasSize = Enum.AutomaticSize.Y,
 			ScrollingDirection = Enum.ScrollingDirection.Y }, k)
-		buat("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, daftar)
-		local barisAda = {}
+		ikutTema(daftar, "ScrollBarImageColor3")
+		buat("UIPadding", { PaddingTop = UDim.new(0, 2), PaddingLeft = UDim.new(0, 2) }, daftar) -- biar garis tepi baris gak kepotong
+		buat("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, daftar)
+		local barisAda, terakhir = {}, DAFTAR_UPDATE
 		local function isiDaftar(isian)
+			terakhir = isian
 			for _, b in ipairs(barisAda) do b:Destroy() end
 			table.clear(barisAda)
 			for i, isi in ipairs(isian) do
-				local baris = kotak(daftar, 0, 0, 398, 44, KARTU, 10)
-				baris.LayoutOrder = i
-				kotak(baris, 12, 19, 6, 6, TEMA.aksen, 3)
-				local tl = tulisan(baris, tostring(isi), 28, 0, 360, 44, 12, TEKS)
-				tl.TextWrapped = true
+				local baris = kotak(daftar, 0, 0, 414, 46, KARTU, 12)
+				baris.AutomaticSize, baris.LayoutOrder = Enum.AutomaticSize.Y, i
+				tepi(baris, TEPI, 1, 0.3)
+				local nomor = kotak(baris, 10, 10, 26, 26, TEMA.aksen, 8)
+				nomor.BackgroundTransparency = 0.82
+				tulisan(nomor, string.format("%02d", i), 0, 0, 26, 26, 11, TEMA.aksen, Enum.Font.GothamBlack, TENGAH)
+				local tl = tulisan(baris, tostring(isi), 48, 0, 354, 46, 12, TEKS)
+				tl.TextWrapped, tl.AutomaticSize = true, Enum.AutomaticSize.Y
 				table.insert(barisAda, baris)
 			end
 		end
-		isiDaftar(DAFTAR_UPDATE)
 
 		local function ambilUpdate()
 			if URL_LAPOR == "" then return end
@@ -7926,13 +7981,12 @@ YdPCzO2yINnhq1b4zsJnc7hA7J3aQ3z+AFlZcGHuEdkcg4t4Vl0Xn1/l47PN1nKHr16tGHf4pjb0adrx
 			end)
 			-- kalau gagal, daftar yang lama tetap ditampilkan
 			if ok and type(data) == "table" and type(data.isi) == "table" and latar.Parent then
-				label.Text = "Update terakhir  •  " .. VERSI
 				isiDaftar(data.isi)
 			end
 		end
 		klik[1].Activated:Connect(function()
-			tutupSemua()
-			latar.Visible = true
+			isiDaftar(terakhir) -- digambar ulang supaya warnanya ikut tema
+			munculkan()
 			task.spawn(ambilUpdate)
 		end)
 	end
@@ -7969,30 +8023,39 @@ YdPCzO2yINnhq1b4zsJnc7hA7J3aQ3z+AFlZcGHuEdkcg4t4Vl0Xn1/l47PN1nKHr16tGHf4pjb0adrx
 
 	task.spawn(kirimLaporan, "execute", "") -- log execute, pemberitahuannya ada di layar welcome
 
-	local function buatForm(tombolBuka, judul, contoh, jenis)
-		local latar, k = buatPopup(judul)
-		local input = buat("TextBox", { Position = UDim2.fromOffset(20, 62), Size = UDim2.fromOffset(400, 150),
-			BackgroundColor3 = KARTU, BorderSizePixel = 0, Text = "", PlaceholderText = contoh,
+	local function buatForm(tombolBuka, judul, sub, contoh, jenis)
+		local _, k, munculkan = buatPopup(judul, sub, jenis)
+		local input = buat("TextBox", { Position = UDim2.fromOffset(18, 80), Size = UDim2.fromOffset(424, 134),
+			BackgroundColor3 = DALAM, BorderSizePixel = 0, Text = "", PlaceholderText = contoh,
 			PlaceholderColor3 = REDUP, TextColor3 = TEKS, TextSize = 13, Font = Enum.Font.GothamMedium,
 			TextWrapped = true, MultiLine = true, ClearTextOnFocus = false,
 			TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 2 }, k)
-		bulat(input, 12)
-		tepi(input, TEPI, 1)
-		buat("UIPadding", { PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 10),
-			PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12) }, input)
-		tulisan(k, "Nama, avatar & executor lu ikut terkirim", 20, 220, 320, 16, 10, REDUP)
-		local hitung = tulisan(k, "0/500", 340, 220, 80, 16, 10, REDUP, nil, Enum.TextXAlignment.Right)
+		bulat(input, 14)
+		local garisInput = tepi(input, TEPI, 1.5)
+		input.Focused:Connect(function() halus(garisInput, { Color = TEMA.aksen }) end)
+		input.FocusLost:Connect(function() halus(garisInput, { Color = TEPI }) end)
+		buat("UIPadding", { PaddingTop = UDim.new(0, 12), PaddingBottom = UDim.new(0, 12),
+			PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 14) }, input)
+		local jalur = kotak(k, 22, 221, 416, 3, MATI, 2)
+		local isiJalur = kotak(jalur, 0, 0, 0, 3, PUTIH, 2)
+		ikutTema(isiJalur, "BackgroundColor3")
+		tulisan(k, "Nama, avatar & executor lu ikut terkirim", 20, 232, 300, 16, 10, REDUP)
+		local hitung = tulisan(k, "Minimal 10 huruf  •  0/500", 240, 232, 200, 16, 10, REDUP, nil,
+			Enum.TextXAlignment.Right)
+
+		local kirimBtn = tombol(k, 18, 260, 424, 46, "Kirim ke Discord  ›", BLURPLE, 14)
+		kirimBtn.TextColor3 = PUTIH
+		kirimBtn.BackgroundTransparency = 0.5
 		input:GetPropertyChangedSignal("Text"):Connect(function()
 			local n = utf8.len(input.Text) or #input.Text
 			if n > 500 then
 				input.Text = string.sub(input.Text, 1, (utf8.offset(input.Text, 501) or 501) - 1)
 				return
 			end
-			hitung.Text = n .. "/500"
+			hitung.Text = (n < 10 and "Minimal 10 huruf  •  " or "") .. n .. "/500"
+			halus(isiJalur, { Size = UDim2.fromOffset(416 * n // 500, 3) })
+			halus(kirimBtn, { BackgroundTransparency = n < 10 and 0.5 or 0 })
 		end)
-
-		local kirimBtn = tombol(k, 20, 250, 400, 48, "Kirim ke Discord", BLURPLE, 14)
-		kirimBtn.TextColor3 = PUTIH
 		local sedang = false
 		kirimBtn.Activated:Connect(function()
 			if sedang then return end
@@ -8006,7 +8069,7 @@ YdPCzO2yINnhq1b4zsJnc7hA7J3aQ3z+AFlZcGHuEdkcg4t4Vl0Xn1/l47PN1nKHr16tGHf4pjb0adrx
 			local ok, galat = kirimLaporan(jenis, pesan)
 			sedang = false
 			if not kirimBtn.Parent then return end
-			kirimBtn.Text = "Kirim ke Discord"
+			kirimBtn.Text = "Kirim ke Discord  ›"
 			if ok then
 				env.BY1_LaporTerakhir = os.time()
 				input.Text = ""
@@ -8016,11 +8079,13 @@ YdPCzO2yINnhq1b4zsJnc7hA7J3aQ3z+AFlZcGHuEdkcg4t4Vl0Xn1/l47PN1nKHr16tGHf4pjb0adrx
 				notif(galat)
 			end
 		end)
-		tombolBuka.Activated:Connect(function() tutupSemua() latar.Visible = true end)
+		tombolBuka.Activated:Connect(munculkan)
 	end
 
-	buatForm(klik[2], "Usul fitur baru", "Tulis fitur yang lu pengen...", "request")
-	buatForm(klik[3], "Lapor bug / error", "Fitur apa yang error, dan kejadiannya gimana?", "support")
+	buatForm(klik[2], "Usul fitur baru", "Ide lu langsung nyampe ke Discord creator",
+		"Tulis fitur yang lu pengen...", "request")
+	buatForm(klik[3], "Lapor bug / error", "Ceritain errornya biar bisa dibenerin",
+		"Fitur apa yang error, dan kejadiannya gimana?", "support")
 end)()
 
 ---------------------------------------------------------------- PREVIEW AVATAR ASLI
