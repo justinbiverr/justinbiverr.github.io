@@ -114,7 +114,7 @@ local DAFTAR_TEMA = {
 }
 
 -- setelan dari menu Settings, tersimpan otomatis kalau executor punya writefile
-local SETTING = { tema = NAMA_TEMA, api = "Penuh", tinggi = 1, warnaApi = "tema", autorejoin = false, autoexec = false }
+local SETTING = { tema = NAMA_TEMA, api = "Penuh", tinggi = 1, warnaApi = "tema", autorejoin = false, autoexec = false, badge = false }
 local simpanSetting
 do
 	local Http = game:GetService("HttpService")
@@ -444,7 +444,9 @@ local function updateKepala(char, humanoid, cfg, simpan)
 	if not head then return end
 
 	if cfg.headless then
-		sembunyi(simpan, head)
+		-- 0.99, bukan 1: kalau kepala transparan penuh, Roblox ikut nyembunyiin display name & darah
+		if simpan[head] == nil then simpan[head] = head.Transparency end
+		head.Transparency = 0.99
 		-- termasuk mesh tambahan di dalam kepala (dipakai sebagian game)
 		for _, v in ipairs(head:GetDescendants()) do
 			if v:IsA("Decal") or v:IsA("BasePart") then sembunyi(simpan, v) end
@@ -8457,9 +8459,13 @@ do
 	end
 
 	------------------------------------------------ menu Tema
-	local halTema = tambahMenu("Tema")
+	-- tema + api panel jadi satu halaman yang bisa di-scroll
+	local halTema = buat("ScrollingFrame", { Size = UDim2.fromOffset(542, 356), BackgroundTransparency = 1,
+		BorderSizePixel = 0, ScrollBarThickness = 4, CanvasSize = UDim2.fromOffset(0, 790),
+		ScrollingDirection = Enum.ScrollingDirection.Y }, tambahMenu("Tema"))
+	ikutTema(halTema, "ScrollBarImageColor3")
 	tulisan(halTema, "TEMA PANEL", 16, 12, 510, 20, 14, TEKS, Enum.Font.GothamBlack)
-	tulisan(halTema, "Warna api Deathwalker tidak ikut berubah.", 16, 32, 510, 16, 11, REDUP)
+	tulisan(halTema, "Scroll ke bawah buat atur api panel.", 16, 32, 510, 16, 11, REDUP)
 
 	local pilihan = {}
 	local TEMA_URUT = {
@@ -8490,10 +8496,107 @@ do
 		end)
 	end
 
-	------------------------------------------------ menu Api panel
-	local halApi = tambahMenu("Api panel")
+	------------------------------------------------ bagian Api panel (di bawah Tema)
+	local halApi = kotak(halTema, 0, 352, 542, 308)
+	kotak(halApi, 16, 0, 510, 1, TEPI)
 	tulisan(halApi, "API PINGGIR PANEL", 16, 12, 510, 20, 14, TEKS, Enum.Font.GothamBlack)
 	tulisan(halApi, "Api mata Deathwalker diatur di tab Avatar.", 16, 32, 510, 16, 11, REDUP)
+
+	------------------------------------------------ bagian Profile badge (di bawah Api panel)
+	;(function()
+		local CENTANG = utf8.char(0xE000) -- centang biru bawaan Roblox
+		local bagian = kotak(halTema, 0, 660, 542, 130)
+		kotak(bagian, 16, 0, 510, 1, TEPI)
+		tulisan(bagian, "PROFILE BADGE", 16, 12, 510, 20, 14, TEKS, Enum.Font.GothamBlack)
+		tulisan(bagian, "Visual doang, cuma kelihatan di layar lu.", 16, 32, 510, 16, 11, REDUP)
+		local kartuBadge = kotak(bagian, 16, 58, 510, 56, KARTU, 14)
+		tepi(kartuBadge, TEPI, 1)
+		tulisan(kartuBadge, CENTANG, 14, 14, 28, 28, 24, PUTIH, Enum.Font.BuilderSansBold, TENGAH)
+		tulisan(kartuBadge, "Centang biru", 52, 10, 300, 18, 13, TEKS, Enum.Font.GothamBlack)
+		tulisan(kartuBadge, "Leaderboard, People, dan karakter lu", 52, 30, 340, 16, 11, REDUP)
+		local saklar = tombol(kartuBadge, 440, 14, 56, 28, "", MATI, 14)
+		local bulatan = kotak(saklar, 4, 4, 20, 20, PUTIH, 10, 3)
+
+		local asli = player.HasVerifiedBadge
+		local diubah = {} -- [label nama] = teks sebelum ditambah centang
+		local papan -- nametag di atas kepala sendiri
+
+		local function proses(o)
+			if not (o:IsA("TextLabel") or o:IsA("TextButton")) or o:IsDescendantOf(gui) then return end
+			local teks = o.Text
+			if teks == player.DisplayName or teks == player.Name then
+				o.Text = teks .. " " .. CENTANG
+				diubah[o] = teks
+			end
+		end
+
+		local function pasang()
+			pcall(function() player.HasVerifiedBadge = true end)
+			-- leaderboard & menu People (CoreGui), plus leaderboard buatan game (PlayerGui)
+			for _, ambil in ipairs({ function() return game:GetService("CoreGui") end,
+				function() return player:FindFirstChildOfClass("PlayerGui") end }) do
+				pcall(function()
+					for _, o in ipairs(ambil():GetDescendants()) do pcall(proses, o) end
+				end)
+			end
+			-- Roblox tidak pernah menampilkan nama sendiri, jadi dibuatkan
+			local char = player.Character
+			local head = char and char:FindFirstChild("Head")
+			if not head then return end
+			if not (papan and papan.Parent) then
+				papan = buat("BillboardGui", { Name = "BY1_Badge", Size = UDim2.fromOffset(220, 24),
+					StudsOffsetWorldSpace = Vector3.new(0, 2, 0), MaxDistance = 100, ResetOnSpawn = false },
+					player:FindFirstChildOfClass("PlayerGui"))
+				buat("TextLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
+					Text = player.DisplayName .. " " .. CENTANG, TextColor3 = PUTIH, TextSize = 17,
+					Font = Enum.Font.BuilderSansBold, TextStrokeTransparency = 0.5 }, papan)
+			end
+			papan.Adornee = head
+		end
+
+		local function lepas()
+			pcall(function() player.HasVerifiedBadge = asli end)
+			for o, teks in pairs(diubah) do
+				pcall(function() o.Text = teks end)
+			end
+			table.clear(diubah)
+			if papan then papan:Destroy() papan = nil end
+		end
+
+		local function cat()
+			local nyala = SETTING.badge
+			halus(saklar, { BackgroundColor3 = nyala and TEMA.aksen or MATI })
+			halus(bulatan, { Position = UDim2.fromOffset(nyala and 32 or 4, 4),
+				BackgroundColor3 = nyala and DALAM or PUTIH })
+		end
+
+		local nomor = 0
+		local function atur()
+			nomor = nomor + 1
+			local ini = nomor
+			cat()
+			if not SETTING.badge then lepas() return end
+			task.spawn(function() -- dicek berkala karena daftar pemain dibuat ulang terus
+				while ini == nomor and SETTING.badge do
+					pasang()
+					task.wait(0.7)
+				end
+			end)
+		end
+
+		saklar.Activated:Connect(function()
+			SETTING.badge = not SETTING.badge
+			simpanSetting()
+			atur()
+			notif(SETTING.badge and "Centang biru ON" or "Centang biru OFF")
+		end)
+		table.insert(saatGantiTema, cat)
+		env.BY1_BersihBadge = function()
+			nomor = nomor + 1
+			lepas()
+		end
+		atur()
+	end)()
 
 	local segmen = {}
 	local function baris(y, judul, kunci, opsi)
@@ -8661,6 +8764,7 @@ local function unload()
 	bersihEmote()
 	bersihBaju()
 	if env.BY1_BersihTambahan then env.BY1_BersihTambahan() end
+	if env.BY1_BersihBadge then env.BY1_BersihBadge() env.BY1_BersihBadge = nil end
 	if env.BY1_BersihMusik then env.BY1_BersihMusik() env.BY1_BersihMusik = nil end
 	if env.BY1_BersihTroll then env.BY1_BersihTroll() env.BY1_BersihTroll = nil end
 	if env.BY1_BersihUniversal then env.BY1_BersihUniversal() end
