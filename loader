@@ -2424,7 +2424,6 @@ local kotakEvade = kotak(halaman[3], 16, 0, 708, 356, DALAM, 18)
 tepi(kotakEvade, TEPI, 2)
 do
 	local ID_EVADE = 9872472334
-	local Teleport = game:GetService("TeleportService")
 
 	-- foto latar: thumbnail resmi game Evade, bawahnya digelapin biar tulisan kebaca
 	local foto = buat("ImageLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 0,
@@ -2437,24 +2436,29 @@ do
 		NumberSequenceKeypoint.new(0, 0.75), NumberSequenceKeypoint.new(0.45, 0.6),
 		NumberSequenceKeypoint.new(1, 0.08) }) }, gelap)
 
-	local judul = tulisan(kotakEvade, "EVADE", 0, 202, 708, 34, 28, PUTIH, Enum.Font.Michroma, TENGAH)
-	local ket = tulisan(kotakEvade, "", 20, 244, 668, 34, 13, PUTIH, Enum.Font.GothamBold, TENGAH)
+	local judul = tulisan(kotakEvade, "EVADE", 0, 168, 708, 34, 28, PUTIH, Enum.Font.Michroma, TENGAH)
+	local ket = tulisan(kotakEvade, "", 20, 208, 668, 34, 13, PUTIH, Enum.Font.GothamBold, TENGAH)
 	ket.TextWrapped = true
 	judul.TextStrokeTransparency, ket.TextStrokeTransparency = 0.6, 0.6
-	local main = tombol(kotakEvade, 234, 292, 240, 44, "Play evade", PUTIH, 22)
-	main.TextColor3 = HITAM
 
-	-- game asal bisa nolak teleport (error 773). Kalau kejadian, tombolnya jadi salin link
-	local LINK_EVADE = "https://www.roblox.com/games/9872472334/Evade"
-	local ditolak, tersalin = false, false
+	-- petunjuk masuk Evade (teleport dari script sering ditolak Roblox, error 773)
+	local petunjuk = kotak(kotakEvade, 134, 248, 440, 92, HITAM, 14, 2)
+	petunjuk.BackgroundTransparency = 0.35
+	petunjuk:SetAttribute("Tetap", true)
+	tulisan(petunjuk, "CARA MAIN EVADE", 0, 8, 440, 18, 11, PUTIH, Enum.Font.GothamBlack, TENGAH)
+	for i, langkah in ipairs({
+		"1. Keluar dari game ini",
+		"2. Cari Evade (Hexagon Development Community), pencet Play",
+		"3. Sudah masuk? Execute script-nya lagi",
+	}) do
+		tulisan(petunjuk, langkah, 20, 12 + i * 18, 408, 16, 12, PUTIH)
+	end
 
 	local function segarkan()
 		local diEvade = game.PlaceId == ID_EVADE or folderEvade() ~= nil
-		main.Visible = not diEvade -- sudah di Evade, tombolnya gak perlu
+		petunjuk.Visible = not diEvade -- sudah di Evade, petunjuknya gak perlu
 		if not diEvade then
-			ket.Text = not ditolak and "Kamu bukan di map evade, semua jalan seperti biasa ketika kamu teleport"
-				or tersalin and "Game ini nolak teleport. Link Evade udah disalin, buka di browser terus pencet Play"
-				or "Game ini nolak teleport. Keluar dulu, terus cari Evade di aplikasi Roblox"
+			ket.Text = "Kamu bukan di map evade, semua jalan seperti biasa ketika kamu teleport"
 			return
 		end
 		local rig, humanoid = karakterUntuk(player)
@@ -2465,26 +2469,6 @@ do
 		if panel.Visible and tabAktif == 3 then segarkan() end
 	end)
 	segarkan()
-
-	local function salinLink()
-		local salin = setclipboard or toclipboard
-		tersalin = salin ~= nil and pcall(salin, LINK_EVADE)
-		notif(tersalin and "Link Evade disalin" or "Buka Evade dari aplikasi Roblox")
-	end
-	local function gagal()
-		ditolak = true
-		salinLink()
-		main.Text = "Salin link Evade"
-		segarkan()
-	end
-	sambung(Teleport.TeleportInitFailed, function(p, _, _, tujuan)
-		if p == player and tujuan == ID_EVADE then gagal() end
-	end)
-	main.Activated:Connect(function()
-		if ditolak then salinLink() segarkan() return end
-		notif("Teleport ke Evade...")
-		if not pcall(function() Teleport:Teleport(ID_EVADE, player) end) then gagal() end
-	end)
 end
 
 ---------------------------------------------------------------- TAB UNIVERSAL
