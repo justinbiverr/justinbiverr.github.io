@@ -43,6 +43,12 @@ local VERSI = "v3.4"
 local TOMBOL_PANEL = Enum.KeyCode.RightShift -- buka / tutup panel di PC
 local LINK_DISCORD = "https://discord.gg/MPExPjvFYa"
 local IKON_DISCORD = 0 -- isi ID asset gambar ikon Discord (angka saja)
+local EXECUTOR_CREATOR = "Solara" -- tampil di tab Creator
+local URL_LAPOR = "https://withered-shape-9bf4.biverr.workers.dev/" -- tempel alamat Cloudflare Worker (bukan URL webhook Discord)
+local DAFTAR_UPDATE = { -- isi panel Update, paling baru taruh paling atas
+	"Tampilan tab Creator baru",
+	"Panel Update, Request, dan Support",
+}
 local KAKI_SIZE = 1
 local KAKI_TEXTURE = 101851254
 
@@ -7069,110 +7075,254 @@ end
 end)()
 
 ---------------------------------------------------------------- TAB 4: CREATOR
-do
-	---------------- kartu profil (kiri)
-	local profil = kotak(halaman[4], 16, 0, 232, 356, DALAM, 18)
-	tepi(profil, TEPI, 1)
-	chrome(kotak(profil, 8, 8, 216, 92, PUTIH, 14))
+-- dibungkus function supaya variabel lokalnya tidak membebani script utama
+;(function()
+	local hal = halaman[4]
+	local HIJAU = rgb(70, 214, 130)
 
-	-- cincin alas biar fotonya "duduk" di atas banner
-	kotak(profil, 64, 48, 104, 104, DALAM, 52, 2)
-	local lingkar = kotak(profil, 68, 52, 96, 96, nil, 48, 3)
-	local garisLingkar = tepi(lingkar, PUTIH, 3)
-	ikutTema(garisLingkar, "Color")
-	putar(buat("UIGradient", { Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.35, 0.85),
-		NumberSequenceKeypoint.new(0.65, 0.85), NumberSequenceKeypoint.new(1, 0),
-	}) }, garisLingkar), 3)
-	local foto = kotak(profil, 74, 58, 84, 84, KARTU, 42, 4)
-	if CREATOR_USERID > 0 then
-		fotoAvatar(foto, CREATOR_USERID, 42)
-	else
-		tulisan(foto, string.sub(NAMA_CREATOR, 1, 1), 0, 0, 84, 84, 36, PUTIH, Enum.Font.GothamBlack, TENGAH)
+	-- kartu gelap bergaris tipis
+	local function panelKartu(induk, x, y, w, h, r)
+		local k = kotak(induk, x, y, w, h, DALAM, r)
+		tepi(k, TEPI, 1)
+		return k
 	end
 
-	ikutTema(tulisan(profil, NAMA_CREATOR, 8, 160, 216, 28, 22, PUTIH, Enum.Font.Michroma, TENGAH), "TextColor3")
-	tulisan(profil, "Creator & Developer", 8, 190, 216, 16, 12, REDUP, nil, TENGAH)
-	local lencana = kotak(profil, 64, 214, 104, 26, KARTU, 13)
-	ikutTema(tepi(lencana, PUTIH, 1), "Color")
-	tulisan(lencana, NAMA_PANEL .. "  •  " .. VERSI, 0, 0, 104, 26, 12, TEKS, Enum.Font.GothamBlack, TENGAH)
+	---------------- PROFIL (kiri)
+	local profil = panelKartu(hal, 16, 0, 232, 356, 18)
+
+	local banner = kotak(profil, 6, 6, 220, 84, PUTIH, 14)
+	chrome(banner)
+	local pil = kotak(banner, 154, 8, 58, 20, HITAM, 10)
+	pil.BackgroundTransparency = 0.3
+	tulisan(pil, VERSI, 0, 0, 58, 20, 11, PUTIH, Enum.Font.GothamBold, TENGAH)
+
+	-- foto avatar + cincin berputar
+	kotak(profil, 68, 42, 96, 96, DALAM, 48, 2)
+	local lingkar = kotak(profil, 73, 47, 86, 86, nil, 43, 3)
+	local garis = tepi(lingkar, PUTIH, 2.5)
+	ikutTema(garis, "Color")
+	putar(buat("UIGradient", { Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.5, 0.9),
+		NumberSequenceKeypoint.new(1, 0),
+	}) }, garis), 3)
+	local foto = kotak(profil, 77, 51, 78, 78, KARTU, 39, 4)
+	if CREATOR_USERID > 0 then
+		fotoAvatar(foto, CREATOR_USERID, 39)
+	else
+		tulisan(foto, string.sub(NAMA_CREATOR, 1, 1), 0, 0, 78, 78, 32, PUTIH, Enum.Font.GothamBlack, TENGAH)
+	end
+	local titik = kotak(profil, 137, 111, 18, 18, DALAM, 9, 5)
+	kotak(titik, 3, 3, 12, 12, HIJAU, 6)
+
+	ikutTema(tulisan(profil, NAMA_CREATOR, 8, 142, 216, 26, 20, PUTIH, Enum.Font.Michroma, TENGAH), "TextColor3")
+	tulisan(profil, "Creator & Developer", 8, 169, 216, 16, 12, REDUP, nil, TENGAH)
+
+	for i, isi in ipairs({ "SCRIPT", "UI DESIGN", "VISUAL" }) do
+		local chip = kotak(profil, 14 + (i - 1) * 70, 194, 64, 22, KARTU, 11)
+		tepi(chip, TEPI, 1)
+		tulisan(chip, isi, 0, 0, 64, 22, 9, TEKS, Enum.Font.GothamBlack, TENGAH)
+	end
 
 	local function barisInfo(y, nama, isiTeks)
-		local k = kotak(profil, 12, y, 208, 42, KARTU, 12)
-		tulisan(k, nama, 12, 0, 90, 42, 11, REDUP)
-		local nilai = tulisan(k, isiTeks, 96, 0, 100, 42, 12, TEKS, Enum.Font.GothamBold, Enum.TextXAlignment.Right)
+		local k = kotak(profil, 10, y, 212, 48, KARTU, 12)
+		ikutTema(kotak(k, 12, 21, 6, 6, PUTIH, 3), "BackgroundColor3")
+		tulisan(k, nama, 28, 0, 90, 48, 11, REDUP)
+		local nilai = tulisan(k, isiTeks, 100, 0, 100, 48, 12, TEKS, Enum.Font.GothamBold, Enum.TextXAlignment.Right)
 		nilai.TextTruncate = Enum.TextTruncate.AtEnd
-		return nilai
 	end
-	local ok, executor = pcall(function() return identifyexecutor() end)
-	barisInfo(254, "Executor", ok and type(executor) == "string" and executor or "-")
-	local lama = barisInfo(302, "Lama dipakai", "00:00")
-	local mulai = os.clock()
-	sambung(RunService.Heartbeat, function()
-		if not (panel.Visible and tabAktif == 4) then return end
-		local d = math.floor(os.clock() - mulai)
-		lama.Text = string.format("%02d:%02d", d // 60, d % 60)
-	end)
+	barisInfo(236, "Executor", EXECUTOR_CREATOR) -- executor yang dipakai creator, bukan punya player
+	barisInfo(292, "Panel", NAMA_PANEL .. "  •  " .. VERSI)
 
-	---------------- kartu Discord (kanan)
-	local dc = kotak(halaman[4], 260, 0, 464, 356, DALAM, 18)
-	tepi(dc, TEPI, 1)
+	---------------- BANNER DISCORD (kanan atas)
+	local hero = kotak(hal, 260, 0, 464, 282, PUTIH, 18)
+	buat("UIGradient", { Rotation = 35, Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, BLURPLE),
+		ColorSequenceKeypoint.new(0.55, KARTU),
+		ColorSequenceKeypoint.new(1, DALAM),
+	}) }, hero)
+	tepi(hero, PUTIH, 1, 0.86)
+	-- hiasan bulatan samar
+	kotak(hero, 342, 14, 108, 108, PUTIH, 54).BackgroundTransparency = 0.94
+	kotak(hero, 366, 38, 60, 60, PUTIH, 30).BackgroundTransparency = 0.93
 
-	local hero = kotak(dc, 8, 8, 448, 112, PUTIH, 14)
-	buat("UIGradient", { Rotation = 20, Color = ColorSequence.new(BLURPLE, KARTU) }, hero)
-	-- hiasan bulatan samar di pojok
-	kotak(hero, 356, 12, 72, 72, PUTIH, 36).BackgroundTransparency = 0.9
-	kotak(hero, 316, 62, 36, 36, PUTIH, 18).BackgroundTransparency = 0.92
-	local slot = kotak(hero, 16, 28, 56, 56, DALAM, 16, 2)
+	local slot = kotak(hero, 20, 24, 54, 54, PUTIH, 16, 2)
 	if IKON_DISCORD > 0 then
-		local gambar = buat("ImageLabel", { Size = UDim2.fromScale(0.75, 0.75), Position = UDim2.fromScale(0.125, 0.125),
-			BackgroundTransparency = 1, Image = url(IKON_DISCORD), ScaleType = Enum.ScaleType.Fit }, slot)
-		gambar.ZIndex = 2
-	else
-		tulisan(slot, "DC", 0, 0, 56, 56, 18, TEKS, Enum.Font.GothamBlack, TENGAH)
+		buat("ImageLabel", { Size = UDim2.fromScale(0.74, 0.74), Position = UDim2.fromScale(0.13, 0.13),
+			BackgroundTransparency = 1, Image = url(IKON_DISCORD), ScaleType = Enum.ScaleType.Fit, ZIndex = 2 }, slot)
+	else -- ikon digambar dari Frame, tidak butuh asset
+		kotak(slot, 11, 15, 32, 22, BLURPLE, 10)
+		kotak(slot, 13, 31, 9, 9, BLURPLE, 4)
+		kotak(slot, 32, 31, 9, 9, BLURPLE, 4)
+		kotak(slot, 18, 22, 6, 8, PUTIH, 3, 2)
+		kotak(slot, 30, 22, 6, 8, PUTIH, 3, 2)
 	end
-	tulisan(hero, "Join Discord Community", 86, 34, 290, 24, 19, PUTIH, Enum.Font.GothamBlack)
-	tulisan(hero, "Undangan dari " .. NAMA_CREATOR, 86, 62, 290, 16, 12, PUTIH)
 
-	-- karakter chat yang memakan teks
-	local arena = kotak(dc, 8, 130, 448, 72, KARTU, 14)
-	arena.ClipsDescendants = true
-	local klip = kotak(arena, 56, 0, 392, 72)
-	klip.ClipsDescendants = true
-	local makanan = tulisan(klip, "join discord community", 392, 0, 280, 72, 18, PUTIH, Enum.Font.GothamBlack)
-	ulang(makanan, 4.5, { Position = UDim2.fromOffset(-280, 0) }, false, 0, Enum.EasingStyle.Linear)
+	tulisan(hero, "COMMUNITY", 88, 28, 240, 14, 10, PUTIH, Enum.Font.GothamBlack).TextTransparency = 0.3
+	tulisan(hero, "Join Discord Community", 88, 46, 340, 26, 20, PUTIH, Enum.Font.GothamBlack)
 
-	local atas = kotak(arena, 10, 12, 54, 24, BLURPLE, 12, 3)
-	kotak(atas, 24, 6, 9, 9, PUTIH, 5)
-	kotak(atas, 30, 23, 7, 6, PUTIH)
-	kotak(atas, 43, 23, 7, 6, PUTIH)
-	local bawah = kotak(arena, 10, 36, 54, 20, BLURPLE, 10, 3)
-	ulang(atas, 0.25, { Position = UDim2.fromOffset(10, 5), Rotation = -12 }, true)
-	ulang(bawah, 0.25, { Position = UDim2.fromOffset(10, 43), Rotation = 12 }, true)
+	local ket = tulisan(hero, "Info update script, request fitur, dan bantuan kalau ada error. Semua kumpul di satu tempat.",
+		20, 106, 410, 40, 14, PUTIH)
+	ket.TextWrapped = true
+	ket.TextTransparency = 0.12
+	ket.TextYAlignment = Enum.TextYAlignment.Top
 
-	-- link bisa diblok manual kalau executor tidak punya clipboard
-	tulisan(dc, "LINK UNDANGAN", 16, 214, 200, 16, 10, REDUP, Enum.Font.GothamBlack)
-	local wadahLink = kotak(dc, 8, 234, 448, 40, KARTU, 12)
-	tepi(wadahLink, TEPI, 1)
-	buat("TextBox", { Position = UDim2.fromOffset(12, 0), Size = UDim2.fromOffset(424, 40),
-		BackgroundTransparency = 1, Text = LINK_DISCORD, TextEditable = false, ClearTextOnFocus = false,
-		TextSize = 13, TextColor3 = TEKS, Font = Enum.Font.GothamMedium, ZIndex = 2 }, wadahLink)
+	local salinBtn = tombol(hero, 20, 176, 424, 52, "Salin link Discord", PUTIH, 14)
+	salinBtn.TextColor3 = HITAM
 
-	local salinBtn = tombol(dc, 8, 290, 448, 54, "Salin link Discord", BLURPLE, 16)
-	salinBtn.TextColor3 = PUTIH
+	local hidup = kotak(hero, 24, 251, 8, 8, HIJAU, 4)
+	ulang(hidup, 0.9, { BackgroundTransparency = 0.7 }, true)
+	tulisan(hero, "Undangan dari " .. NAMA_CREATOR, 40, 246, 300, 18, 12, PUTIH).TextTransparency = 0.15
+
+	local nomorSalin = 0
 	salinBtn.Activated:Connect(function()
 		local salin = setclipboard or toclipboard
-		if salin and pcall(salin, LINK_DISCORD) then
-			salinBtn.Text = "Tersalin!"
-			notif("Link Discord tersalin!")
-			task.delay(2, function()
-				if salinBtn.Parent then salinBtn.Text = "Salin link Discord" end
-			end)
-		else
-			notif("Salin manual linknya ya")
-		end
+		local berhasil = salin and pcall(salin, LINK_DISCORD)
+		nomorSalin = nomorSalin + 1
+		local nomor = nomorSalin
+		salinBtn.Text = berhasil and "Tersalin!" or LINK_DISCORD
+		notif(berhasil and "Link Discord tersalin!" or "Ketik manual link di tombol ya")
+		task.delay(berhasil and 2 or 10, function()
+			if nomor == nomorSalin and salinBtn.Parent then salinBtn.Text = "Salin link Discord" end
+		end)
 	end)
-end
+
+	---------------- 3 KOTAK INFO (kanan bawah), teksnya bebas diganti
+	local INFO = {
+		{ 260, 149, "Update", "Versi terbaru" },
+		{ 417, 150, "Request", "Usul fitur baru" },
+		{ 575, 149, "Support", "Lapor bug / error" },
+	}
+	local klik = {} -- area klik tak terlihat di atas tiap kotak
+	for i, v in ipairs(INFO) do
+		local k = panelKartu(hal, v[1], 290, v[2], 66, 14)
+		ikutTema(kotak(k, 14, 12, 22, 3, PUTIH, 2), "BackgroundColor3")
+		tulisan(k, v[3], 14, 22, v[2] - 20, 18, 13, TEKS, Enum.Font.GothamBlack)
+		tulisan(k, v[4], 14, 42, v[2] - 20, 14, 11, REDUP)
+		klik[i] = buat("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
+			Text = "", ZIndex = 5 }, k)
+	end
+
+	---------------- PANEL POP-UP (Update / Request / Support)
+	local popup = {}
+	local function tutupSemua()
+		for _, p in ipairs(popup) do p.Visible = false end
+	end
+	local function buatPopup(judul)
+		-- latar gelap ini juga menahan klik ke tombol di belakangnya
+		local latar = buat("TextButton", { Position = UDim2.fromOffset(16, 0), Size = UDim2.fromOffset(708, 356),
+			BackgroundColor3 = HITAM, BackgroundTransparency = 0.25, BorderSizePixel = 0, Text = "",
+			AutoButtonColor = false, Visible = false, ZIndex = 20 }, hal)
+		bulat(latar, 18)
+		local k = panelKartu(latar, 134, 18, 440, 320, 18)
+		tulisan(k, judul, 20, 14, 340, 26, 16, TEKS, Enum.Font.GothamBlack)
+		ikutTema(kotak(k, 20, 46, 28, 3, PUTIH, 2), "BackgroundColor3")
+		local tutup = tombol(k, 392, 12, 32, 32, "X", KARTU, 10)
+		tutup.Activated:Connect(tutupSemua)
+		table.insert(popup, latar)
+		return latar, k
+	end
+
+	-- UPDATE: daftar isinya diatur di DAFTAR_UPDATE (bagian PENGATURAN)
+	do
+		local latar, k = buatPopup("Update terakhir  •  " .. VERSI)
+		local daftar = buat("ScrollingFrame", { Position = UDim2.fromOffset(16, 60), Size = UDim2.fromOffset(408, 244),
+			BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 4, ZIndex = 2,
+			CanvasSize = UDim2.fromOffset(0, 0), AutomaticCanvasSize = Enum.AutomaticSize.Y,
+			ScrollingDirection = Enum.ScrollingDirection.Y }, k)
+		buat("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, daftar)
+		for i, isi in ipairs(DAFTAR_UPDATE) do
+			local baris = kotak(daftar, 0, 0, 398, 44, KARTU, 10)
+			baris.LayoutOrder = i
+			ikutTema(kotak(baris, 12, 19, 6, 6, PUTIH, 3), "BackgroundColor3")
+			local t = tulisan(baris, isi, 28, 0, 360, 44, 12, TEKS)
+			t.TextWrapped = true
+		end
+		klik[1].Activated:Connect(function() tutupSemua() latar.Visible = true end)
+	end
+
+	-- REQUEST & SUPPORT: pesan player dikirim ke Discord lewat webhook
+	local function kirimLaporan(jenis, pesan)
+		local minta = (syn and syn.request) or (http and http.request) or http_request or request
+		if not minta then return false, "Executor lu belum support kirim pesan" end
+		if URL_LAPOR == "" then return false, "Server laporan belum diisi creator" end
+		local Http = game:GetService("HttpService")
+		local ok, hasil = pcall(function()
+			return minta({
+				Url = URL_LAPOR,
+				Method = "POST",
+				Headers = { ["Content-Type"] = "application/json" },
+				Body = Http:JSONEncode({
+					jenis = jenis,
+					userId = player.UserId,
+					username = player.Name,
+					displayName = player.DisplayName,
+					pesan = pesan,
+					executor = tostring(identifyexecutor and identifyexecutor() or "-"),
+					placeId = tostring(game.PlaceId),
+					versi = VERSI,
+				}),
+			})
+		end)
+		local kode = ok and type(hasil) == "table" and (hasil.StatusCode or hasil.status_code)
+		if kode == 200 then return true end
+		local terbaca, isi = pcall(function() return Http:JSONDecode(hasil.Body) end)
+		if terbaca and type(isi) == "table" and type(isi.pesan) == "string" then return false, isi.pesan end
+		return false, "Gagal terkirim, coba lagi nanti"
+	end
+
+	local function buatForm(tombolBuka, judul, contoh, jenis)
+		local latar, k = buatPopup(judul)
+		local input = buat("TextBox", { Position = UDim2.fromOffset(20, 62), Size = UDim2.fromOffset(400, 150),
+			BackgroundColor3 = KARTU, BorderSizePixel = 0, Text = "", PlaceholderText = contoh,
+			PlaceholderColor3 = REDUP, TextColor3 = TEKS, TextSize = 13, Font = Enum.Font.GothamMedium,
+			TextWrapped = true, MultiLine = true, ClearTextOnFocus = false,
+			TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 2 }, k)
+		bulat(input, 12)
+		tepi(input, TEPI, 1)
+		buat("UIPadding", { PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 10),
+			PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12) }, input)
+		tulisan(k, "Nama, avatar & executor lu ikut terkirim", 20, 220, 320, 16, 10, REDUP)
+		local hitung = tulisan(k, "0/500", 340, 220, 80, 16, 10, REDUP, nil, Enum.TextXAlignment.Right)
+		input:GetPropertyChangedSignal("Text"):Connect(function()
+			local n = utf8.len(input.Text) or #input.Text
+			if n > 500 then
+				input.Text = string.sub(input.Text, 1, (utf8.offset(input.Text, 501) or 501) - 1)
+				return
+			end
+			hitung.Text = n .. "/500"
+		end)
+
+		local kirimBtn = tombol(k, 20, 250, 400, 48, "Kirim ke Discord", BLURPLE, 14)
+		kirimBtn.TextColor3 = PUTIH
+		local sedang = false
+		kirimBtn.Activated:Connect(function()
+			if sedang then return end
+			local pesan = string.match(input.Text, "^%s*(.-)%s*$")
+			if #pesan < 10 then notif("Tulis minimal 10 huruf ya") return end
+			-- jeda 60 detik, tetap berlaku walaupun script di-execute ulang
+			local sisa = 60 - (os.time() - (env.BY1_LaporTerakhir or 0))
+			if sisa > 0 then notif("Tunggu " .. sisa .. " detik lagi") return end
+			sedang = true
+			kirimBtn.Text = "Mengirim..."
+			local ok, galat = kirimLaporan(jenis, pesan)
+			sedang = false
+			if not kirimBtn.Parent then return end
+			kirimBtn.Text = "Kirim ke Discord"
+			if ok then
+				env.BY1_LaporTerakhir = os.time()
+				input.Text = ""
+				tutupSemua()
+				notif("Terkirim, makasih!")
+			else
+				notif(galat)
+			end
+		end)
+		tombolBuka.Activated:Connect(function() tutupSemua() latar.Visible = true end)
+	end
+
+	buatForm(klik[2], "Usul fitur baru", "Tulis fitur yang lu pengen...", "request")
+	buatForm(klik[3], "Lapor bug / error", "Fitur apa yang error, dan kejadiannya gimana?", "support")
+end)()
 
 ---------------------------------------------------------------- PREVIEW AVATAR ASLI
 do
