@@ -45,7 +45,7 @@ local LINK_DISCORD = "https://discord.gg/MPExPjvFYa"
 local IKON_DISCORD = 0 -- isi ID asset gambar ikon Discord (angka saja)
 local EXECUTOR_CREATOR = "Solara" -- tampil di tab Creator
 local URL_LAPOR = "https://withered-shape-9bf4.biverr.workers.dev/" -- tempel alamat Cloudflare Worker (bukan URL webhook Discord)
-local DAFTAR_UPDATE = { -- isi panel Update, paling baru taruh paling atas
+local DAFTAR_UPDATE = { -- cadangan saja; yang tampil diambil dari worker.js
 	"Tampilan tab Creator baru",
 	"Panel Update, Request, dan Support",
 }
@@ -7270,6 +7270,20 @@ end)()
 		tulisan(k, v[4], 14, 42, v[2] - 20, 14, 11, REDUP)
 		klik[i] = buat("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
 			Text = "", ZIndex = 5 }, k)
+
+		-- penanda bisa dipencet: label BUKA + garis menyala saat disorot
+		local buka = tulisan(k, "BUKA  ›", v[2] - 66, 8, 52, 12, 10, PUTIH, Enum.Font.GothamBlack,
+			Enum.TextXAlignment.Right)
+		ikutTema(buka, "TextColor3")
+		local garisKotak = k:FindFirstChildOfClass("UIStroke")
+		klik[i].MouseEnter:Connect(function()
+			halus(garisKotak, { Color = TEMA.aksen })
+			halus(buka, { Position = UDim2.fromOffset(v[2] - 62, 8) })
+		end)
+		klik[i].MouseLeave:Connect(function()
+			halus(garisKotak, { Color = TEPI })
+			halus(buka, { Position = UDim2.fromOffset(v[2] - 66, 8) })
+		end)
 	end
 
 	---------------- PANEL POP-UP (Update / Request / Support)
@@ -7284,30 +7298,54 @@ end)()
 			AutoButtonColor = false, Visible = false, ZIndex = 20 }, hal)
 		bulat(latar, 18)
 		local k = panelKartu(latar, 134, 18, 440, 320, 18)
-		tulisan(k, judul, 20, 14, 340, 26, 16, TEKS, Enum.Font.GothamBlack)
+		local label = tulisan(k, judul, 20, 14, 340, 26, 16, TEKS, Enum.Font.GothamBlack)
 		ikutTema(kotak(k, 20, 46, 28, 3, PUTIH, 2), "BackgroundColor3")
 		local tutup = tombol(k, 392, 12, 32, 32, "X", KARTU, 10)
 		tutup.Activated:Connect(tutupSemua)
 		table.insert(popup, latar)
-		return latar, k
+		return latar, k, label
 	end
 
-	-- UPDATE: daftar isinya diatur di DAFTAR_UPDATE (bagian PENGATURAN)
+	-- UPDATE: isinya diambil dari Worker setiap panel dibuka
 	do
-		local latar, k = buatPopup("Update terakhir  •  " .. VERSI)
+		local latar, k, label = buatPopup("Update terakhir  •  " .. VERSI)
 		local daftar = buat("ScrollingFrame", { Position = UDim2.fromOffset(16, 60), Size = UDim2.fromOffset(408, 244),
 			BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 4, ZIndex = 2,
 			CanvasSize = UDim2.fromOffset(0, 0), AutomaticCanvasSize = Enum.AutomaticSize.Y,
 			ScrollingDirection = Enum.ScrollingDirection.Y }, k)
 		buat("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, daftar)
-		for i, isi in ipairs(DAFTAR_UPDATE) do
-			local baris = kotak(daftar, 0, 0, 398, 44, KARTU, 10)
-			baris.LayoutOrder = i
-			ikutTema(kotak(baris, 12, 19, 6, 6, PUTIH, 3), "BackgroundColor3")
-			local t = tulisan(baris, isi, 28, 0, 360, 44, 12, TEKS)
-			t.TextWrapped = true
+		local barisAda = {}
+		local function isiDaftar(isian)
+			for _, b in ipairs(barisAda) do b:Destroy() end
+			table.clear(barisAda)
+			for i, isi in ipairs(isian) do
+				local baris = kotak(daftar, 0, 0, 398, 44, KARTU, 10)
+				baris.LayoutOrder = i
+				kotak(baris, 12, 19, 6, 6, TEMA.aksen, 3)
+				local tl = tulisan(baris, tostring(isi), 28, 0, 360, 44, 12, TEKS)
+				tl.TextWrapped = true
+				table.insert(barisAda, baris)
+			end
 		end
-		klik[1].Activated:Connect(function() tutupSemua() latar.Visible = true end)
+		isiDaftar(DAFTAR_UPDATE)
+
+		local function ambilUpdate()
+			if URL_LAPOR == "" then return end
+			local ok, data = pcall(function()
+				local alamat = string.gsub(URL_LAPOR, "/+$", "") .. "/update?t=" .. os.time()
+				return game:GetService("HttpService"):JSONDecode(game:HttpGet(alamat))
+			end)
+			-- kalau gagal, daftar yang lama tetap ditampilkan
+			if ok and type(data) == "table" and type(data.isi) == "table" and latar.Parent then
+				label.Text = "Update terakhir  •  " .. tostring(data.versi or VERSI)
+				isiDaftar(data.isi)
+			end
+		end
+		klik[1].Activated:Connect(function()
+			tutupSemua()
+			latar.Visible = true
+			task.spawn(ambilUpdate)
+		end)
 	end
 
 	-- REQUEST & SUPPORT: pesan player dikirim ke Discord lewat webhook
