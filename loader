@@ -6677,24 +6677,24 @@ end
 		end
 		-- { kunci, nama, min, max, tulisan angka }
 		local DAFTAR = {
-			{ judul = "CUACA" },
+			{ judul = "Cuaca" },
 			{ "hujan", "Hujan", 0, 1.5 }, { "suaraHujan", "Suara hujan", 0, 2 },
 			{ "tetes", "Tetesan di layar", 0, 2 }, { "basah", "Lantai basah", 0, 1.5 },
 			{ "salju", "Salju", 0, 2 }, { "awan", "Awan", 0, 1, posisi },
 			{ "kabut", "Kabut", 0, 0.7, posisi }, { "haze", "Uap udara", 0, 10, posisi },
-			{ judul = "PARTIKEL & LANGIT MALAM" },
+			{ judul = "Partikel" },
 			{ "sakura", "Bunga sakura", 0, 2 }, { "daun", "Daun hijau", 0, 2 }, { "gugur", "Daun gugur", 0, 2 },
 			{ "debu", "Debu cahaya", 0, 2 }, { "kunang", "Kunang-kunang", 0, 3 }, { "butiran", "Bintik cahaya", 0, 2 },
 			{ "aurora", "Aurora", 0, 1.5 }, { "asteroid", "Asteroid (sering)", 0, 3 },
 			{ "api", "Kembang api (sering)", 0, 4 }, { "suaraApi", "Suara kembang api", 0, 2 },
 			{ "bintang", "Bintang", 0, 5000, function(v) return tostring(math.floor(v)) end },
-			{ judul = "CAHAYA & WARNA" },
+			{ judul = "Cahaya" },
 			{ "jam", "Waktu", 0, 24, jamTeks }, { "terang", "Terang", -1.5, 1.5, posisi },
 			{ "jenuh", "Warna", -1, 0.8, posisi }, { "kontras", "Kontras", -0.2, 0.6, posisi },
 			{ "bloom", "Silau (bloom)", 0, 2, posisi }, { "sinar", "Sinar matahari", 0, 0.5, posisi },
 			{ "dof", "Blur latar", 0, 1, posisi }, { "lampu", "Lampu karakter", 0, 2 },
 			{ "cerah", "Kecerahan", -0.25, 0.35, posisi }, { "blur", "Blur layar", 0, 24, posisi },
-			{ judul = "GANTI TAMPILAN" },
+			{ judul = "Tampilan" },
 			{ "langit", "Langit", pilihan = { { "asli", "Bawaan" }, { "realism", "Realism" }, { "cerah", "Cerah" },
 				{ "senja", "Senja" }, { "galaksi", "Galaksi" }, { "sakura", "Sakura" }, { "sinematik", "Sinematik" },
 				{ "abu", "Abu" } } },
@@ -6704,7 +6704,7 @@ end
 		}
 
 		local baris = {}
-		local y = math.ceil(#PRESET / 3) * 98 + 10
+		isi.shader.ZIndex = 5 -- biar pop-up nutup judul & tombol ON di atasnya
 
 		local function ubah(kunci, v)
 			if not aktif.shader then
@@ -6724,16 +6724,31 @@ end
 			return awal[kunci] or ATUR.ambil(kunci)
 		end
 
+		-- pop-up: latar gelap + lembar yang meluncur dari bawah
+		local latar = buat("TextButton", { Position = UDim2.fromOffset(0, -62), Size = UDim2.fromOffset(470, 356),
+			BackgroundColor3 = HITAM, BackgroundTransparency = 1, BorderSizePixel = 0, Text = "",
+			AutoButtonColor = false, ClipsDescendants = true, Visible = false, ZIndex = 10 }, isi.shader)
+		bulat(latar, 18)
+		local lembar = buat("TextButton", { Position = UDim2.fromOffset(0, 356), Size = UDim2.fromOffset(470, 320),
+			BackgroundColor3 = DALAM, BorderSizePixel = 0, Text = "", AutoButtonColor = false }, latar)
+		bulat(lembar, 22)
+		ikutTema(tepi(lembar, TEPI, 1.5, 0.35), "Color")
+		kotak(lembar, 213, 8, 44, 4, REDUP, 2)
+		tulisan(lembar, "Atur Efek", 16, 18, 200, 20, 17, TEKS, Enum.Font.GothamBlack)
+		local namaPreset = tulisan(lembar, "", 16, 39, 280, 14, 11, REDUP)
+		local reset = tombol(lembar, 320, 21, 92, 28, "Reset", KARTU, 14)
+		reset.TextSize = 12
+		local tutup = tombol(lembar, 424, 21, 30, 28, "✕", KARTU, 14)
+
+		local geser, sentuhan, halamanGeser -- slider yang lagi ditarik
 		local function gambarSlider(r)
 			local s = r.data
 			local v = nilaiSekarang(s[1])
 			local porsi = math.clamp((v - s[3]) / (s[4] - s[3]), 0, 1)
 			r.isi.Size = UDim2.new(porsi, 0, 1, 0)
-			r.gagang.Position = UDim2.new(porsi, -10, 0.5, -10)
+			r.gagang.Position = UDim2.new(porsi, -8, 0.5, -8)
 			r.angka.Text = s[5] and s[5](v, { min = s[3], max = s[4] }) or persen(v)
 		end
-
-		local geser, sentuhan -- slider yang lagi ditarik
 		local function pasangNilai(r, v)
 			local s = r.data
 			v = math.floor(math.clamp(v, s[3], s[4]) * 100 + 0.5) / 100
@@ -6749,19 +6764,50 @@ end
 			pasangNilai(r, s[3] + (s[4] - s[3]) * porsi)
 		end
 		local function lepas()
-			geser, sentuhan = nil, nil
-			listShader.ScrollingEnabled = true
+			if halamanGeser then halamanGeser.ScrollingEnabled = true end
+			geser, sentuhan, halamanGeser = nil, nil, nil
+		end
+
+		-- tab kategori (chip)
+		local chip, lembaran, tinggiHal, tabAktif = {}, {}, {}, 1
+		local function catTab()
+			for i, c in ipairs(chip) do
+				lembaran[i].Visible = i == tabAktif
+				isiChrome(c, i == tabAktif, KARTU)
+				c.TextColor3 = i == tabAktif and HITAM or TEKS
+			end
+		end
+
+		local function kartu(nama)
+			local n = #lembaran
+			local k = kotak(lembaran[n], 16, tinggiHal[n], 438, 52, KARTU, 14)
+			tulisan(k, nama, 14, 6, 270, 18, 12, TEKS, Enum.Font.GothamBold)
+			tinggiHal[n] = tinggiHal[n] + 58
+			lembaran[n].CanvasSize = UDim2.fromOffset(0, tinggiHal[n])
+			return k, lembaran[n]
 		end
 
 		for _, s in ipairs(DAFTAR) do
 			if s.judul then
-				ikutTema(tulisan(listShader, s.judul, 16, y + 6, 300, 20, 12, PUTIH, Enum.Font.GothamBlack), "TextColor3")
-				y = y + 28
+				local n = #chip + 1
+				local c = tombol(lembar, 16 + (n - 1) * 111, 62, 105, 28, s.judul, KARTU, 14)
+				c.TextSize = 12
+				chip[n] = c
+				lembaran[n] = buat("ScrollingFrame", { Position = UDim2.fromOffset(0, 98), Size = UDim2.fromOffset(470, 174),
+					BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 3,
+					ScrollingDirection = Enum.ScrollingDirection.Y, CanvasSize = UDim2.fromOffset(0, 0) }, lembar)
+				ikutTema(lembaran[n], "ScrollBarImageColor3")
+				tinggiHal[n] = 0
+				c.Activated:Connect(function()
+					tabAktif = n
+					catTab()
+				end)
 			elseif s.pilihan then
-				tulisan(listShader, s[2], 16, y, 130, 30, 12, TEKS, Enum.Font.GothamBold)
-				local kiri = tombol(listShader, 150, y + 2, 36, 26, "<", KARTU, 9)
-				local teks = tulisan(listShader, "", 190, y, 180, 30, 12, TEKS, Enum.Font.GothamBold, TENGAH)
-				local kanan = tombol(listShader, 374, y + 2, 36, 26, ">", KARTU, 9)
+				local k = kartu(s[2])
+				k.Size = UDim2.fromOffset(438, 52)
+				local kiri = tombol(k, 204, 12, 28, 28, "<", MATI, 14)
+				local teks = tulisan(k, "", 236, 0, 158, 52, 12, TEKS, Enum.Font.GothamBold, TENGAH)
+				local kanan = tombol(k, 398, 12, 28, 28, ">", MATI, 14)
 				local function nomor()
 					local v = ATUR.ambil(s[1])
 					for i, p in ipairs(s.pilihan) do
@@ -6777,25 +6823,25 @@ end
 				end
 				kiri.Activated:Connect(function() pindah(-1) end)
 				kanan.Activated:Connect(function() pindah(1) end)
-				y = y + 34
 			else
-				tulisan(listShader, s[2], 16, y, 130, 36, 12, TEKS, Enum.Font.GothamBold)
-				local kurang = tombol(listShader, 148, y + 5, 26, 26, "-", KARTU, 9)
-				local area = buat("TextButton", { Position = UDim2.fromOffset(176, y), Size = UDim2.fromOffset(198, 36),
-					BackgroundTransparency = 1, Text = "", AutoButtonColor = false, ZIndex = 3 }, listShader)
-				local tambahNilai = tombol(listShader, 376, y + 5, 26, 26, "+", KARTU, 9)
-				local rel = kotak(area, 9, 13, 180, 10, MATI, 5)
-				local isiRel = kotak(rel, 0, 0, 0, 10, PUTIH, 5)
+				local k, hal = kartu(s[2])
+				local angka = tulisan(k, "", 324, 6, 100, 18, 12, PUTIH, Enum.Font.GothamBlack, Enum.TextXAlignment.Right)
+				ikutTema(angka, "TextColor3")
+				local kurang = tombol(k, 10, 26, 22, 20, "-", MATI, 10)
+				local area = buat("TextButton", { Position = UDim2.fromOffset(40, 22), Size = UDim2.fromOffset(358, 28),
+					BackgroundTransparency = 1, Text = "", AutoButtonColor = false, ZIndex = 3 }, k)
+				local lebih = tombol(k, 406, 26, 22, 20, "+", MATI, 10)
+				local rel = kotak(area, 10, 11, 338, 6, MATI, 3)
+				local isiRel = kotak(rel, 0, 0, 0, 6, PUTIH, 3)
 				ikutTema(isiRel, "BackgroundColor3")
-				local r = { data = s, rel = rel, isi = isiRel, gagang = kotak(rel, 0, -5, 20, 20, PUTIH, 10, 3),
-					angka = tulisan(listShader, "", 406, y, 50, 36, 11, TEKS, Enum.Font.GothamBold,
-						Enum.TextXAlignment.Right) }
+				local r = { data = s, rel = rel, isi = isiRel, gagang = kotak(rel, 0, -5, 16, 16, PUTIH, 8, 3),
+					angka = angka }
 				table.insert(baris, function() gambarSlider(r) end)
 				area.InputBegan:Connect(function(input)
 					local jenis = input.UserInputType
 					if jenis == Enum.UserInputType.Touch or jenis == Enum.UserInputType.MouseButton1 then
-						geser, sentuhan = r, input
-						listShader.ScrollingEnabled = false
+						geser, sentuhan, halamanGeser = r, input, hal
+						hal.ScrollingEnabled = false
 						tarik(input.Position.X)
 					end
 				end)
@@ -6803,8 +6849,7 @@ end
 					pasangNilai(r, nilaiSekarang(s[1]) + arah * (s[4] - s[3]) / 20)
 				end
 				kurang.Activated:Connect(function() langkahNilai(-1) end)
-				tambahNilai.Activated:Connect(function() langkahNilai(1) end)
-				y = y + 36
+				lebih.Activated:Connect(function() langkahNilai(1) end)
 			end
 		end
 
@@ -6823,14 +6868,14 @@ end
 			end
 		end)
 
-		local reset = tombol(listShader, 16, y + 10, 214, 34, "Reset preset ini", KARTU, 12)
 		reset.Activated:Connect(function()
 			ATUR.simpan[presetAktif] = nil
 			setShader(true)
 			catUniversal()
 			notif("Setelan balik ke bawaan")
 		end)
-		local kosong = tombol(listShader, 240, y + 10, 214, 34, "Matikan semua efek", KARTU, 12)
+		local kosong = tombol(lembar, 16, 278, 438, 32, "Matikan semua efek", KARTU, 16)
+		kosong.TextSize = 12
 		kosong.Activated:Connect(function()
 			for _, k in ipairs({ "hujan", "tetes", "basah", "salju", "sakura", "daun", "gugur", "debu", "kunang",
 				"butiran", "aurora", "asteroid", "api", "kaca", "blur" }) do
@@ -6840,35 +6885,39 @@ end
 			catUniversal()
 			notif("Semua efek dimatikan")
 		end)
-		listShader.CanvasSize = UDim2.fromOffset(0, y + 54)
-
-		-- tombol tetap di bawah preset: loncat ke slider / balik ke preset
-		local mulaiAtur = math.ceil(#PRESET / 3) * 98 + 10
-		local loncat = tombol(isi.shader, 16, 257, 438, 34, "", KARTU, 12)
-		loncat.TextSize = 12
-		ikutTema(tepi(loncat, TEPI, 2), "Color")
-		local function satuan() -- panel diskala UIScale, posisi scroll ikut skalanya
-			local penuh = listShader.CanvasSize.Y.Offset
-			local asli = listShader.AbsoluteCanvasSize.Y
-			return (penuh > 0 and asli > 0) and asli / penuh or 1
-		end
-		local function lagiAtur()
-			return listShader.CanvasPosition.Y >= (mulaiAtur - 130) * satuan()
-		end
-		local function catLoncat()
-			loncat.Text = lagiAtur() and "▲  BALIK KE PRESET" or "▼  ATUR EFEK (campur & kecil-besarin)"
-		end
-		loncat.Activated:Connect(function()
-			local tujuan = lagiAtur() and 0 or mulaiAtur * satuan()
-			halus(listShader, { CanvasPosition = Vector2.new(0, tujuan) }, 0.35)
-		end)
-		sambung(listShader:GetPropertyChangedSignal("CanvasPosition"), catLoncat)
-		catLoncat()
 
 		function ATUR.cat()
+			local p = PRESET[presetAktif]
+			namaPreset.Text = "Preset: " .. p.nama
 			for _, f in ipairs(baris) do f() end
+			catTab()
 		end
 		ATUR.cat()
+
+		-- tombol tetap di bawah preset buat buka pop-up
+		local buka = false
+		local function bukaPopup(nyala)
+			buka = nyala
+			if nyala then
+				ATUR.cat()
+				latar.Visible = true
+				halus(latar, { BackgroundTransparency = 0.4 }, 0.25)
+				halus(lembar, { Position = UDim2.fromOffset(0, 36) }, 0.4)
+			else
+				lepas()
+				halus(latar, { BackgroundTransparency = 1 }, 0.25)
+				halus(lembar, { Position = UDim2.fromOffset(0, 356) }, 0.3)
+				task.delay(0.3, function()
+					if not buka then latar.Visible = false end
+				end)
+			end
+		end
+		local pembuka = tombol(isi.shader, 16, 257, 438, 34, "ATUR EFEK", KARTU, 17)
+		pembuka.TextSize = 13
+		ikutTema(tepi(pembuka, TEPI, 2), "Color")
+		pembuka.Activated:Connect(function() bukaPopup(true) end)
+		tutup.Activated:Connect(function() bukaPopup(false) end)
+		latar.Activated:Connect(function() bukaPopup(false) end)
 	end)()
 
 	catUniversal = function()
