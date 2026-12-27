@@ -3488,6 +3488,375 @@ end
 		end)
 	end
 
+	------------------------------------------------ FITUR TAMBAHAN (BIVERR)
+	;(function()
+		local Http = game:GetService("HttpService")
+		local Teleport = game:GetService("TeleportService")
+		local VirtualUser = game:GetService("VirtualUser")
+		local Stats = game:GetService("Stats")
+
+		------------------------------------------------ ANTI AFK
+		sambung(player.Idled, function()
+			if not aktif.antiafk then return end
+			pcall(function()
+				VirtualUser:CaptureController()
+				VirtualUser:ClickButton2(Vector2.new())
+			end)
+		end)
+
+		------------------------------------------------ CROSSHAIR
+		local bentuk, besarBidik, warnaBidik = "plus", 8, "hijau"
+		local WARNA_BIDIK = { hijau = Color3.fromRGB(80, 255, 120), merah = Color3.fromRGB(255, 70, 80),
+			putih = Color3.fromRGB(255, 255, 255), ungu = Color3.fromRGB(190, 140, 255) }
+		local bidik = buat("Frame", { Name = "BY1_Crosshair", AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(0, 0),
+			BackgroundTransparency = 1, Visible = false, ZIndex = 5 }, gui)
+		bidik:SetAttribute("Tetap", true) -- jangan ikut dicat ulang waktu ganti tema
+
+		local function gambarBidik()
+			bidik:ClearAllChildren()
+			local warna = WARNA_BIDIK[warnaBidik]
+			local function titik(x, y, w, h, bundar)
+				local f = buat("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x, y),
+					Size = UDim2.fromOffset(w, h), BackgroundColor3 = warna, BorderSizePixel = 0 }, bidik)
+				if bundar then bulat(f, 99) end
+				return f
+			end
+			if bentuk == "plus" then
+				local jauh = 3 + besarBidik / 2
+				titik(-jauh, 0, besarBidik, 2)
+				titik(jauh, 0, besarBidik, 2)
+				titik(0, -jauh, 2, besarBidik)
+				titik(0, jauh, 2, besarBidik)
+			elseif bentuk == "titik" then
+				titik(0, 0, besarBidik / 2 + 1, besarBidik / 2 + 1, true)
+			else
+				local lingkar = titik(0, 0, besarBidik * 2, besarBidik * 2, true)
+				lingkar.BackgroundTransparency = 1
+				tepi(lingkar, warna, 2)
+				titik(0, 0, 3, 3, true)
+			end
+		end
+		gambarBidik()
+
+		------------------------------------------------ SHOW FPS
+		local tempatFps = "atas"
+		local TEMPAT = {
+			atas = { Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 8) },
+			kiri = { Vector2.new(0, 1), UDim2.new(0, 10, 1, -10) },
+			kanan = { Vector2.new(1, 1), UDim2.new(1, -10, 1, -10) },
+		}
+		local labelFps = buat("TextLabel", { Size = UDim2.fromOffset(160, 26), BackgroundColor3 = HITAM,
+			BackgroundTransparency = 0.35, BorderSizePixel = 0, Text = "FPS ...", TextSize = 13,
+			TextColor3 = PUTIH, Font = Enum.Font.GothamBold, Visible = false, ZIndex = 5 }, gui)
+		labelFps:SetAttribute("Tetap", true)
+		bulat(labelFps, 8)
+
+		local function taruhFps()
+			labelFps.AnchorPoint, labelFps.Position = TEMPAT[tempatFps][1], TEMPAT[tempatFps][2]
+		end
+		taruhFps()
+
+		local jumlahFrame, mulaiHitung = 0, os.clock()
+		sambung(RunService.RenderStepped, function()
+			if not aktif.fps then return end
+			jumlahFrame = jumlahFrame + 1
+			local lewat = os.clock() - mulaiHitung
+			if lewat < 0.5 then return end
+			local ok, ping = pcall(function()
+				return Stats.Network.ServerStatsItem["Data Ping"]:GetValue()
+			end)
+			labelFps.Text = "FPS " .. math.floor(jumlahFrame / lewat + 0.5)
+				.. (ok and ("  |  " .. math.floor(ping + 0.5) .. " ms") or "")
+			jumlahFrame, mulaiHitung = 0, os.clock()
+		end)
+
+		------------------------------------------------ FPS BOOST
+		local tingkat = "ringan" -- "ringan" atau "maksimal"
+		local asli = {} -- [obj] = { prop = nilai awal }
+		local giliranBoost = 0
+
+		local function ubah(obj, prop, nilai)
+			local ok, lama = pcall(function() return obj[prop] end)
+			if not ok or lama == nilai then return end
+			if pcall(function() obj[prop] = nilai end) then
+				asli[obj] = asli[obj] or {}
+				if asli[obj][prop] == nil then asli[obj][prop] = lama end
+			end
+		end
+
+		local function ringankan(v)
+			if string.sub(v.Name, 1, 3) == "BY1" or bagianKarakter(v) then return end
+			if v:IsA("ParticleEmitter") or v:IsA("Trail") or v:IsA("Beam") or v:IsA("Smoke")
+				or v:IsA("Fire") or v:IsA("Sparkles") or v:IsA("PostEffect") then
+				ubah(v, "Enabled", false)
+			elseif tingkat == "maksimal" then
+				if v:IsA("BasePart") and not v:IsA("Terrain") then
+					ubah(v, "Material", Enum.Material.SmoothPlastic)
+					ubah(v, "Reflectance", 0)
+					ubah(v, "CastShadow", false)
+				elseif v:IsA("Decal") then
+					ubah(v, "Transparency", 1)
+				end
+			end
+		end
+
+		local function setBoost(nyala)
+			aktif.fpsboost = nyala
+			giliranBoost = giliranBoost + 1
+			local giliran = giliranBoost
+			for obj, props in pairs(asli) do
+				for prop, nilai in pairs(props) do pcall(function() obj[prop] = nilai end) end
+			end
+			table.clear(asli)
+			if not nyala then return end
+
+			ubah(Lighting, "GlobalShadows", false)
+			local tanah = workspace:FindFirstChildOfClass("Terrain")
+			if tanah then
+				ubah(tanah, "WaterWaveSize", 0)
+				ubah(tanah, "WaterReflectance", 0)
+			end
+			task.spawn(function()
+				for _, akar in ipairs({ workspace, Lighting }) do
+					for i, v in ipairs(akar:GetDescendants()) do
+						if giliran ~= giliranBoost then return end
+						ringankan(v)
+						if i % 2000 == 0 then task.wait() end
+					end
+				end
+			end)
+		end
+
+		sambung(workspace.DescendantAdded, function(v)
+			if not aktif.fpsboost then return end
+			task.delay(0.2, function()
+				if aktif.fpsboost and v.Parent then ringankan(v) end
+			end)
+		end)
+
+		------------------------------------------------ ORBIT CAM (muterin karakter sendiri)
+		local lajuOrbit, jarakOrbit, tinggiOrbit = 0.5, 12, 3
+		local orbit = {}
+
+		local function stopOrbit()
+			if not aktif.orbit then return end
+			aktif.orbit = false
+			RunService:UnbindFromRenderStep("BY1_Orbit")
+			local kamera = workspace.CurrentCamera
+			kamera.CameraType = orbit.tipe
+			local _, humanoid = karakterSiap()
+			if humanoid then kamera.CameraSubject = humanoid end
+		end
+
+		local function mulaiOrbit()
+			if not karakterSiap() then notif("Karakter belum siap") return end
+			local kamera = workspace.CurrentCamera
+			orbit.tipe, orbit.sudut = kamera.CameraType, 0
+			kamera.CameraType = Enum.CameraType.Scriptable
+			aktif.orbit = true
+			RunService:BindToRenderStep("BY1_Orbit", Enum.RenderPriority.Camera.Value + 3, function(dt)
+				local _, _, root = karakterSiap()
+				if not root then
+					stopOrbit()
+					catUniversal()
+					return
+				end
+				orbit.sudut = orbit.sudut + dt * lajuOrbit
+				local pusat = root.Position + Vector3.new(0, 1.5, 0)
+				local geser = Vector3.new(math.cos(orbit.sudut) * jarakOrbit, tinggiOrbit,
+					math.sin(orbit.sudut) * jarakOrbit)
+				kamera.CFrame = CFrame.lookAt(pusat + geser, pusat)
+			end)
+		end
+
+		-- respawn & spectate ikut mematikan orbit
+		local stopFreecam = stopBebas
+		stopBebas = function()
+			stopFreecam()
+			stopOrbit()
+		end
+
+		------------------------------------------------ SERVER HOP & PING HOP
+		local lagiCari = false
+
+		local function pindah(pingKecil)
+			if lagiCari then return end
+			lagiCari = true
+			notif("Nyari server...")
+			task.spawn(function()
+				local alamat = "https://games.roblox.com/v1/games/" .. game.PlaceId
+					.. "/servers/Public?sortOrder=Desc&excludeFullGames=true&limit=100"
+				local ok, data = pcall(function() return Http:JSONDecode(game:HttpGet(alamat)) end)
+				local calon = {}
+				if ok and type(data) == "table" and type(data.data) == "table" then
+					for _, s in ipairs(data.data) do
+						if s.id ~= game.JobId and (s.playing or 0) < (s.maxPlayers or 0)
+							and (not pingKecil or type(s.ping) == "number") then
+							table.insert(calon, s)
+						end
+					end
+				end
+				if #calon == 0 then
+					notif((ok and data.data) and "Gak ada server yang cocok" or "Gagal ambil daftar server")
+				else
+					if pingKecil then table.sort(calon, function(a, b) return a.ping < b.ping end) end
+					local s = calon[pingKecil and 1 or math.random(#calon)]
+					notif("Pindah server" .. (s.ping and (", ping server " .. s.ping .. " ms") or ""))
+					if not pcall(function() Teleport:TeleportToPlaceInstance(game.PlaceId, s.id, player) end) then
+						notif("Teleport gagal")
+					end
+				end
+				task.wait(3)
+				lagiCari = false
+			end)
+		end
+
+		------------------------------------------------ DAFTARKAN KE MENU
+		local sebelum = #FITUR
+		for _, f in ipairs({
+			{ kunci = "antiafk", judul = "Anti AFK", jenis = "ALAT", ket = "Gak kena kick diam",
+				info = "Nahan kick karena diam 20 menit." },
+			{ kunci = "crosshair", judul = "Crosshair", jenis = "VISUAL", ket = "Bidikan tengah layar",
+				info = "Cuma di layar lu." },
+			{ kunci = "fps", judul = "Show FPS", jenis = "VISUAL", ket = "FPS & ping",
+				info = "Cuma di layar lu." },
+			{ kunci = "fpsboost", judul = "FPS Boost", jenis = "VISUAL", ket = "Grafik lebih enteng",
+				info = "Matikan efek & bayangan. Balik normal kalau di-OFF." },
+			{ kunci = "joinlog", judul = "Join Logs", jenis = "ALAT", ket = "Siapa masuk & keluar",
+				info = "ON = muncul notif. Riwayat dicatat sejak execute." },
+			{ kunci = "orbit", judul = "Orbit Cam", jenis = "VISUAL", ket = "Kamera muterin lu",
+				info = "Cocok buat rekam video." },
+			{ kunci = "serverhop", judul = "Server Hop", jenis = "ALAT", ket = "Pindah server acak",
+				info = "Pindah ke server publik lain.", tanpaSaklar = true },
+			{ kunci = "pinghop", judul = "Ping Hop", jenis = "ALAT", ket = "Cari ping kecil",
+				info = "Pakai data ping server, ping lu bisa beda.", tanpaSaklar = true },
+		}) do
+			table.insert(FITUR, f)
+		end
+
+		setFitur.antiafk = function(nyala) aktif.antiafk = nyala end
+		setFitur.crosshair = function(nyala)
+			aktif.crosshair = nyala
+			bidik.Visible = nyala
+		end
+		setFitur.fps = function(nyala)
+			aktif.fps = nyala
+			labelFps.Visible = nyala
+			jumlahFrame, mulaiHitung = 0, os.clock()
+		end
+		setFitur.fpsboost = setBoost
+		setFitur.joinlog = function(nyala) aktif.joinlog = nyala end
+		setFitur.orbit = function(nyala)
+			if nyala then mulaiOrbit() else stopOrbit() end
+		end
+
+		-- yang saling ganggu dimatikan otomatis
+		BENTROK.fpsboost = { "shader" }
+		BENTROK.shader = { "fpsboost" }
+		BENTROK.orbit = { "freecam", "spectate" }
+		table.insert(BENTROK.freecam, "orbit")
+		table.insert(BENTROK.spectate, "orbit")
+
+		for i = sebelum + 1, #FITUR do
+			local f = FITUR[i]
+			aktif[f.kunci] = false
+			local b = tombol(listFitur, 6, 2 + (i - 1) * 66, 220, 60, "", KARTU, 14)
+			local garis = tepi(b, TEPI, 2)
+			tulisan(b, f.judul, 12, 9, 148, 20, 14, TEKS, Enum.Font.GothamBlack)
+			local jenis = kotak(b, 12, 35, 50, 16, MATI, 8, 2)
+			tulisan(jenis, f.jenis, 0, 0, 50, 16, 9, TEKS, Enum.Font.GothamBlack, TENGAH)
+			tulisan(b, f.ket, 69, 35, 148, 16, 10, REDUP)
+			local saklar, knob
+			if not f.tanpaSaklar then
+				saklar = tombol(b, 166, 9, 42, 22, "", MATI, 11)
+				knob = kotak(saklar, 3, 3, 16, 16, REDUP, 8, 3)
+				saklar.Activated:Connect(function() alih(f.kunci) end)
+			end
+			b.Activated:Connect(function()
+				dipilih = f.kunci
+				catUniversal()
+			end)
+			table.insert(kartuU, { f = f, garis = garis, saklar = saklar, knob = knob })
+			isi[f.kunci] = kotak(kanan, 0, 62, 470, 294)
+		end
+		listFitur.CanvasSize = UDim2.fromOffset(0, #FITUR * 66)
+
+		------------------------------------------------ PANEL KANAN
+		tulisan(isi.antiafk, "Cukup nyalakan saklarnya.", 16, 0, 438, 18, 12, REDUP)
+
+		pilihan(isi.crosshair, 0, "Bentuk", { { "Plus", "plus" }, { "Titik", "titik" }, { "Bulat", "bulat" } },
+			function() return bentuk end, function(v) bentuk = v gambarBidik() end)
+		pilihan(isi.crosshair, 72, "Ukuran", { { "Kecil", 5 }, { "Sedang", 8 }, { "Besar", 14 } },
+			function() return besarBidik end, function(v) besarBidik = v gambarBidik() end)
+		pilihan(isi.crosshair, 144, "Warna", { { "Hijau", "hijau" }, { "Merah", "merah" },
+			{ "Putih", "putih" }, { "Ungu", "ungu" } },
+			function() return warnaBidik end, function(v) warnaBidik = v gambarBidik() end)
+
+		pilihan(isi.fps, 0, "Posisi", { { "Atas tengah", "atas" }, { "Kiri bawah", "kiri" },
+			{ "Kanan bawah", "kanan" } },
+			function() return tempatFps end, function(v) tempatFps = v taruhFps() end)
+
+		pilihan(isi.fpsboost, 0, "Tingkat", { { "Ringan", "ringan" }, { "Maksimal", "maksimal" } },
+			function() return tingkat end,
+			function(v)
+				tingkat = v
+				if aktif.fpsboost then setBoost(true) end
+			end)
+
+		pilihan(isi.orbit, 0, "Kecepatan", { { "Pelan", 0.25 }, { "Sedang", 0.5 }, { "Cepat", 1.2 } },
+			function() return lajuOrbit end, function(v) lajuOrbit = v end)
+		pilihan(isi.orbit, 72, "Jarak", { { "Dekat", 7 }, { "Sedang", 12 }, { "Jauh", 22 } },
+			function() return jarakOrbit end, function(v) jarakOrbit = v end)
+		pilihan(isi.orbit, 144, "Tinggi", { { "Rendah", 0 }, { "Sedang", 3 }, { "Atas", 9 } },
+			function() return tinggiOrbit end, function(v) tinggiOrbit = v end)
+
+		aksiBesar(isi.serverhop, 0, "Pindah ke server lain", function() pindah(false) end)
+		aksiBesar(isi.pinghop, 0, "Cari server ping terkecil", function() pindah(true) end)
+
+		------------------------------------------------ JOIN LOGS
+		local riwayat = {}
+		local listLog = buat("ScrollingFrame", { Position = UDim2.fromOffset(16, 0),
+			Size = UDim2.fromOffset(438, 232), BackgroundTransparency = 1, BorderSizePixel = 0,
+			ScrollBarThickness = 4, ScrollingDirection = Enum.ScrollingDirection.Y,
+			CanvasSize = UDim2.fromOffset(0, 0) }, isi.joinlog)
+
+		local function susunLog()
+			listLog:ClearAllChildren()
+			for i, teks in ipairs(riwayat) do
+				local f = kotak(listLog, 2, (i - 1) * 32, 430, 28, KARTU, 8)
+				tulisan(f, teks, 10, 0, 410, 28, 12, TEKS).TextTruncate = Enum.TextTruncate.AtEnd
+			end
+			listLog.CanvasSize = UDim2.fromOffset(0, #riwayat * 32)
+		end
+
+		local function catatLog(p, kata)
+			local siapa = p.DisplayName .. " (@" .. p.Name .. ")"
+			table.insert(riwayat, 1, os.date("%H:%M:%S") .. "  " .. kata .. ": " .. siapa) -- terbaru di atas
+			if #riwayat > 60 then table.remove(riwayat) end
+			susunLog()
+			if aktif.joinlog then notif(p.DisplayName .. " " .. string.lower(kata)) end
+		end
+		sambung(Players.PlayerAdded, function(p) catatLog(p, "Masuk") end)
+		sambung(Players.PlayerRemoving, function(p) catatLog(p, "Keluar") end)
+
+		aksiBesar(isi.joinlog, 244, "Salin riwayat", function()
+			local salin = setclipboard or toclipboard
+			if salin and pcall(salin, table.concat(riwayat, "\n")) then
+				notif("Riwayat tersalin")
+			else
+				notif("Gak ada clipboard")
+			end
+		end)
+
+		------------------------------------------------ BERSIH-BERSIH (tombol X / execute ulang)
+		env.BY1_BersihTambahan = function()
+			stopOrbit()
+			if aktif.fpsboost then setBoost(false) end
+			env.BY1_BersihTambahan = nil
+		end
+	end)()
+
 	-- preset shader
 	for i, p in ipairs(PRESET) do
 		local b = tombol(isi.shader, 16 + ((i - 1) % 3) * 149, math.floor((i - 1) / 3) * 98, 140, 90, "", KARTU, 14)
@@ -4198,6 +4567,7 @@ local function unload()
 	bersihAks()
 	bersihEmote()
 	bersihBaju()
+	if env.BY1_BersihTambahan then env.BY1_BersihTambahan() end
 	if env.BY1_BersihUniversal then env.BY1_BersihUniversal() end
 	RunService:UnbindFromRenderStep("BY1_Evade")
 	for rig, c in pairs(catatan) do
