@@ -2656,124 +2656,341 @@ end
 		if player.Character == char then terapkanAnim() end
 	end)
 
-	------------------------------------------------ BODY & BUNDLE: badan tiruan ditempel, cuma di layar sendiri
+	------------------------------------------------ BODY & BUNDLE: badan bundle utuh yang meniru gerak kita, cuma di layar sendiri
+	-- [bagian] = { attachment sendinya, bagian induknya }
 	local SENDI = {
-		Head = "NeckRigAttachment", UpperTorso = "WaistRigAttachment", LowerTorso = "RootRigAttachment",
-		LeftUpperArm = "LeftShoulderRigAttachment", LeftLowerArm = "LeftElbowRigAttachment", LeftHand = "LeftWristRigAttachment",
-		RightUpperArm = "RightShoulderRigAttachment", RightLowerArm = "RightElbowRigAttachment", RightHand = "RightWristRigAttachment",
-		LeftUpperLeg = "LeftHipRigAttachment", LeftLowerLeg = "LeftKneeRigAttachment", LeftFoot = "LeftAnkleRigAttachment",
-		RightUpperLeg = "RightHipRigAttachment", RightLowerLeg = "RightKneeRigAttachment", RightFoot = "RightAnkleRigAttachment",
+		Head = { "NeckRigAttachment", "UpperTorso" }, UpperTorso = { "WaistRigAttachment", "LowerTorso" },
+		LowerTorso = { "RootRigAttachment", "HumanoidRootPart" },
+		LeftUpperArm = { "LeftShoulderRigAttachment", "UpperTorso" }, LeftLowerArm = { "LeftElbowRigAttachment", "LeftUpperArm" },
+		LeftHand = { "LeftWristRigAttachment", "LeftLowerArm" },
+		RightUpperArm = { "RightShoulderRigAttachment", "UpperTorso" }, RightLowerArm = { "RightElbowRigAttachment", "RightUpperArm" },
+		RightHand = { "RightWristRigAttachment", "RightLowerArm" },
+		LeftUpperLeg = { "LeftHipRigAttachment", "LowerTorso" }, LeftLowerLeg = { "LeftKneeRigAttachment", "LeftUpperLeg" },
+		LeftFoot = { "LeftAnkleRigAttachment", "LeftLowerLeg" },
+		RightUpperLeg = { "RightHipRigAttachment", "LowerTorso" }, RightLowerLeg = { "RightKneeRigAttachment", "RightUpperLeg" },
+		RightFoot = { "RightAnkleRigAttachment", "RightLowerLeg" },
 	}
-	local contoh, kepalaSaja = nil, false -- model bundle yang dipilih
-	local wadahBody, tempelan, disembunyikan = nil, {}, {}
+	local BAJU = { "Shirt", "Pants", "ShirtGraphic" }
+	local boneka = nil -- { model, sendi, bagian, asli, baju, kaki, api }
+	local disembunyikan = {} -- [bagian badan asli] = true
 	local nomorBody = 0
 
-	local function munculkanAsli(part)
-		if not disembunyikan[part] then return end
-		disembunyikan[part] = nil
-		pcall(function()
-			part.LocalTransparencyModifier = 0
-			for _, v in ipairs(part:GetChildren()) do
-				if v:IsA("Decal") then v.LocalTransparencyModifier = 0 end
-			end
-		end)
+	local function bisaDilihat(v)
+		return v:IsA("BasePart") or v:IsA("Decal")
 	end
 
 	local function copotBody()
-		if wadahBody then wadahBody:Destroy() wadahBody = nil end
-		table.clear(tempelan)
-		for part in pairs(disembunyikan) do munculkanAsli(part) end
-	end
-
-	local function las(dasar, part, offset)
-		for _, v in ipairs(part:GetDescendants()) do
-			if v:IsA("JointInstance") or v:IsA("Constraint") or v:IsA("WeldConstraint")
-				or v:IsA("LuaSourceContainer") or v:IsA("FaceControls") then
-				v:Destroy()
+		if boneka then
+			RunService:UnbindFromRenderStep("BY1_Bundle")
+			for _, salinan in pairs(boneka.api) do
+				for emitter in pairs(salinan.mati) do pcall(function() emitter.Enabled = true end) end
 			end
+			boneka.model:Destroy()
+			boneka = nil
 		end
-		part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery, part.Massless = false, false, false, false, true
-		part.CFrame = dasar.CFrame * offset
-		local w = Instance.new("Weld")
-		w.Part0, w.Part1, w.C0 = dasar, part, offset
-		w.Parent = part
-		part.Parent = wadahBody
+		for v in pairs(disembunyikan) do pcall(function() v.LocalTransparencyModifier = 0 end) end
+		table.clear(disembunyikan)
 	end
 
-	local function tempelBody(char)
-		copotBody()
-		wadahBody = Instance.new("Folder")
-		wadahBody.Name = "BY1_Body"
-		wadahBody.Parent = char
-		for nama, sendi in pairs(SENDI) do
-			local sumber, dasar = contoh:FindFirstChild(nama), char:FindFirstChild(nama)
-			if sumber and dasar and (not kepalaSaja or nama == "Head") then
-				local part = sumber:Clone()
-				part.Name = "BY1_" .. nama
-				local a, b = dasar:FindFirstChild(sendi), part:FindFirstChild(sendi)
-				las(dasar, part, (a and b) and a.CFrame * b.CFrame:Inverse() or CFrame.new())
-				local asli = { [part] = part.Transparency }
-				for _, v in ipairs(part:GetDescendants()) do
-					if v:IsA("Decal") then asli[v] = v.Transparency end
+	local function sumberBadan()
+		local char = karakterUntuk(player)
+		if char and char:FindFirstChild("UpperTorso") then return char end
+	end
+
+	-- posisi tiap bagian dihitung sendiri dari pose badan asli (tidak tergantung Motor6D / AnimationConstraint)
+	local URUTAN = { "LowerTorso", "UpperTorso", "Head",
+		"LeftUpperArm", "LeftLowerArm", "LeftHand", "RightUpperArm", "RightLowerArm", "RightHand",
+		"LeftUpperLeg", "LeftLowerLeg", "LeftFoot", "RightUpperLeg", "RightLowerLeg", "RightFoot" }
+
+	local function tiruGerak(char, akar)
+		local model = boneka.model
+		for _, nama in ipairs(URUTAN) do
+			local s = SENDI[nama]
+			local anakB, indukB = model:FindFirstChild(nama), model:FindFirstChild(s[2])
+			local d0 = indukB and indukB:FindFirstChild(s[1])
+			local d1 = anakB and anakB:FindFirstChild(s[1])
+			if d0 and d1 then
+				local anak, induk = char:FindFirstChild(nama), char:FindFirstChild(s[2])
+				local a0 = induk and induk:FindFirstChild(s[1])
+				local a1 = anak and anak:FindFirstChild(s[1])
+				if nama == "LowerTorso" and akar.Name == "LowerTorso" then
+					anakB.CFrame = akar.CFrame -- badan tanpa HumanoidRootPart
+				else
+					local pose = (a0 and a1) and a0.WorldCFrame:ToObjectSpace(a1.WorldCFrame) or CFrame.new()
+					anakB.CFrame = indukB.CFrame * d0.CFrame * pose * d1.CFrame:Inverse()
 				end
-				tempelan[nama] = { dasar = dasar, asli = asli }
 			end
 		end
-		if kepalaSaja then return end
-		-- aksesoris bawaan bundle (yang 3D lentur dilewati)
-		for _, aks in ipairs(contoh:GetChildren()) do
-			local handle = aks:IsA("Accessory") and aks:FindFirstChild("Handle")
-			if handle and not handle:FindFirstChildOfClass("WrapLayer") then
-				for _, att in ipairs(handle:GetChildren()) do
-					if att:IsA("Attachment") then
-						local dasar, cocok
-						for nama in pairs(SENDI) do
-							local p = char:FindFirstChild(nama)
-							local x = p and p:FindFirstChild(att.Name)
-							if x then dasar, cocok = p, x break end
-						end
-						if dasar then
-							las(dasar, handle:Clone(), cocok.CFrame * att.CFrame:Inverse())
-							break
-						end
+		for _, x in ipairs(boneka.aksesoris) do
+			x.handle.CFrame = x.induk.CFrame * x.offset
+		end
+	end
+
+	local function samakanBaju(char)
+		for _, kelas in ipairs(BAJU) do
+			local sumber = char:FindFirstChildOfClass(kelas)
+			local x = boneka.baju[kelas]
+			if sumber and x.sumber ~= sumber then
+				if x.obj then x.obj:Destroy() end
+				x.obj, x.sumber = sumber:Clone(), sumber
+				if x.obj then -- baju yang tidak bisa disalin: pakai bawaan bundle
+					if x.bawaan then x.bawaan.Parent = nil end
+					x.obj.Parent = boneka.model
+				end
+			elseif not sumber and x.sumber then
+				if x.obj then x.obj:Destroy() end
+				x.obj, x.sumber = nil, nil
+				if x.bawaan then x.bawaan.Parent = boneka.model end
+			end
+		end
+	end
+
+	-- korblox ikut pindah ke badan bundle
+	local function samakanKaki(char, sisi, pihak)
+		local asli = diri[sisi] and char:FindFirstChild("BY1_Kaki" .. sisi)
+		local x = boneka.kaki[sisi]
+		if x and x.sumber ~= asli then
+			x.obj:Destroy()
+			boneka.kaki[sisi], x = nil, nil
+		end
+		local paha, pahaBoneka = char:FindFirstChild(pihak .. "UpperLeg"), boneka.model:FindFirstChild(pihak .. "UpperLeg")
+		if asli and not x and paha and pahaBoneka then
+			local obj = asli:Clone()
+			for _, v in ipairs(obj:GetChildren()) do
+				if v:IsA("JointInstance") then v:Destroy() end
+			end
+			local w = Instance.new("Weld")
+			w.Part0, w.Part1 = pahaBoneka, obj
+			w.C0 = paha.CFrame:ToObjectSpace(asli.CFrame) + Vector3.new(0, (pahaBoneka.Size.Y - paha.Size.Y) / 2, 0)
+			w.Parent = obj
+			obj.LocalTransparencyModifier = 0
+			obj.Parent = boneka.model
+			boneka.kaki[sisi] = { obj = obj, sumber = asli }
+		end
+	end
+
+	-- api mata ikut pindah ke kepala bundle
+	local function samakanApi(char)
+		local head, kepala = char:FindFirstChild("Head"), boneka.model:FindFirstChild("Head")
+		if not (head and kepala) then return end
+		for asli, x in pairs(boneka.api) do
+			if asli.Parent ~= head then
+				x.obj:Destroy()
+				boneka.api[asli] = nil
+			end
+		end
+		for _, asli in ipairs(head:GetChildren()) do
+			if string.sub(asli.Name, 1, 7) == "BY1_Api" and not boneka.api[asli] then
+				local obj = asli:Clone()
+				local mati = {}
+				for _, e in ipairs(asli:GetDescendants()) do
+					if e:IsA("ParticleEmitter") and e.Enabled then e.Enabled, mati[e] = false, true end
+				end
+				local w = obj:IsA("BasePart") and obj:FindFirstChildOfClass("Weld")
+				if w then w.Part0, w.Part1 = kepala, obj end
+				obj.Parent = obj:IsA("BasePart") and boneka.model or kepala
+				boneka.api[asli] = { obj = obj, mati = mati }
+			end
+		end
+	end
+
+	-- aksesoris Larp ikut pindah ke kepala bundle, jadi tidak melayang
+	local function samakanAks(char)
+		local kepala = boneka.model:FindFirstChild("Head")
+		if not kepala then return end
+		for asli, x in pairs(boneka.larp) do
+			if asli.Parent ~= char then
+				x.obj:Destroy()
+				boneka.larp[asli] = nil
+			end
+		end
+		for _, asli in ipairs(char:GetChildren()) do
+			local wAsli = asli.Name == "BY1_Acc" and asli:FindFirstChildOfClass("Weld")
+			if wAsli then
+				local x = boneka.larp[asli]
+				if not x then
+					local obj = asli:Clone()
+					for _, v in ipairs(obj:GetDescendants()) do
+						if v:IsA("JointInstance") then v:Destroy() end
+					end
+					local w = Instance.new("Weld")
+					w.Part0, w.Part1, w.C0, w.C1 = kepala, obj, wAsli.C0, wAsli.C1
+					w.Parent = obj
+					obj.Parent = boneka.model
+					x = { obj = obj, weld = w }
+					boneka.larp[asli] = x
+				end
+				x.weld.C0, x.weld.C1 = wAsli.C0, wAsli.C1
+				x.obj.Size = asli.Size
+				local m, mAsli = x.obj:FindFirstChildOfClass("SpecialMesh"), asli:FindFirstChildOfClass("SpecialMesh")
+				if m and mAsli then m.Scale, m.Offset = mAsli.Scale, mAsli.Offset end
+			end
+		end
+	end
+
+	local function sembunyikanAsli(v)
+		if bisaDilihat(v) then
+			disembunyikan[v] = true
+			v.LocalTransparencyModifier = 1
+		end
+	end
+
+	local function gambarBoneka()
+		if not boneka then return end
+		local char = sumberBadan()
+		local akar = char and (char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("LowerTorso"))
+		if not akar then
+			boneka.model.Parent = nil
+			return
+		end
+		local kamera = workspace.CurrentCamera
+		boneka.model.Parent = kamera
+
+		local naik = 0 -- kaki tetap napak walau tinggi bundle beda
+		local humanoid = char:FindFirstChildOfClass("Humanoid")
+		if humanoid and akar.Name == "HumanoidRootPart" then
+			naik = (boneka.humanoid.HipHeight + boneka.akar.Size.Y / 2) - (humanoid.HipHeight + akar.Size.Y / 2)
+		end
+		boneka.akar.CFrame = akar.CFrame + Vector3.new(0, naik, 0)
+
+		tiruGerak(char, akar)
+		samakanBaju(char)
+		samakanKaki(char, "Kanan", "Right")
+		samakanKaki(char, "Kiri", "Left")
+		samakanApi(char)
+		samakanAks(char)
+
+		-- headless, korblox, kepala polos tetap berlaku di badan bundle
+		for v, nilai in pairs(boneka.asli) do
+			local nama = v:IsA("Decal") and v.Parent and v.Parent.Name or v.Name
+			local tutup = (diri.headless and nama == "Head")
+				or (diri.Kanan and (nama == "RightUpperLeg" or nama == "RightLowerLeg" or nama == "RightFoot"))
+				or (diri.Kiri and (nama == "LeftUpperLeg" or nama == "LeftLowerLeg" or nama == "LeftFoot"))
+			local aks = v:FindFirstAncestorOfClass("Accessory")
+			if diri.polos and aks and KEPALA_JENIS[aks.AccessoryType.Name] then tutup = true end
+			v.Transparency = tutup and 1 or nilai
+		end
+
+		-- zoom sampai first person: badan bundle ikut disembunyikan
+		local dekat = (kamera.CFrame.Position - kamera.Focus.Position).Magnitude < 1
+			or kamera:FindFirstChild("BY1_Raksasa") ~= nil
+		for v in pairs(boneka.asli) do v.LocalTransparencyModifier = dekat and 1 or 0 end
+		for _, x in pairs(boneka.kaki) do x.obj.LocalTransparencyModifier = dekat and 1 or 0 end
+		for _, x in pairs(boneka.larp) do x.obj.LocalTransparencyModifier = dekat and 1 or 0 end
+
+		-- sembunyikan badan asli
+		for _, v in ipairs(char:GetChildren()) do
+			if SENDI[v.Name] then
+				sembunyikanAsli(v)
+				for _, d in ipairs(v:GetChildren()) do
+					if d:IsA("Decal") then sembunyikanAsli(d) end
+				end
+			elseif v:IsA("Accessory") or v.Name == "BY1_Acc" or v.Name == "BY1_KakiKanan" or v.Name == "BY1_KakiKiri" then
+				sembunyikanAsli(v)
+				for _, d in ipairs(v:GetDescendants()) do sembunyikanAsli(d) end
+			end
+		end
+	end
+
+	-- posisi aksesoris relatif ke bagian badan tempatnya nempel
+	local function tempelan(model, handle)
+		for _, att in ipairs(handle:GetChildren()) do
+			if att:IsA("Attachment") then
+				for nama in pairs(SENDI) do
+					local part = model:FindFirstChild(nama)
+					local pasangan = part and part:FindFirstChild(att.Name)
+					if pasangan and pasangan:IsA("Attachment") then
+						return part, pasangan.CFrame * att.CFrame:Inverse()
 					end
 				end
 			end
 		end
+		local w = handle:FindFirstChildOfClass("Weld")
+		if w and w.Part0 and w.Part1 then
+			if w.Part1 == handle then return w.Part0, w.C0 * w.C1:Inverse() end
+			return w.Part1, w.C1 * w.C0:Inverse()
+		end
 	end
 
-	-- efek headless / korblox tetap menang di bagiannya sendiri
-	local function dipakaiEfek(nama)
-		if nama == "Head" then return diri.headless end
-		if nama == "RightUpperLeg" or nama == "RightLowerLeg" or nama == "RightFoot" then return diri.Kanan end
-		if nama == "LeftUpperLeg" or nama == "LeftLowerLeg" or nama == "LeftFoot" then return diri.Kiri end
-		return false
-	end
+	local function pasangBoneka(model)
+		copotBody()
+		local b = { model = model, aksesoris = {}, asli = {}, baju = {}, kaki = {}, api = {}, larp = {} }
+		b.humanoid = model:FindFirstChildOfClass("Humanoid")
+		b.akar = model:FindFirstChild("HumanoidRootPart")
+		b.humanoid.EvaluateStateMachine = false
+		b.humanoid.RequiresNeck, b.humanoid.BreakJointsOnDeath = false, false
+		b.humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+		b.humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
 
-	sambung(RunService.RenderStepped, function()
-		if not contoh then return end
-		local char = player.Character
-		if not (char and char:FindFirstChild("UpperTorso")) then return end
-		if not wadahBody or wadahBody.Parent ~= char then tempelBody(char) end
-		for nama, t in pairs(tempelan) do
-			local tutup = dipakaiEfek(nama)
-			for obj, nilai in pairs(t.asli) do obj.Transparency = tutup and 1 or nilai end
-			if tutup then
-				munculkanAsli(t.dasar)
-			else
-				disembunyikan[t.dasar] = true
-				t.dasar.LocalTransparencyModifier = 1
-				for _, v in ipairs(t.dasar:GetChildren()) do
-					if v:IsA("Decal") then v.LocalTransparencyModifier = 1 end
+		for _, acc in ipairs(model:GetChildren()) do
+			local handle = acc:IsA("Accessory") and acc:FindFirstChild("Handle")
+			if handle then
+				local induk, offset = tempelan(model, handle)
+				if induk then
+					handle.Anchored = true
+					table.insert(b.aksesoris, { handle = handle, induk = induk, offset = offset })
 				end
 			end
 		end
-	end)
+
+		for _, v in ipairs(model:GetDescendants()) do
+			if v:IsA("LuaSourceContainer") or v:IsA("Sound") or v:IsA("Animator") then
+				v:Destroy()
+			elseif v:IsA("Motor6D") or v:IsA("AnimationConstraint") or v:IsA("BallSocketConstraint") then
+				v.Enabled = false -- sendi dimatikan biar badannya tidak lemas / jatuh
+			elseif v:IsA("Weld") and v.Name == "AccessoryWeld" and v.Parent:IsA("BasePart") and v.Parent.Anchored then
+				v.Enabled = false
+			elseif v:IsA("BasePart") then
+				if SENDI[v.Name] or v == b.akar then v.Anchored = true end
+				v.CanCollide, v.CanTouch, v.CanQuery, v.Massless = false, false, false, true
+				b.asli[v] = v.Transparency
+			elseif v:IsA("Decal") then
+				b.asli[v] = v.Transparency
+			end
+		end
+		for _, kelas in ipairs(BAJU) do b.baju[kelas] = { bawaan = model:FindFirstChildOfClass(kelas) } end
+		model.Name = "BY1_Body"
+		boneka = b
+		RunService:BindToRenderStep("BY1_Bundle", Enum.RenderPriority.Last.Value + 3, gambarBoneka)
+	end
 
 	local function resetBody()
 		nomorBody = nomorBody + 1
 		copotBody()
-		if contoh then contoh:Destroy() contoh = nil end
+	end
+
+	local function avatarSendiri()
+		local _, hum = bagianKarakter()
+		local d
+		if hum then pcall(function() d = hum:GetAppliedDescription() end) end
+		if d and d.Torso ~= nil then return d end
+		if not pcall(function() d = Players:GetHumanoidDescriptionFromUserId(player.UserId) end) then
+			pcall(function() d = Players:GetHumanoidDescriptionFromUserIdAsync(player.UserId) end)
+		end
+		return d
+	end
+
+	local function gabungBundle(punya, desc, cumaKepala)
+		if desc.Head ~= 0 then punya.Head, punya.Face = desc.Head, desc.Face end
+		if cumaKepala then return punya end
+		for _, bagian in ipairs({ "Torso", "LeftArm", "RightArm", "LeftLeg", "RightLeg" }) do
+			if desc[bagian] ~= 0 then punya[bagian] = desc[bagian] end
+		end
+		local tambahan = desc:GetAccessories(true)
+		local adaRambut, adaId = false, {}
+		for _, a in ipairs(tambahan) do
+			adaId[a.AssetId] = true
+			if a.AccessoryType == Enum.AccessoryType.Hair then adaRambut = true end
+		end
+		local hasil = {}
+		for _, a in ipairs(punya:GetAccessories(true)) do
+			if not adaId[a.AssetId] and not (adaRambut and a.AccessoryType == Enum.AccessoryType.Hair) then
+				table.insert(hasil, a)
+			end
+		end
+		for _, a in ipairs(tambahan) do table.insert(hasil, a) end
+		punya:SetAccessories(hasil, true)
+		return punya
 	end
 
 	local function pakaiBody(id, nama, sumber, ket)
@@ -2784,7 +3001,7 @@ end
 		nomorBody = nomorBody + 1
 		local giliran = nomorBody
 		ket.Text = "Memuat " .. nama .. "..."
-		local ok, model, jenis = pcall(function()
+		local ok, model = pcall(function()
 			local info = detailBundle(id)
 			for _, item in ipairs(info.Items) do
 				if item.Type == "UserOutfit" then
@@ -2792,11 +3009,16 @@ end
 					if not pcall(function() desc = Players:GetHumanoidDescriptionFromOutfitId(item.Id) end) then
 						desc = Players:GetHumanoidDescriptionFromOutfitIdAsync(item.Id)
 					end
+					local punya = avatarSendiri()
+					if punya then
+						local cumaKepala = string.find(tostring(info.BundleType), "DynamicHead") ~= nil
+						desc = gabungBundle(punya, desc, cumaKepala)
+					end
 					local m
 					if not pcall(function() m = Players:CreateHumanoidModelFromDescription(desc, Enum.HumanoidRigType.R15) end) then
 						m = Players:CreateHumanoidModelFromDescriptionAsync(desc, Enum.HumanoidRigType.R15)
 					end
-					return m, tostring(info.BundleType)
+					return m
 				end
 			end
 		end)
@@ -2805,13 +3027,12 @@ end
 			return
 		end
 		if not ok or not model then
+			warn("[Panel by #1] bundle:", model)
 			ket.Text = "Gagal dimuat"
 			notif("Gagal, atau itu bukan bundle badan")
 			return
 		end
-		copotBody()
-		if contoh then contoh:Destroy() end
-		contoh, kepalaSaja = model, string.find(jenis, "DynamicHead") ~= nil
+		pasangBoneka(model)
 		ket.Text = "Dipakai: " .. nama
 		reaksi(true)
 		notif(nama .. " dipakai")
