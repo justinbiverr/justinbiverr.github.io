@@ -2444,11 +2444,17 @@ do
 	local main = tombol(kotakEvade, 234, 292, 240, 44, "Play evade", PUTIH, 22)
 	main.TextColor3 = HITAM
 
+	-- game asal bisa nolak teleport (error 773). Kalau kejadian, tombolnya jadi salin link
+	local LINK_EVADE = "https://www.roblox.com/games/9872472334/Evade"
+	local ditolak, tersalin = false, false
+
 	local function segarkan()
 		local diEvade = game.PlaceId == ID_EVADE or folderEvade() ~= nil
 		main.Visible = not diEvade -- sudah di Evade, tombolnya gak perlu
 		if not diEvade then
-			ket.Text = "Kamu bukan di map evade, semua jalan seperti biasa ketika kamu teleport"
+			ket.Text = not ditolak and "Kamu bukan di map evade, semua jalan seperti biasa ketika kamu teleport"
+				or tersalin and "Game ini nolak teleport. Link Evade udah disalin, buka di browser terus pencet Play"
+				or "Game ini nolak teleport. Keluar dulu, terus cari Evade di aplikasi Roblox"
 			return
 		end
 		local rig, humanoid = karakterUntuk(player)
@@ -2460,13 +2466,22 @@ do
 	end)
 	segarkan()
 
-	local function gagal()
-		notif("Teleport gagal, buka Evade dari Roblox langsung")
+	local function salinLink()
+		local salin = setclipboard or toclipboard
+		tersalin = salin ~= nil and pcall(salin, LINK_EVADE)
+		notif(tersalin and "Link Evade disalin" or "Buka Evade dari aplikasi Roblox")
 	end
-	sambung(Teleport.TeleportInitFailed, function(p)
-		if p == player then gagal() end
+	local function gagal()
+		ditolak = true
+		salinLink()
+		main.Text = "Salin link Evade"
+		segarkan()
+	end
+	sambung(Teleport.TeleportInitFailed, function(p, _, _, tujuan)
+		if p == player and tujuan == ID_EVADE then gagal() end
 	end)
 	main.Activated:Connect(function()
+		if ditolak then salinLink() segarkan() return end
 		notif("Teleport ke Evade...")
 		if not pcall(function() Teleport:Teleport(ID_EVADE, player) end) then gagal() end
 	end)
