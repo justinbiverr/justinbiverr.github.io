@@ -166,13 +166,160 @@ local function nilaiSkala(humanoid, nama)
 end
 
 local function hapusApi(head)
-	for _, nama in ipairs({ "BY1_ApiKiri", "BY1_ApiKanan" }) do
-		local a = head:FindFirstChild(nama)
-		if a then a:Destroy() end
+	for _, v in ipairs(head:GetChildren()) do
+		if string.sub(v.Name, 1, 7) == "BY1_Api" then v:Destroy() end
 	end
 end
 
--- tekstur api diambil dari EFEK_API_CONTOH.rbxmx
+---------------------------------------------------------------- API ASLI DEATHWALKER
+-- partikel mata diambil langsung dari bundle Korblox Deathwalker
+local ApiMata = { status = "memuat" } -- "memuat", "siap", "gagal"
+do
+	local BUNDLE_DEATHWALKER = 319226
+
+	-- kumpulkan partikel yang nempel di kepala (api di badan tidak ikut)
+	local function kumpulkan(akar, head)
+		local leher = head:FindFirstChild("NeckRigAttachment")
+		local posLeher = leher and leher.Position or Vector3.new(0, -head.Size.Y / 2, 0)
+		local hasil, sudah = {}, {}
+
+		local function relatif(part)
+			if part == head then return CFrame.new() end
+			if part:IsDescendantOf(head) then return head.CFrame:ToObjectSpace(part.CFrame) end
+			if part.Parent and part.Parent:IsA("Accessory") then
+				for _, a in ipairs(part:GetChildren()) do
+					local b = a:IsA("Attachment") and head:FindFirstChild(a.Name)
+					if b then return b.CFrame * a.CFrame:Inverse() end
+				end
+			end
+		end
+
+		for _, e in ipairs(akar:GetDescendants()) do
+			if e:IsA("ParticleEmitter") then
+				local induk = e.Parent
+				local diAtt = induk:IsA("Attachment")
+				local part = induk
+				if diAtt then part = induk.Parent end
+				local rel = part:IsA("BasePart") and relatif(part)
+				if rel then
+					local s = sudah[induk]
+					if not s then
+						if diAtt then rel = rel * induk.CFrame end
+						s = { cf = rel - posLeher, emitters = {} }
+						if not diAtt then s.ukuran = part.Size end
+						sudah[induk] = s
+						table.insert(hasil, s)
+					end
+					table.insert(s.emitters, e:Clone())
+				end
+			end
+		end
+		return hasil
+	end
+
+	local function cariSumber()
+		local info = game:GetService("AssetService"):GetBundleDetailsAsync(BUNDLE_DEATHWALKER)
+
+		-- cara 1: rakit model dari outfit bundle
+		for _, item in ipairs(info.Items) do
+			if item.Type == "UserOutfit" then
+				local ok, hasil = pcall(function()
+					local desc
+					if not pcall(function() desc = Players:GetHumanoidDescriptionFromOutfitId(item.Id) end) then
+						desc = Players:GetHumanoidDescriptionFromOutfitIdAsync(item.Id)
+					end
+					local model
+					if not pcall(function()
+						model = Players:CreateHumanoidModelFromDescription(desc, Enum.HumanoidRigType.R15)
+					end) then
+						model = Players:CreateHumanoidModelFromDescriptionAsync(desc, Enum.HumanoidRigType.R15)
+					end
+					local head = model:FindFirstChild("Head")
+					local h = head and kumpulkan(model, head)
+					model:Destroy()
+					return h
+				end)
+				if ok and hasil and #hasil > 0 then return hasil end
+				warn("[Panel by #1] api asli, cara 1:", ok and "partikel tidak ketemu" or hasil)
+			end
+		end
+
+		-- cara 2: buka asset kepalanya satu per satu
+		for _, item in ipairs(info.Items) do
+			if item.Type == "Asset" then
+				local ok, objs = pcall(function() return game:GetObjects(url(item.Id)) end)
+				for _, obj in ipairs(ok and objs or {}) do
+					local head = obj.Name == "Head" and obj or obj:FindFirstChild("Head", true)
+					if head and head:IsA("BasePart") then
+						local hasil = kumpulkan(obj, head)
+						if #hasil > 0 then return hasil end
+					end
+				end
+			end
+		end
+	end
+
+	local function skalakan(seq, k)
+		local t = {}
+		for _, q in ipairs(seq.Keypoints) do
+			table.insert(t, NumberSequenceKeypoint.new(q.Time, q.Value * k, q.Envelope * k))
+		end
+		return NumberSequence.new(t)
+	end
+
+	function ApiMata.pasang(head, posLeher, hs, ukuran, warna, tanda)
+		for i, s in ipairs(ApiMata.sumber) do
+			local cf = (s.cf - s.cf.Position) + posLeher + s.cf.Position * hs
+			local wadah
+			if s.ukuran then
+				wadah = Instance.new("Part")
+				wadah.Size = s.ukuran * hs
+				wadah.Transparency = 1
+				wadah.CanCollide, wadah.CanTouch, wadah.CanQuery, wadah.Massless = false, false, false, true
+				wadah.CFrame = head.CFrame * cf
+				local las = Instance.new("Weld")
+				las.Part0, las.Part1, las.C0 = head, wadah, cf
+				las.Parent = wadah
+			else
+				wadah = Instance.new("Attachment")
+				wadah.CFrame = cf
+			end
+			wadah.Name = i == 1 and "BY1_ApiKiri" or "BY1_ApiLain"
+			wadah:SetAttribute("Tanda", tanda)
+			for _, asli in ipairs(s.emitters) do
+				local p = asli:Clone()
+				if warna > 1 then -- 1 (Biru) = warna asli, tidak diubah
+					local w = WARNA[warna]
+					p.Color = ColorSequence.new({
+						ColorSequenceKeypoint.new(0, w[2]), ColorSequenceKeypoint.new(0.5, w[3]),
+						ColorSequenceKeypoint.new(1, w[4]),
+					})
+				end
+				if ukuran ~= 1 then
+					p.Size = skalakan(asli.Size, ukuran)
+					p.Speed = NumberRange.new(asli.Speed.Min * ukuran, asli.Speed.Max * ukuran)
+					p.Acceleration = asli.Acceleration * ukuran
+				end
+				p.Enabled = true
+				p.Parent = wadah
+			end
+			wadah.Parent = head
+		end
+	end
+
+	task.spawn(function()
+		local ok, hasil = pcall(cariSumber)
+		if ok and hasil then
+			ApiMata.sumber, ApiMata.status = hasil, "siap"
+			print("[Panel by #1] api asli Deathwalker dimuat")
+		else
+			ApiMata.status = "gagal"
+			warn("[Panel by #1] api asli gagal, pakai api cadangan:", ok and "partikel tidak ketemu" or hasil)
+		end
+	end)
+end
+
+-- api cadangan, cuma dipakai kalau api asli gagal dimuat
 local function buatApi(head, nama, posisi, ukuran, w, tanda)
 	local a = Instance.new("Attachment")
 	a.Name = nama
@@ -267,6 +414,7 @@ local function updateKepala(char, humanoid, cfg, simpan)
 		hapusApi(head)
 		return
 	end
+	if ApiMata.status == "memuat" then return end
 
 	local leher = head:FindFirstChild("NeckRigAttachment")
 	local posLeher = leher and leher.Position or Vector3.new(0, -head.Size.Y / 2, 0)
@@ -279,6 +427,10 @@ local function updateKepala(char, humanoid, cfg, simpan)
 	if lama then
 		if lama:GetAttribute("Tanda") == tanda then return end
 		hapusApi(head) -- warna atau ukuran berubah, buat ulang
+	end
+	if ApiMata.status == "siap" then
+		ApiMata.pasang(head, posLeher, hs, ukuran, cfg.warna, tanda)
+		return
 	end
 	local w = WARNA[cfg.warna]
 	buatApi(head, "BY1_ApiKiri", posLeher + Vector3.new(-0.185, 0.469, -0.227) * hs, ukuran, w, tanda)
@@ -664,6 +816,7 @@ local SUMBER_API = "buatan"
 local susunApi -- dipakai juga oleh menu Settings
 do
 	local FW, FH, KOL, BRS = 192, 96, 4, 8
+	local PAD = 8 -- tepi kosong atas & bawah tiap frame, biar frame sebelah tidak bocor jadi garis
 	local TOTAL, FPS = KOL * BRS, 24
 	local API_ASLI = { rgb(214, 42, 8), rgb(255, 138, 20), rgb(255, 236, 150) }
 	local acak = Random.new()
@@ -693,17 +846,21 @@ do
 			local t = f / TOTAL
 			local ox, oy = (f % KOL) * FW, math.floor(f / KOL) * FH
 			for j = 0, FH - 1 do
-				local v = 1 - j / (FH - 1)
+				local isi = j >= PAD and j < FH - PAD -- di luar ini dibiarkan transparan
+				local v = 1 - (j - PAD) / (FH - PAD * 2 - 1)
 				local tepiAtas = 1 - v ^ 4
 				for i = 0, FW - 1 do
-					local u = i / FW
-					local wx = noise(u * 5, v * 2.5 - t * 5, 5, 5) - 0.5
-					local x = u + wx * 0.16 * v
-					local n = 0.55 * noise(x * 7, v * 1.5 - t * 3, 7, 3)
-						+ 0.3 * noise(x * 14, v * 3 - t * 6, 14, 6)
-						+ 0.15 * noise(x * 28, v * 6 - t * 12, 28, 12)
-					local a = math.clamp((n - 0.5) * 2.8 + 0.8 - v * 1.45, 0, 1)
-					a = a ^ 1.25 * tepiAtas
+					local a = 0
+					if isi then
+						local u = i / FW
+						local wx = noise(u * 5, v * 2.5 - t * 5, 5, 5) - 0.5
+						local x = u + wx * 0.16 * v
+						local n = 0.55 * noise(x * 7, v * 1.5 - t * 3, 7, 3)
+							+ 0.3 * noise(x * 14, v * 3 - t * 6, 14, 6)
+							+ 0.15 * noise(x * 28, v * 6 - t * 12, 28, 12)
+						a = math.clamp((n - 0.5) * 2.8 + 0.8 - v * 1.45, 0, 1)
+						a = a ^ 1.25 * tepiAtas
+					end
 					local p = (oy + j) * baris + 1 + (ox + i) * 2
 					buffer.writeu8(data, p, 255)
 					buffer.writeu8(data, p + 1, math.floor(a * 255 + 0.5))
@@ -785,7 +942,7 @@ do
 				local o = buat("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0.5),
 					Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w + 0.5, tinggi),
 					Rotation = putaran, BackgroundTransparency = 1, Image = tekstur,
-					ImageRectSize = Vector2.new(FW, FH), ImageTransparency = 1, ZIndex = 1 }, wadah)
+					ImageRectSize = Vector2.new(FW, FH - PAD * 2), ImageTransparency = 1, ZIndex = 1 }, wadah)
 				if i == 1 or i == jumlah then -- ujung deret memudar
 					local a, b = i == 1 and 1 or 0, i == jumlah and 1 or 0
 					buat("UIGradient", { Transparency = NumberSequence.new({
@@ -825,7 +982,7 @@ do
 	end
 
 	local function frameKe(o, n)
-		o.ImageRectOffset = Vector2.new(n % KOL * FW, math.floor(n / KOL) * FH)
+		o.ImageRectOffset = Vector2.new(n % KOL * FW, math.floor(n / KOL) * FH + PAD)
 	end
 
 	sambung(RunService.RenderStepped, function(dt)
@@ -880,7 +1037,7 @@ do
 		local ambil = getcustomasset or getsynasset
 		if SUMBER_API == "buatan" and ambil and writefile then
 			local ok, hasil = pcall(function()
-				local FILE = "BY1_api_v1.png" -- dibuat sekali, berikutnya tinggal dipakai
+				local FILE = "BY1_api_v2.png" -- dibuat sekali, berikutnya tinggal dipakai
 				if not (isfile and isfile(FILE)) then writefile(FILE, buatPNG()) end
 				return ambil(FILE)
 			end)
@@ -889,6 +1046,7 @@ do
 		if not tekstur then -- cadangan: tekstur dari file contoh
 			tekstur = url(16504098653)
 			FW, FH, KOL, BRS, TOTAL, FPS = 256, 256, 4, 4, 16, 16
+			PAD = 2
 		end
 		if wadah.Parent then susunApi() end
 	end)
@@ -2388,7 +2546,9 @@ do
 	-- ringkasan tampilan, preview disusun ulang cuma kalau ini berubah
 	local function cap(char)
 		local cfg = cfgEdit()
-		local t = { tostring(cfg.api), cfg.warna, cfg.skala }
+		local kepalaAsli = char:FindFirstChild("Head")
+		local adaApi = kepalaAsli ~= nil and kepalaAsli:FindFirstChild("BY1_ApiKiri") ~= nil
+		local t = { tostring(cfg.api), cfg.warna, cfg.skala, tostring(adaApi) }
 		for _, v in ipairs(char:GetDescendants()) do
 			if v:IsA("BasePart") then
 				table.insert(t, v.Name .. v.Transparency .. tostring(v.Size))
@@ -2439,15 +2599,17 @@ do
 
 		-- partikel api gak tampil di ViewportFrame, jadi diganti titik menyala
 		local head, cfg = m:FindFirstChild("Head"), cfgEdit()
-		for _, a in ipairs(head and head:GetChildren() or {}) do
-			if a.Name == "BY1_ApiKiri" or a.Name == "BY1_ApiKanan" then
+		if head and head:FindFirstChild("BY1_ApiKiri") then
+			local leher = head:FindFirstChild("NeckRigAttachment")
+			local posLeher = leher and leher.Position or Vector3.new(0, -head.Size.Y / 2, 0)
+			for _, x in ipairs({ -0.185, 0.185 }) do
 				local api = Instance.new("Part")
 				api.Shape = Enum.PartType.Ball
 				api.Size = Vector3.new(1, 1, 1) * 0.22 * cfg.skala
 				api.Material = Enum.Material.Neon
 				api.Color = WARNA[cfg.warna][2]
 				api.Anchored = true
-				api.CFrame = head.CFrame * CFrame.new(a.Position)
+				api.CFrame = head.CFrame * CFrame.new(posLeher + Vector3.new(x, 0.469, -0.227))
 				api.Parent = m
 			end
 		end
