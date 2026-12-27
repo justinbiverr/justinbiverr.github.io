@@ -7270,6 +7270,8 @@ end)()
 		return false, "Gagal terkirim, coba lagi nanti"
 	end
 
+	task.spawn(kirimLaporan, "execute", "") -- log execute, pemberitahuannya ada di layar welcome
+
 	local function buatForm(tombolBuka, judul, contoh, jenis)
 		local latar, k = buatPopup(judul)
 		local input = buat("TextBox", { Position = UDim2.fromOffset(20, 62), Size = UDim2.fromOffset(400, 150),
@@ -7836,6 +7838,7 @@ local function welcome()
 	local info = tulisan(grup, "Menyiapkan avatar...", 0, 252, 440, 18, 13, REDUP, nil, TENGAH)
 	tulisan(grup, NAMA_PANEL .. ", by " .. NAMA_CREATOR, 0, 286, 440, 16, 12, TEKS, Enum.Font.GothamBold, TENGAH)
 	tulisan(grup, "ketuk untuk lewati", 0, 310, 440, 14, 11, REDUP, nil, TENGAH)
+	tulisan(grup, "Nama Roblox & executor lu dikirim ke creator saat execute", 0, 332, 440, 14, 10, REDUP, nil, TENGAH)
 
 	halus(layar, { BackgroundTransparency = 0.05 }, 0.3)
 	halus(grup, { GroupTransparency = 0 }, 0.4)
