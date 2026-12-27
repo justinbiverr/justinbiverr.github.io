@@ -267,8 +267,8 @@ do
 					end
 					local model
 					if not pcall(function()
-						model = Players:CreateHumanoidModelFromDescription(desc, Enum.HumanoidRigType.R15)
-					end) then
+							model = Players:CreateHumanoidModelFromDescription(desc, Enum.HumanoidRigType.R15)
+						end) then
 						model = Players:CreateHumanoidModelFromDescriptionAsync(desc, Enum.HumanoidRigType.R15)
 					end
 					local head = model:FindFirstChild("Head")
@@ -1112,32 +1112,32 @@ chrome(sorot)
 
 local gear, catTab
 do
-gear = tombol(kepala, 560, 6, 52, 52, "", DALAM, 16)
-tepi(gear, TEPI, 1)
-local ikonGear = kotak(gear, 12, 12, 28, 28, nil, nil, 3)
-local gigi, lubang = {}, nil
-for i = 0, 3 do
-	local g = kotak(ikonGear, 14, 14, 6, 26, REDUP, 2, 3)
-	g.AnchorPoint, g.Rotation = Vector2.new(0.5, 0.5), i * 45
-	table.insert(gigi, g)
-end
-do
-	local badanGear = kotak(ikonGear, 14, 14, 20, 20, REDUP, 10, 4)
-	badanGear.AnchorPoint = Vector2.new(0.5, 0.5)
-	table.insert(gigi, badanGear)
-	lubang = kotak(ikonGear, 14, 14, 8, 8, DALAM, 4, 5)
-	lubang.AnchorPoint = Vector2.new(0.5, 0.5)
-end
+	gear = tombol(kepala, 560, 6, 52, 52, "", DALAM, 16)
+	tepi(gear, TEPI, 1)
+	local ikonGear = kotak(gear, 12, 12, 28, 28, nil, nil, 3)
+	local gigi, lubang = {}, nil
+	for i = 0, 3 do
+		local g = kotak(ikonGear, 14, 14, 6, 26, REDUP, 2, 3)
+		g.AnchorPoint, g.Rotation = Vector2.new(0.5, 0.5), i * 45
+		table.insert(gigi, g)
+	end
+	do
+		local badanGear = kotak(ikonGear, 14, 14, 20, 20, REDUP, 10, 4)
+		badanGear.AnchorPoint = Vector2.new(0.5, 0.5)
+		table.insert(gigi, badanGear)
+		lubang = kotak(ikonGear, 14, 14, 8, 8, DALAM, 4, 5)
+		lubang.AnchorPoint = Vector2.new(0.5, 0.5)
+	end
 
-function catTab()
-	for i, b in ipairs(tabList) do halus(b, { TextColor3 = i == tabAktif and HITAM or REDUP }) end
-	local diSetting = tabAktif == TAB_SETTING
-	sorot.Visible = not diSetting
-	isiChrome(gear, diSetting, DALAM)
-	for _, g in ipairs(gigi) do halus(g, { BackgroundColor3 = diSetting and HITAM or REDUP }) end
-	halus(lubang, { BackgroundColor3 = diSetting and TEMA.chrome[1] or DALAM })
-	halus(ikonGear, { Rotation = diSetting and 90 or 0 }, 0.45, Enum.EasingStyle.Back)
-end
+	function catTab()
+		for i, b in ipairs(tabList) do halus(b, { TextColor3 = i == tabAktif and HITAM or REDUP }) end
+		local diSetting = tabAktif == TAB_SETTING
+		sorot.Visible = not diSetting
+		isiChrome(gear, diSetting, DALAM)
+		for _, g in ipairs(gigi) do halus(g, { BackgroundColor3 = diSetting and HITAM or REDUP }) end
+		halus(lubang, { BackgroundColor3 = diSetting and TEMA.chrome[1] or DALAM })
+		halus(ikonGear, { Rotation = diSetting and 90 or 0 }, 0.45, Enum.EasingStyle.Back)
+	end
 end
 
 local function bukaTab(n)
@@ -1147,7 +1147,7 @@ local function bukaTab(n)
 	halus(halaman[n], { Position = UDim2.fromOffset(0, 64) }, 0.3)
 	if TAB[n] then
 		halus(sorot, { Position = UDim2.fromOffset(TAB[n][2], 4), Size = UDim2.fromOffset(TAB[n][3], 44) },
-			0.35, Enum.EasingStyle.Back)
+		0.35, Enum.EasingStyle.Back)
 	end
 	catTab()
 end
@@ -1199,168 +1199,168 @@ for i, x in ipairs({ 20, 46, 70, 98, 122, 150, 176, 204, 220 }) do
 	local e = kotak(panggung, x, 270, 4, 4, PUTIH, 2)
 	ikutTema(e, "BackgroundColor3")
 	ulang(e, 2 + ((i - 1) % 4) * 0.5, { Position = UDim2.fromOffset(x, 30), BackgroundTransparency = 1 },
-		false, (i * 0.37) % 1.9, Enum.EasingStyle.Linear)
+	false, (i * 0.37) % 1.9, Enum.EasingStyle.Linear)
 end
 
 local bayangan, badan, colek, kakiMini, kepalaMini, garisMini, wajah, apiMini, reaksi, gerakMini
 do
-bayangan = kotak(panggung, 0, 0, 92, 14, rgb(40, 44, 68), 7)
-bayangan.AnchorPoint = Vector2.new(0.5, 0.5)
-bayangan.Position = UDim2.fromOffset(120, 232)
+	bayangan = kotak(panggung, 0, 0, 92, 14, rgb(40, 44, 68), 7)
+	bayangan.AnchorPoint = Vector2.new(0.5, 0.5)
+	bayangan.Position = UDim2.fromOffset(120, 232)
 
-badan = kotak(panggung, 0, -10, 240, 260, nil, nil, 2)
-local KULIT = rgb(240, 196, 164)
+	badan = kotak(panggung, 0, -10, 240, 260, nil, nil, 2)
+	local KULIT = rgb(240, 196, 164)
 
-local torso = kotak(badan, 120, 128, 64, 80, rgb(94, 104, 146), 14)
-torso.AnchorPoint = Vector2.new(0.5, 0.5)
-tulisan(torso, NAMA_PANEL, 0, 0, 64, 80, 17, TEKS, Enum.Font.GothamBlack, TENGAH).Size = UDim2.fromScale(1, 1)
+	local torso = kotak(badan, 120, 128, 64, 80, rgb(94, 104, 146), 14)
+	torso.AnchorPoint = Vector2.new(0.5, 0.5)
+	tulisan(torso, NAMA_PANEL, 0, 0, 64, 80, 17, TEKS, Enum.Font.GothamBlack, TENGAH).Size = UDim2.fromScale(1, 1)
 
--- lengan diputar dari bahu: wadahnya dipusatkan di titik bahu
-local function lengan(x)
-	local poros = kotak(badan, x, 16, 18, 156)
-	kotak(poros, 0, 72, 18, 74, rgb(72, 80, 116), 9)
-	kotak(poros, 1, 136, 16, 16, KULIT, 8)
-	return poros
-end
-local lenganKiri, lenganKanan = lengan(66), lengan(156)
-
-kakiMini = {
-	Kiri = { f = kotak(badan, 89, 172, 30, 78, PUTIH, 9), biasa = 89, korblox = 97 },
-	Kanan = { f = kotak(badan, 121, 172, 30, 78, PUTIH, 9), biasa = 121, korblox = 129 },
-}
-
-local kepalaGrup = kotak(badan, 88, 28, 64, 64, nil, nil, 3)
-kepalaMini = kotak(kepalaGrup, 10, 10, 44, 44, KULIT, 16)
-garisMini = tepi(kepalaMini, rgb(108, 116, 148), 2, 1)
-
--- muka (ikut hilang kalau headless)
-wajah = {}
-local function bagianWajah(x, y, w, h, warna, r, transparan)
-	local f = kotak(kepalaMini, x, y, w, h, warna, r)
-	f.AnchorPoint = Vector2.new(0.5, 0.5)
-	f.BackgroundTransparency = transparan or 0
-	table.insert(wajah, { f, transparan or 0 })
-	return f
-end
-local RAMBUT = rgb(92, 66, 84)
-bagianWajah(22, 6, 48, 18, RAMBUT, 9)
-local jambul = bagianWajah(25, -6, 7, 16, RAMBUT, 4)
-apiMini = {}
-for i, x in ipairs({ 15, 31 }) do
-	local a = kotak(kepalaMini, x, 29, 9, 17, PUTIH, 5, 2)
-	a.AnchorPoint = Vector2.new(0.5, 1)
-	ikutApi(a, "BackgroundColor3")
-	ikutApi(tepi(a, PUTIH, 4, 0.65), "Color")
-	ulang(buat("UIScale", {}, a), 0.22, { Scale = 1.3 }, true, (i - 1) * 0.1)
-	apiMini[i] = a
-end
-
-local mataKiri = bagianWajah(15, 23, 6, 9, HITAM, 3)
-local mataKanan = bagianWajah(31, 23, 6, 9, HITAM, 3)
-mataKiri.ZIndex, mataKanan.ZIndex = 3, 3
-bagianWajah(8, 31, 9, 5, rgb(255, 112, 144), 3, 0.3)
-bagianWajah(38, 31, 9, 5, rgb(255, 112, 144), 3, 0.3)
-local mulut = bagianWajah(23, 34, 8, 4, rgb(138, 62, 76), 3)
-
--- balon kata
-local balon = buat("TextLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(48, 32),
-	Size = UDim2.fromOffset(60, 28), BackgroundColor3 = TEKS, BorderSizePixel = 0, Text = "hai!",
-	TextColor3 = HITAM, TextSize = 14, Font = Enum.Font.GothamBlack, Visible = false, ZIndex = 3 }, panggung)
-bulat(balon, 14)
-local skalaBalon = buat("UIScale", { Scale = 0 }, balon)
-
--- hati yang terbang waktu senang
-local hati = {}
-for i, x in ipairs({ 66, 174, 82, 160 }) do
-	local h = tulisan(panggung, "♥", x, 90, 20, 20, i > 2 and 14 or 19, rgb(255, 112, 150), Enum.Font.GothamBlack, TENGAH)
-	h.Visible = false
-	hati[i] = { label = h, x = x }
-end
-
--- karakter bisa dicolek
-colek = buat("TextButton", { Position = UDim2.fromOffset(62, 24), Size = UDim2.fromOffset(116, 204),
-	BackgroundTransparency = 1, Text = "", AutoButtonColor = false, ZIndex = 2 }, panggung)
-
-local lompatMulai, sedihMulai = -10, -10
-function reaksi(senang)
-	local kini = os.clock()
-	if senang then
-		sedihMulai = -10
-		if kini - lompatMulai > 0.75 then lompatMulai = kini end
-	else
-		lompatMulai, sedihMulai = -10, kini
+	-- lengan diputar dari bahu: wadahnya dipusatkan di titik bahu
+	local function lengan(x)
+		local poros = kotak(badan, x, 16, 18, 156)
+		kotak(poros, 0, 72, 18, 74, rgb(72, 80, 116), 9)
+		kotak(poros, 1, 136, 16, 16, KULIT, 8)
+		return poros
 	end
-end
-colek.Activated:Connect(function() reaksi(true) end)
+	local lenganKiri, lenganKanan = lengan(66), lengan(156)
 
--- perpindahan gerak dihaluskan biar tidak patah waktu dipotong reaksi lain
-local posisi = {}
-local function lembut(kunci, target, dt)
-	local v = posisi[kunci] or target
-	v = v + (target - v) * (1 - math.exp(-dt * 18))
-	posisi[kunci] = v
-	return v
-end
+	kakiMini = {
+		Kiri = { f = kotak(badan, 89, 172, 30, 78, PUTIH, 9), biasa = 89, korblox = 97 },
+		Kanan = { f = kotak(badan, 121, 172, 30, 78, PUTIH, 9), biasa = 121, korblox = 129 },
+	}
 
-function gerakMini(dt)
-	local t = os.clock()
-	local napas = math.sin(t * 2.4)
+	local kepalaGrup = kotak(badan, 88, 28, 64, 64, nil, nil, 3)
+	kepalaMini = kotak(kepalaGrup, 10, 10, 44, 44, KULIT, 16)
+	garisMini = tepi(kepalaMini, rgb(108, 116, 148), 2, 1)
 
-	local p = (t - lompatMulai) / 0.7
-	local loncat = (p >= 0 and p < 1) and math.sin(p * math.pi) or 0
-	local d = (t - lompatMulai - 0.7) / 0.3
-	local penyet = (d >= 0 and d < 1) and math.sin(d * math.pi) or 0
-	local s = (t - sedihMulai) / 1.4
-	local sedih = (s >= 0 and s < 1) and math.min(1, math.sin(s * math.pi) * 1.8) or 0
-	-- dadah tiap 7 detik
-	local f = t % 7
-	local lambai = (f > 4 and f < 6) and math.min(1, math.sin((f - 4) / 2 * math.pi) * 1.8) or 0
-	lambai = lambai * (1 - loncat) * (1 - sedih)
-
-	badan.Position = UDim2.fromOffset(0, lembut("y", -10 + napas * 3 - loncat * 18 + penyet * 5, dt))
-	torso.Size = UDim2.fromOffset(lembut("lebar", 64 + napas * 1.5 + penyet * 12, dt),
-		lembut("tinggi", 80 - napas * 1.5 - penyet * 8, dt))
-
-	local ayun = (7 + napas * 4) * (1 - sedih * 0.8)
-	lenganKiri.Rotation = lembut("kiri", ayun + loncat * 158, dt)
-	local kanan = -ayun - loncat * 158
-	lenganKanan.Rotation = lembut("kanan", kanan + (-162 + math.sin(t * 11) * 11 - kanan) * lambai, dt)
-
-	kepalaGrup.Rotation = lembut("miring", math.sin(t * 1.1) * 5 + lambai * 9 - sedih * 12, dt)
-	kepalaGrup.Position = UDim2.fromOffset(88,
-		lembut("kepala", 28 + math.sin(t * 2.4 - 0.7) * 1.5 + penyet * 5 + sedih * 6, dt))
-	jambul.Rotation = 28 + math.sin(t * 3) * 9 + loncat * 22 - sedih * 40
-
-	-- kedip, mata senang, mata sedih
-	local kedip = t % 3.4
-	local tinggiMata = 9 * (kedip < 0.18 and math.abs(kedip - 0.09) / 0.09 or 1)
-	if loncat > 0.1 then tinggiMata = 3 elseif sedih > 0.1 then tinggiMata = 4 end
-	mataKiri.Size = UDim2.fromOffset(6, math.max(1.5, tinggiMata))
-	mataKanan.Size = mataKiri.Size
-	-- api ikut "kedip", jadi tetap hidup walaupun lagi headless
-	local tinggiApi = 17 * state().skala * (0.55 + 0.45 * tinggiMata / 9)
-	for _, api in ipairs(apiMini) do
-		api.Size = UDim2.fromOffset(9 * state().skala, tinggiApi)
+	-- muka (ikut hilang kalau headless)
+	wajah = {}
+	local function bagianWajah(x, y, w, h, warna, r, transparan)
+		local f = kotak(kepalaMini, x, y, w, h, warna, r)
+		f.AnchorPoint = Vector2.new(0.5, 0.5)
+		f.BackgroundTransparency = transparan or 0
+		table.insert(wajah, { f, transparan or 0 })
+		return f
 	end
-	mulut.Size = UDim2.fromOffset(loncat > 0.1 and 11 or 8, loncat > 0.1 and 9 or sedih > 0.1 and 2 or 4)
+	local RAMBUT = rgb(92, 66, 84)
+	bagianWajah(22, 6, 48, 18, RAMBUT, 9)
+	local jambul = bagianWajah(25, -6, 7, 16, RAMBUT, 4)
+	apiMini = {}
+	for i, x in ipairs({ 15, 31 }) do
+		local a = kotak(kepalaMini, x, 29, 9, 17, PUTIH, 5, 2)
+		a.AnchorPoint = Vector2.new(0.5, 1)
+		ikutApi(a, "BackgroundColor3")
+		ikutApi(tepi(a, PUTIH, 4, 0.65), "Color")
+		ulang(buat("UIScale", {}, a), 0.22, { Scale = 1.3 }, true, (i - 1) * 0.1)
+		apiMini[i] = a
+	end
 
-	bayangan.Size = UDim2.fromOffset(92 - loncat * 40 + penyet * 12 - napas * 3, 14 - loncat * 5)
-	bayangan.BackgroundTransparency = loncat * 0.45
+	local mataKiri = bagianWajah(15, 23, 6, 9, HITAM, 3)
+	local mataKanan = bagianWajah(31, 23, 6, 9, HITAM, 3)
+	mataKiri.ZIndex, mataKanan.ZIndex = 3, 3
+	bagianWajah(8, 31, 9, 5, rgb(255, 112, 144), 3, 0.3)
+	bagianWajah(38, 31, 9, 5, rgb(255, 112, 144), 3, 0.3)
+	local mulut = bagianWajah(23, 34, 8, 4, rgb(138, 62, 76), 3)
 
-	local kata = (t - lompatMulai < 1.3 and "yay!") or (sedih > 0 and "yah..") or (lambai > 0.15 and "hai!")
-	if kata then balon.Text = kata end
-	skalaBalon.Scale = lembut("balon", kata and 1 or 0, dt)
-	balon.Visible = skalaBalon.Scale > 0.05
+	-- balon kata
+	local balon = buat("TextLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(48, 32),
+		Size = UDim2.fromOffset(60, 28), BackgroundColor3 = TEKS, BorderSizePixel = 0, Text = "hai!",
+		TextColor3 = HITAM, TextSize = 14, Font = Enum.Font.GothamBlack, Visible = false, ZIndex = 3 }, panggung)
+	bulat(balon, 14)
+	local skalaBalon = buat("UIScale", { Scale = 0 }, balon)
 
-	for i, h in ipairs(hati) do
-		local q = (t - lompatMulai - (i - 1) * 0.08) / 1.1
-		h.label.Visible = q >= 0 and q < 1
-		if h.label.Visible then
-			h.label.Position = UDim2.fromOffset(h.x + math.sin(q * 6 + i) * 7, 92 - q * 66)
-			h.label.TextTransparency = q * q
+	-- hati yang terbang waktu senang
+	local hati = {}
+	for i, x in ipairs({ 66, 174, 82, 160 }) do
+		local h = tulisan(panggung, "♥", x, 90, 20, 20, i > 2 and 14 or 19, rgb(255, 112, 150), Enum.Font.GothamBlack, TENGAH)
+		h.Visible = false
+		hati[i] = { label = h, x = x }
+	end
+
+	-- karakter bisa dicolek
+	colek = buat("TextButton", { Position = UDim2.fromOffset(62, 24), Size = UDim2.fromOffset(116, 204),
+		BackgroundTransparency = 1, Text = "", AutoButtonColor = false, ZIndex = 2 }, panggung)
+
+	local lompatMulai, sedihMulai = -10, -10
+	function reaksi(senang)
+		local kini = os.clock()
+		if senang then
+			sedihMulai = -10
+			if kini - lompatMulai > 0.75 then lompatMulai = kini end
+		else
+			lompatMulai, sedihMulai = -10, kini
 		end
 	end
-end
+	colek.Activated:Connect(function() reaksi(true) end)
+
+	-- perpindahan gerak dihaluskan biar tidak patah waktu dipotong reaksi lain
+	local posisi = {}
+	local function lembut(kunci, target, dt)
+		local v = posisi[kunci] or target
+		v = v + (target - v) * (1 - math.exp(-dt * 18))
+		posisi[kunci] = v
+		return v
+	end
+
+	function gerakMini(dt)
+		local t = os.clock()
+		local napas = math.sin(t * 2.4)
+
+		local p = (t - lompatMulai) / 0.7
+		local loncat = (p >= 0 and p < 1) and math.sin(p * math.pi) or 0
+		local d = (t - lompatMulai - 0.7) / 0.3
+		local penyet = (d >= 0 and d < 1) and math.sin(d * math.pi) or 0
+		local s = (t - sedihMulai) / 1.4
+		local sedih = (s >= 0 and s < 1) and math.min(1, math.sin(s * math.pi) * 1.8) or 0
+		-- dadah tiap 7 detik
+		local f = t % 7
+		local lambai = (f > 4 and f < 6) and math.min(1, math.sin((f - 4) / 2 * math.pi) * 1.8) or 0
+		lambai = lambai * (1 - loncat) * (1 - sedih)
+
+		badan.Position = UDim2.fromOffset(0, lembut("y", -10 + napas * 3 - loncat * 18 + penyet * 5, dt))
+		torso.Size = UDim2.fromOffset(lembut("lebar", 64 + napas * 1.5 + penyet * 12, dt),
+			lembut("tinggi", 80 - napas * 1.5 - penyet * 8, dt))
+
+		local ayun = (7 + napas * 4) * (1 - sedih * 0.8)
+		lenganKiri.Rotation = lembut("kiri", ayun + loncat * 158, dt)
+		local kanan = -ayun - loncat * 158
+		lenganKanan.Rotation = lembut("kanan", kanan + (-162 + math.sin(t * 11) * 11 - kanan) * lambai, dt)
+
+		kepalaGrup.Rotation = lembut("miring", math.sin(t * 1.1) * 5 + lambai * 9 - sedih * 12, dt)
+		kepalaGrup.Position = UDim2.fromOffset(88,
+			lembut("kepala", 28 + math.sin(t * 2.4 - 0.7) * 1.5 + penyet * 5 + sedih * 6, dt))
+		jambul.Rotation = 28 + math.sin(t * 3) * 9 + loncat * 22 - sedih * 40
+
+		-- kedip, mata senang, mata sedih
+		local kedip = t % 3.4
+		local tinggiMata = 9 * (kedip < 0.18 and math.abs(kedip - 0.09) / 0.09 or 1)
+		if loncat > 0.1 then tinggiMata = 3 elseif sedih > 0.1 then tinggiMata = 4 end
+		mataKiri.Size = UDim2.fromOffset(6, math.max(1.5, tinggiMata))
+		mataKanan.Size = mataKiri.Size
+		-- api ikut "kedip", jadi tetap hidup walaupun lagi headless
+		local tinggiApi = 17 * state().skala * (0.55 + 0.45 * tinggiMata / 9)
+		for _, api in ipairs(apiMini) do
+			api.Size = UDim2.fromOffset(9 * state().skala, tinggiApi)
+		end
+		mulut.Size = UDim2.fromOffset(loncat > 0.1 and 11 or 8, loncat > 0.1 and 9 or sedih > 0.1 and 2 or 4)
+
+		bayangan.Size = UDim2.fromOffset(92 - loncat * 40 + penyet * 12 - napas * 3, 14 - loncat * 5)
+		bayangan.BackgroundTransparency = loncat * 0.45
+
+		local kata = (t - lompatMulai < 1.3 and "yay!") or (sedih > 0 and "yah..") or (lambai > 0.15 and "hai!")
+		if kata then balon.Text = kata end
+		skalaBalon.Scale = lembut("balon", kata and 1 or 0, dt)
+		balon.Visible = skalaBalon.Scale > 0.05
+
+		for i, h in ipairs(hati) do
+			local q = (t - lompatMulai - (i - 1) * 0.08) / 1.1
+			h.label.Visible = q >= 0 and q < 1
+			if h.label.Visible then
+				h.label.Position = UDim2.fromOffset(h.x + math.sin(q * 6 + i) * 7, 92 - q * 66)
+				h.label.TextTransparency = q * q
+			end
+		end
+	end
 
 end
 
@@ -2778,7 +2778,7 @@ end
 			Mode = Enum.OrientationAlignmentMode.OneAttachment, CFrame = root.CFrame.Rotation })
 		fly.aura = benda("Highlight", { Name = "BY1_Aura", Adornee = char, FillTransparency = 1,
 			OutlineColor = TEMA.aksen, DepthMode = Enum.HighlightDepthMode.Occluded, Enabled = false },
-			workspace.CurrentCamera)
+		workspace.CurrentCamera)
 
 		-- jejak cahaya di tangan & kaki, semburan di kaki (cuma di layar lu)
 		local UJUNG = r15 and { { "LeftHand", 0 }, { "RightHand", 0 }, { "LeftFoot", 0, true }, { "RightFoot", 0, true } }
@@ -2880,6 +2880,11 @@ end
 
 	------------------------------------------------ SHADER
 	local PRESET = {
+		{ nama = "Realism by BIVERR#1", jam = 14.5, terang = 2.5, exposure = 0, dalam = rgb(70, 70, 80),
+			luar = rgb(128, 128, 128), tint = rgb(252, 248, 213), cerah = 0.05, kontras = 0.14, jenuh = -0.15,
+			bloom = { 1, 24, 2 }, sinar = 0.065, spread = 0.95, kabut = 0.395, haze = 0.5,
+			warnaKabut = rgb(255, 255, 255), decay = rgb(92, 60, 14), glare = 0, offset = 0,
+			dof = 0.2, fokus = 0.1, radius = 100, dekat = 0.25 },
 		{ nama = "Realistis", jam = 14, terang = 2.5, exposure = 0, dalam = rgb(70, 70, 80), luar = rgb(128, 130, 140),
 			tint = rgb(255, 249, 240), cerah = 0.02, kontras = 0.14, jenuh = 0.12, bloom = { 0.5, 24, 1.7 },
 			sinar = 0.08, kabut = 0.28, haze = 1.2, warnaKabut = rgb(199, 208, 224), dof = 0 },
@@ -2928,12 +2933,12 @@ end
 		tambah("ColorCorrectionEffect", { TintColor = p.tint, Brightness = p.cerah, Contrast = p.kontras,
 			Saturation = p.jenuh })
 		tambah("BloomEffect", { Intensity = p.bloom[1], Size = p.bloom[2], Threshold = p.bloom[3] })
-		tambah("SunRaysEffect", { Intensity = p.sinar, Spread = 0.8 })
-		tambah("Atmosphere", { Density = p.kabut, Haze = p.haze, Color = p.warnaKabut, Decay = p.warnaKabut,
-			Glare = 0.2, Offset = 0.2 })
+		tambah("SunRaysEffect", { Intensity = p.sinar, Spread = p.spread or 0.8 })
+		tambah("Atmosphere", { Density = p.kabut, Haze = p.haze, Color = p.warnaKabut, Decay = p.decay or p.warnaKabut,
+			Glare = p.glare or 0.2, Offset = p.offset or 0.2 })
 		if p.dof > 0 then
-			tambah("DepthOfFieldEffect", { FarIntensity = p.dof, FocusDistance = 25, InFocusRadius = 40,
-				NearIntensity = 0 })
+			tambah("DepthOfFieldEffect", { FarIntensity = p.dof, FocusDistance = p.fokus or 25, InFocusRadius = p.radius or 40,
+				NearIntensity = p.dekat or 0 })
 		end
 		isiCahaya()
 	end
@@ -3475,41 +3480,41 @@ end
 	end
 
 	pilihan(isi.xray, 0, "Tingkat tembus", { { "Tipis", 0.5 }, { "Sedang", 0.7 }, { "Tembus", 0.88 } },
-		function() return tembus end,
-		function(v)
-			tembus = v
-			if aktif.xray then setXray(true) end
-		end)
+	function() return tembus end,
+	function(v)
+		tembus = v
+		if aktif.xray then setXray(true) end
+	end)
 
 	pilihan(isi.fly, 0, "Kecepatan", { { "Santai", 50 }, { "Cepat", 100 }, { "Ngebut", 200 } },
-		function() return lajuTerbang end, function(v) lajuTerbang = v end)
+	function() return lajuTerbang end, function(v) lajuTerbang = v end)
 	pilihan(isi.fly, 72, "Gaya terbang", { { "Jet", "jet" }, { "Meluncur", "luncur" }, { "Melayang", "melayang" } },
-		function() return gaya end, function(v) gaya = v end)
+	function() return gaya end, function(v) gaya = v end)
 	tulisan(isi.fly, "PC: WASD + arah kamera, Space naik, Ctrl/Q turun, Shift boost", 16, 148, 438, 18, 11, REDUP)
 	tulisan(isi.fly, "HP: joystick + arah kamera, tombol ▲ ▼ BOOST di kanan layar", 16, 168, 438, 18, 11, REDUP)
 
 	pilihan(isi.dash, 0, "Jarak dash", { { "Pendek", 60 }, { "Sedang", 100 }, { "Jauh", 160 } },
-		function() return lajuDash end, function(v) lajuDash = v end)
+	function() return lajuDash end, function(v) lajuDash = v end)
 	pilihan(isi.dash, 72, "Bayangan badan", { { "Nyala", true }, { "Mati", false } },
-		function() return bayangDash end, function(v) bayangDash = v end)
+	function() return bayangDash end, function(v) bayangDash = v end)
 	tulisan(isi.dash, "Nyalain dulu, terus PC: tekan X. HP: tombol DASH di kanan layar.", 16, 148, 438, 18, 11, REDUP)
 
 	pilihan(isi.balon, 0, "Arah", { { "Naik pelan", 4 }, { "Diam", 0 }, { "Turun pelan", -3 } },
-		function() return lajuBalon end,
-		function(v)
-			lajuBalon = v
-			if aktif.balon then apung.dorong.LineVelocity = v end
-		end)
+	function() return lajuBalon end,
+	function(v)
+		lajuBalon = v
+		if aktif.balon then apung.dorong.LineVelocity = v end
+	end)
 	pilihan(isi.balon, 72, "Jumlah balon", { { "3", 3 }, { "5", 5 }, { "7", 7 } },
-		function() return jumlahBalon end,
-		function(v)
-			jumlahBalon = v
-			if aktif.balon then susunBalon() end
-		end)
+	function() return jumlahBalon end,
+	function(v)
+		jumlahBalon = v
+		if aktif.balon then susunBalon() end
+	end)
 	tulisan(isi.balon, "Jalan kiri kanan tetap bisa selagi melayang.", 16, 148, 438, 18, 11, REDUP)
 
 	pilihan(isi.freecam, 0, "Kecepatan kamera", { { "Pelan", 20 }, { "Normal", 50 }, { "Cepat", 120 } },
-		function() return lajuBebas end, function(v) lajuBebas = v end)
+	function() return lajuBebas end, function(v) lajuBebas = v end)
 	tulisan(isi.freecam, "PC: WASD, Space/E naik, Ctrl/Q turun, Shift ngebut", 16, 76, 438, 18, 11, REDUP)
 	tulisan(isi.freecam, "Tahan klik kanan buat nengok", 16, 96, 438, 18, 11, REDUP)
 	tulisan(isi.freecam, "HP: joystick jalan, geser sisi kanan layar buat nengok", 16, 116, 438, 18, 11, REDUP)
@@ -3921,7 +3926,7 @@ end
 				info = "Cocok buat rekam video." },
 			{ kunci = "serverhop", judul = "Server Hop", jenis = "ALAT", ket = "Pilih server tujuan",
 				info = "Pilih mau pindah ke server yang mana.", tanpaSaklar = true },
-		}) do
+			}) do
 			table.insert(FITUR, f)
 		end
 
@@ -3976,30 +3981,30 @@ end
 		tulisan(isi.antiafk, "Cukup nyalakan saklarnya.", 16, 0, 438, 18, 12, REDUP)
 
 		pilihan(isi.crosshair, 0, "Bentuk", { { "Plus", "plus" }, { "Titik", "titik" }, { "Bulat", "bulat" } },
-			function() return bentuk end, function(v) bentuk = v gambarBidik() end)
+		function() return bentuk end, function(v) bentuk = v gambarBidik() end)
 		pilihan(isi.crosshair, 72, "Ukuran", { { "Kecil", 5 }, { "Sedang", 8 }, { "Besar", 14 } },
-			function() return besarBidik end, function(v) besarBidik = v gambarBidik() end)
+		function() return besarBidik end, function(v) besarBidik = v gambarBidik() end)
 		pilihan(isi.crosshair, 144, "Warna", { { "Hijau", "hijau" }, { "Merah", "merah" },
 			{ "Putih", "putih" }, { "Ungu", "ungu" } },
-			function() return warnaBidik end, function(v) warnaBidik = v gambarBidik() end)
+		function() return warnaBidik end, function(v) warnaBidik = v gambarBidik() end)
 
 		pilihan(isi.fps, 0, "Posisi", { { "Atas tengah", "atas" }, { "Kiri bawah", "kiri" },
 			{ "Kanan bawah", "kanan" } },
-			function() return tempatFps end, function(v) tempatFps = v taruhFps() end)
+		function() return tempatFps end, function(v) tempatFps = v taruhFps() end)
 
 		pilihan(isi.fpsboost, 0, "Tingkat", { { "Ringan", "ringan" }, { "Maksimal", "maksimal" } },
-			function() return tingkat end,
-			function(v)
-				tingkat = v
-				if aktif.fpsboost then setBoost(true) end
-			end)
+		function() return tingkat end,
+		function(v)
+			tingkat = v
+			if aktif.fpsboost then setBoost(true) end
+		end)
 
 		pilihan(isi.orbit, 0, "Kecepatan", { { "Pelan", 0.25 }, { "Sedang", 0.5 }, { "Cepat", 1.2 } },
-			function() return lajuOrbit end, function(v) lajuOrbit = v end)
+		function() return lajuOrbit end, function(v) lajuOrbit = v end)
 		pilihan(isi.orbit, 72, "Jarak", { { "Dekat", 7 }, { "Sedang", 12 }, { "Jauh", 22 } },
-			function() return jarakOrbit end, function(v) jarakOrbit = v end)
+		function() return jarakOrbit end, function(v) jarakOrbit = v end)
 		pilihan(isi.orbit, 144, "Tinggi", { { "Rendah", 0 }, { "Sedang", 3 }, { "Atas", 9 } },
-			function() return tinggiOrbit end, function(v) tinggiOrbit = v end)
+		function() return tinggiOrbit end, function(v) tinggiOrbit = v end)
 
 		aksiBesar(isi.serverhop, 0, "Pindah ke server lain", function() pindah("acak") end)
 		aksiBesar(isi.serverhop, 52, "Pindah ke server terbanyak", function() pindah("ramai") end)
@@ -4519,13 +4524,13 @@ end
 
 		label(sub[1], 0, "Kecepatan")
 		deretPilih(sub[1], 18, { { "Lambat", 0.5 }, { "Normal", 1 }, { "Cepat", 1.8 } },
-			function() return lajuCreepy end, function(v) lajuCreepy = v end)
+		function() return lajuCreepy end, function(v) lajuCreepy = v end)
 		label(sub[1], 56, "Gaya jalan")
 		deretPilih(sub[1], 74, { { "Zombie", false }, { "Patah-patah", true } },
-			function() return patah end, function(v) patah = v end)
+		function() return patah end, function(v) patah = v end)
 		label(sub[1], 112, "Mata merah (cuma di lu)")
 		deretPilih(sub[1], 130, { { "Nyala", true }, { "Mati", false } },
-			function() return mataMerah end, function(v) mataMerah = v pasangMata() end)
+		function() return mataMerah end, function(v) mataMerah = v pasangMata() end)
 		tombolUtama(sub[1], function() return aktif.creepy end, setCreepy)
 
 		status(sub[2], function() return aktif.anchor end, "Badan lu terkunci", "Badan lu bebas")
@@ -4541,21 +4546,21 @@ end
 		end)
 		label(sub[4], 56, "Ukuran")
 		deretPilih(sub[4], 74, { { "2x", 2 }, { "3x", 3 }, { "5x", 5 } },
-			function() return kaliRaksasa end,
-			function(v)
-				kaliRaksasa = v
-				if aktif.giant then mulaiRaksasa() end
-			end)
+		function() return kaliRaksasa end,
+		function(v)
+			kaliRaksasa = v
+			if aktif.giant then mulaiRaksasa() end
+		end)
 		tombolUtama(sub[4], function() return aktif.giant end,
-			function(v)
-				if v then mulaiRaksasa() else stopRaksasa() end
-			end)
+		function(v)
+			if v then mulaiRaksasa() else stopRaksasa() end
+		end)
 
 		label(sub[5], 0, "Target")
 		pemilih(sub[5], 18, false, function() return sasaranBonk end, function(p) sasaranBonk = p end)
 		label(sub[5], 56, "Jumlah pukulan")
 		deretPilih(sub[5], 74, { { "1x", 1 }, { "3x", 3 } },
-			function() return jumlahPukul end, function(v) jumlahPukul = v end)
+		function() return jumlahPukul end, function(v) jumlahPukul = v end)
 		local pukul = tombol(sub[5], 14, 164, 298, 40, "PUKUL!", BLURPLE, 12)
 		pukul.Activated:Connect(bonk)
 
@@ -4566,10 +4571,11 @@ end
 	------------------------------------------------ SHADER: LANGIT & POHON
 	;(function()
 		-- urutan sama dengan PRESET: { langit, pohon }
-		local DUNIA = { { "cerah", "rimbun" }, { "senja", "gugur" }, { "sinematik", "sinematik" },
+		local DUNIA = { { "realism", "asli" }, { "cerah", "rimbun" }, { "senja", "gugur" }, { "sinematik", "sinematik" },
 			{ "galaksi", "neon" }, { "sakura", "sakura" }, { "abu", "salju" } }
 		-- atas, ufuk, bawah, jumlah bintang, awan (tutupan, warna)
 		local LANGIT = {
+			realism = {},
 			cerah = { rgb(36, 108, 220), rgb(176, 220, 255), rgb(120, 140, 165), 0, 0.55, rgb(255, 255, 255) },
 			senja = { rgb(48, 40, 110), rgb(255, 150, 90), rgb(70, 40, 60), 60, 0.6, rgb(255, 180, 150) },
 			galaksi = { rgb(6, 4, 24), rgb(80, 40, 140), rgb(8, 6, 20), 900 },
@@ -4704,6 +4710,13 @@ end
 					table.insert(benda, buat("Clouds", { Name = "BY1_Awan", Cover = d[5], Density = 0.35,
 						Color = d[6] }, tanah))
 				end
+			end
+			if nama == "realism" then
+				table.insert(benda, buat("Sky", { Name = "BY1_Langit",
+					SkyboxBk = url(11389748784), SkyboxDn = url(11389743619), SkyboxFt = url(11389734712),
+					SkyboxLf = url(11389739259), SkyboxRt = url(11389735910), SkyboxUp = url(11389742333),
+					StarCount = 3000, SunAngularSize = 5, MoonAngularSize = 11 }, Lighting))
+				return
 			end
 			for _, o in ipairs(efek) do -- kabut ditipiskan biar langitnya kelihatan
 				if o:IsA("Atmosphere") then o.Density, o.Haze, o.Color, o.Decay = 0.22, 0, d[2], d[2] end
@@ -4873,7 +4886,10 @@ end
 			terapPohon(nyala and DUNIA[presetAktif][2] or "asli")
 			if nyala then kacaSemua() else lepasKaca() end
 		end
-		setFitur.shader = setShader
+		setFitur.shader = function(nyala)
+			if nyala then presetAktif = 1 end
+			setShader(nyala)
+		end
 
 	end)()
 
@@ -4883,7 +4899,7 @@ end
 		local contoh = kotak(b, 8, 8, 124, 46, PUTIH, 10, 2)
 		contoh:SetAttribute("Tetap", true)
 		buat("UIGradient", { Rotation = 90, Color = ColorSequence.new(p.warnaKabut, p.luar) }, contoh)
-		tulisan(b, p.nama, 0, 60, 140, 22, 12, TEKS, Enum.Font.GothamBlack, TENGAH)
+		tulisan(b, p.nama, 0, 60, 140, 22, i == 1 and 11 or 12, TEKS, Enum.Font.GothamBlack, TENGAH)
 		local garis = tepi(b, TEPI, 2)
 		table.insert(segmen, { b = b, garis = garis, nilai = i, ambil = function() return presetAktif end })
 		b.Activated:Connect(function()
@@ -5459,59 +5475,59 @@ end
 ---------------------------------------------------------------- GESER
 -- input disimpan supaya jari kedua (misal putar kamera) tidak ikut menggeser
 do
-local inputPanel, inputSlider, awal, posAwal = nil, nil, nil, nil
+	local inputPanel, inputSlider, awal, posAwal = nil, nil, nil, nil
 
-local function klik(input)
-	local t = input.UserInputType
-	return t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch
-end
-
-local function gerak(aktif, input)
-	if not aktif then return false end
-	if aktif.UserInputType == Enum.UserInputType.Touch then return input == aktif end
-	return input.UserInputType == Enum.UserInputType.MouseMovement
-end
-
-local function lepas(aktif, input)
-	if not aktif then return false end
-	if aktif.UserInputType == Enum.UserInputType.Touch then return input == aktif end
-	return input.UserInputType == Enum.UserInputType.MouseButton1
-end
-
-local function aturSkala(x)
-	local porsi = math.clamp((x - rel.AbsolutePosition.X) / math.max(rel.AbsoluteSize.X, 1), 0, 1)
-	local baru = math.floor((0.5 + porsi * 1.5) * 10 + 0.5) / 10
-	if baru ~= state().skala then
-		cfgUbah().skala = baru
-		catSlider()
+	local function klik(input)
+		local t = input.UserInputType
+		return t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch
 	end
-end
 
-kepala.InputBegan:Connect(function(input)
-	if klik(input) then inputPanel, awal, posAwal = input, input.Position, panel.Position end
-end)
-area.InputBegan:Connect(function(input)
-	if klik(input) then
-		inputSlider = input
-		aturSkala(input.Position.X)
+	local function gerak(aktif, input)
+		if not aktif then return false end
+		if aktif.UserInputType == Enum.UserInputType.Touch then return input == aktif end
+		return input.UserInputType == Enum.UserInputType.MouseMovement
 	end
-end)
 
-sambung(UIS.InputChanged, function(input)
-	if gerak(inputSlider, input) then
-		aturSkala(input.Position.X)
-	elseif gerak(inputPanel, input) then
-		local d = input.Position - awal
-		panel.Position = UDim2.new(posAwal.X.Scale, posAwal.X.Offset + d.X, posAwal.Y.Scale, posAwal.Y.Offset + d.Y)
+	local function lepas(aktif, input)
+		if not aktif then return false end
+		if aktif.UserInputType == Enum.UserInputType.Touch then return input == aktif end
+		return input.UserInputType == Enum.UserInputType.MouseButton1
 	end
-end)
-sambung(UIS.InputEnded, function(input)
-	if lepas(inputSlider, input) then inputSlider = nil end
-	if lepas(inputPanel, input) then inputPanel = nil end
-end)
-sambung(UIS.InputBegan, function(input, dipakai)
-	if siap and not dipakai and input.KeyCode == TOMBOL_PANEL then tampil(not panel.Visible) end
-end)
+
+	local function aturSkala(x)
+		local porsi = math.clamp((x - rel.AbsolutePosition.X) / math.max(rel.AbsoluteSize.X, 1), 0, 1)
+		local baru = math.floor((0.5 + porsi * 1.5) * 10 + 0.5) / 10
+		if baru ~= state().skala then
+			cfgUbah().skala = baru
+			catSlider()
+		end
+	end
+
+	kepala.InputBegan:Connect(function(input)
+		if klik(input) then inputPanel, awal, posAwal = input, input.Position, panel.Position end
+	end)
+	area.InputBegan:Connect(function(input)
+		if klik(input) then
+			inputSlider = input
+			aturSkala(input.Position.X)
+		end
+	end)
+
+	sambung(UIS.InputChanged, function(input)
+		if gerak(inputSlider, input) then
+			aturSkala(input.Position.X)
+		elseif gerak(inputPanel, input) then
+			local d = input.Position - awal
+			panel.Position = UDim2.new(posAwal.X.Scale, posAwal.X.Offset + d.X, posAwal.Y.Scale, posAwal.Y.Offset + d.Y)
+		end
+	end)
+	sambung(UIS.InputEnded, function(input)
+		if lepas(inputSlider, input) then inputSlider = nil end
+		if lepas(inputPanel, input) then inputPanel = nil end
+	end)
+	sambung(UIS.InputBegan, function(input, dipakai)
+		if siap and not dipakai and input.KeyCode == TOMBOL_PANEL then tampil(not panel.Visible) end
+	end)
 
 end
 
