@@ -4899,7 +4899,7 @@ end
 
 	end)()
 
-	------------------------------------------------ CUACA REALISTIS, LAMPU PLAYER & SAKURA
+	------------------------------------------------ CUACA REALISTIS, LAMPU PLAYER & PARTIKEL
 	;(function()
 		-- nomor preset: 2 Realistis, 3 Senja, 4 Sinematik, 5 Malam, 6 Sakura
 		-- awan = { tutupan, tebal, warna }, lampu = { warna, terang }
@@ -4951,25 +4951,74 @@ end
 			end
 		end
 
-		---------------- kelopak sakura berguguran
+		---------------- partikel tiap preset
+		-- jatuh = kecepatan turun (min, max), angin = dorongan, goyang = ayunan
+		-- luas = setengah lebar kotak, bawah & tinggi = batas atas bawah dari titik tengah
+		local BULAT = Vector3.new(1, 1, 1)
+		local PARTIKEL = {
+			[1] = { -- Realism by BIVERR: debu cahaya melayang
+				jumlah = 140, ukuran = BULAT * 0.09, warna = { rgb(255, 240, 200), rgb(255, 252, 232) },
+				neon = 1, tembus = 0.3, jatuh = { -0.15, 0.35 }, angin = Vector3.new(0.3, 0, 0.1), goyang = 0.5,
+				luas = 20, bawah = -8, tinggi = 20 },
+			[2] = { -- Realistis: daun hijau tertiup angin
+				jumlah = 90, ukuran = Vector3.new(0.45, 0.05, 0.24),
+				warna = { rgb(92, 138, 58), rgb(124, 160, 66), rgb(70, 112, 50), rgb(160, 168, 80) },
+				jatuh = { 1, 2.6 }, angin = Vector3.new(3.5, 0, 1), goyang = 1.8, putar = true,
+				luas = 30, bawah = -10, tinggi = 30 },
+			[3] = { -- Senja: daun kering jingga + serbuk emas
+				jumlah = 150, ukuran = Vector3.new(0.5, 0.05, 0.34),
+				warna = { rgb(222, 112, 40), rgb(186, 66, 34), rgb(236, 162, 48), rgb(140, 82, 40) },
+				kilau = { tiap = 4, ukuran = BULAT * 0.11, warna = rgb(255, 196, 96) },
+				jatuh = { 1.2, 3 }, angin = Vector3.new(1.8, 0, 0.6), goyang = 1.4, putar = true,
+				luas = 30, bawah = -10, tinggi = 32 },
+			[4] = { -- Sinematik: hujan
+				jumlah = 320, ukuran = Vector3.new(0.05, 1.7, 0.05), warna = { rgb(180, 204, 232) },
+				kotak = true, tembus = 0.55, jatuh = { 48, 62 }, angin = Vector3.new(6, 0, 0), goyang = 0,
+				condong = math.atan2(6, 55), luas = 28, bawah = -12, tinggi = 34 },
+			[5] = { -- Malam: kunang-kunang
+				jumlah = 70, ukuran = BULAT * 0.16, warna = { rgb(214, 255, 110), rgb(255, 226, 110) },
+				neon = 1, jatuh = { -0.2, 0.2 }, angin = Vector3.new(0, 0, 0), goyang = 1.6, kedip = true,
+				lampu = 9, luas = 24, bawah = -9, tinggi = 16 },
+			[6] = { -- Sakura: kelopak berguguran
+				jumlah = 220, ukuran = Vector3.new(0.35, 0.05, 0.26),
+				warna = { rgb(255, 183, 214), rgb(255, 208, 229), rgb(255, 150, 196), rgb(255, 238, 245) },
+				neon = 10, jatuh = { 1.5, 3.5 }, angin = Vector3.new(0.8, 0, 0), goyang = 1.2, putar = true,
+				luas = 30, bawah = -10, tinggi = 32 },
+			[7] = { -- Hitam Putih: salju
+				jumlah = 260, ukuran = BULAT * 0.17, warna = { rgb(255, 255, 255), rgb(226, 230, 236) },
+				jatuh = { 1.4, 3.2 }, angin = Vector3.new(0.6, 0, 0.2), goyang = 0.9,
+				luas = 28, bawah = -10, tinggi = 32 },
+		}
+		local jenisAktif -- setelan partikel yang lagi jalan
+
 		local function tengah()
 			local cf = workspace.CurrentCamera.CFrame
 			return cf.Position + cf.LookVector * 18
 		end
 
-		local function buatKelopak()
+		local function buatPartikel()
+			local c = PARTIKEL[presetAktif]
+			if not c then return end
+			jenisAktif = c
 			local pusat = tengah()
-			local WARNA_KELOPAK = { rgb(255, 183, 214), rgb(255, 208, 229), rgb(255, 150, 196), rgb(255, 238, 245) }
-			for i = 1, 220 do
-				local part = buat("Part", { Name = "BY1_Kelopak", Size = Vector3.new(0.35, 0.05, 0.26),
-					Color = WARNA_KELOPAK[i % #WARNA_KELOPAK + 1],
-					Material = i % 10 == 0 and Enum.Material.Neon or Enum.Material.SmoothPlastic,
+			for i = 1, c.jumlah do
+				local ukuran, warna = c.ukuran, c.warna[i % #c.warna + 1]
+				local neon = c.neon ~= nil and i % c.neon == 0
+				if c.kilau and i % c.kilau.tiap == 0 then
+					ukuran, warna, neon = c.kilau.ukuran, c.kilau.warna, true
+				end
+				local part = buat("Part", { Name = "BY1_Partikel", Size = ukuran, Color = warna,
+					Material = neon and Enum.Material.Neon or Enum.Material.SmoothPlastic,
+					Transparency = c.tembus or 0,
 					Anchored = true, CanCollide = false, CanTouch = false, CanQuery = false, CastShadow = false },
 				workspace.CurrentCamera)
-				buat("SpecialMesh", { MeshType = Enum.MeshType.Sphere }, part)
-				local pos = pusat + Vector3.new(acak:NextNumber(-30, 30), acak:NextNumber(-10, 22),
-					acak:NextNumber(-30, 30))
-				table.insert(kelopak, { part = part, pos = pos, laju = acak:NextNumber(1.5, 3.5),
+				if not c.kotak then buat("SpecialMesh", { MeshType = Enum.MeshType.Sphere }, part) end
+				if c.lampu and i % c.lampu == 0 then
+					buat("PointLight", { Color = warna, Brightness = 1.2, Range = 6 }, part)
+				end
+				local pos = pusat + Vector3.new(acak:NextNumber(-c.luas, c.luas),
+					acak:NextNumber(c.bawah, c.bawah + c.tinggi), acak:NextNumber(-c.luas, c.luas))
+				table.insert(kelopak, { part = part, pos = pos, laju = acak:NextNumber(c.jatuh[1], c.jatuh[2]),
 					fase = acak:NextNumber(0, 6.28), putar = acak:NextNumber(0.8, 2.5) })
 				table.insert(benda, part)
 			end
@@ -4977,16 +5026,27 @@ end
 
 		sambung(RunService.RenderStepped, function(dt)
 			if #kelopak == 0 then return end
+			local c = jenisAktif
 			local pusat = tengah()
 			local t = os.clock()
+			local luas = c.luas
 			for _, k in ipairs(kelopak) do
-				local pos = k.pos + Vector3.new(0.8 + math.sin(t + k.fase) * 1.2, -k.laju,
-					math.cos(t * 0.8 + k.fase) * 1.2) * dt
-				local d = pos - pusat
+				local gerak = c.angin + Vector3.new(math.sin(t + k.fase) * c.goyang, -k.laju,
+					math.cos(t * 0.8 + k.fase) * c.goyang)
+				local d = k.pos + gerak * dt - pusat
 				-- yang keluar kotak muncul lagi dari sisi seberang
-				k.pos = pusat + Vector3.new((d.X + 30) % 60 - 30, (d.Y + 10) % 32 - 10, (d.Z + 30) % 60 - 30)
-				k.part.CFrame = CFrame.new(k.pos)
-					* CFrame.Angles(t * k.putar + k.fase, t * 0.7, math.sin(t * 2 + k.fase))
+				k.pos = pusat + Vector3.new((d.X + luas) % (luas * 2) - luas,
+					(d.Y - c.bawah) % c.tinggi + c.bawah, (d.Z + luas) % (luas * 2) - luas)
+				local cf = CFrame.new(k.pos)
+				if c.putar then
+					cf = cf * CFrame.Angles(t * k.putar + k.fase, t * 0.7, math.sin(t * 2 + k.fase))
+				elseif c.condong then
+					cf = cf * CFrame.Angles(0, 0, c.condong)
+				end
+				k.part.CFrame = cf
+				if c.kedip then
+					k.part.Transparency = math.clamp(0.45 - math.sin(t * k.putar + k.fase) * 0.8, 0, 1)
+				end
 			end
 		end)
 
@@ -4996,10 +5056,7 @@ end
 			bersih()
 			shaderLama(nyala)
 			if not nyala then return end
-			if presetAktif == 6 then
-				buatKelopak()
-				return
-			end
+			buatPartikel()
 			local e = EKSTRA[presetAktif]
 			if not e then return end
 			if presetAktif == 4 then
