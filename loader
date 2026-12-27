@@ -12,6 +12,7 @@
 --   kartu efek ............. DAFTAR_EFEK
 --   gambar ikon kartu ...... IKON_EFEK
 --   header ................. -- header
+--   musik tab Creator ...... URL_MUSIK
 --   Xray, Superfly, Dash ... TAB UNIVERSAL
 --   gaya semua tombol ...... local function tombol
 -- Kompatibel dengan semua executor: paste lalu Execute
@@ -7486,7 +7487,7 @@ YdPCzO2yINnhq1b4zsJnc7hA7J3aQ3z+AFlZcGHuEdkcg4t4Vl0Xn1/l47PN1nKHr16tGHf4pjb0adrx
 	}) }, cincinFoto), 3)
 	kotak(profil, 81, 73, 70, 70, DALAM, 35, 6)
 	local foto = kotak(profil, 84, 76, 64, 64, KARTU, 32, 7)
-	local fotoBesar, fotoKecil
+	local fotoBesar
 	if CREATOR_USERID > 0 then
 		fotoBesar = fotoAvatar(foto, CREATOR_USERID, 32)
 	else
@@ -7620,28 +7621,25 @@ YdPCzO2yINnhq1b4zsJnc7hA7J3aQ3z+AFlZcGHuEdkcg4t4Vl0Xn1/l47PN1nKHr16tGHf4pjb0adrx
 	ikonDiscord(hero, { Position = UDim2.fromOffset(278, 16), Size = UDim2.fromOffset(166, 166),
 		ImageTransparency = 0.91, ImageColor3 = PUTIH, Rotation = -12, ZIndex = 1 })
 
-	local slot = kotak(hero, 20, 20, 52, 52, PUTIH, 16, 2)
+	local slot = kotak(hero, 20, 22, 52, 52, PUTIH, 16, 2)
 	if not ikonDiscord(slot, { Size = UDim2.fromScale(0.74, 0.74), Position = UDim2.fromScale(0.13, 0.13),
 		ImageColor3 = IKON_DISCORD > 0 and PUTIH or rgb(88, 101, 242), ZIndex = 2 }) then
 		tulisan(slot, "DC", 0, 0, 52, 52, 18, HITAM, Enum.Font.GothamBlack, TENGAH)
 	end
-	local pilKom = kotak(hero, 84, 35, 104, 22, HITAM, 11)
-	pilKom.BackgroundTransparency = 0.55
-	tulisan(pilKom, "COMMUNITY", 0, 0, 104, 22, 10, PUTIH, Enum.Font.GothamBlack, TENGAH)
+	tulisan(hero, NAMA_CREATOR, 86, 27, 220, 22, 17, PUTIH, Enum.Font.Michroma)
+	kotak(hero, 87, 57, 7, 7, HIJAU, 4)
+	tulisan(hero, "Official Server", 100, 51, 200, 18, 12, PUTIH, Enum.Font.GothamBold).TextTransparency = 0.2
 
-	tulisan(hero, "Join Discord", 20, 86, 420, 30, 28, PUTIH, Enum.Font.GothamBlack)
-	tulisan(hero, "Community", 20, 116, 420, 30, 28, PUTIH, Enum.Font.GothamBlack).TextTransparency = 0.35
+	tulisan(hero, "Join Discord", 20, 92, 420, 30, 28, PUTIH, Enum.Font.GothamBlack)
+	tulisan(hero, "Community", 20, 122, 420, 30, 28, PUTIH, Enum.Font.GothamBlack).TextTransparency = 0.35
 
 	local ket = tulisan(hero, "Info update script, request fitur, dan bantuan kalau ada error.",
-		20, 156, 424, 30, 13, PUTIH)
+		20, 162, 424, 30, 13, PUTIH)
 	ket.TextWrapped = true
 	ket.TextTransparency = 0.15
 
-	local salinBtn = tombol(hero, 20, 194, 424, 50, "Salin link Discord", PUTIH, 16)
+	local salinBtn = tombol(hero, 20, 210, 424, 50, "Salin link Discord", PUTIH, 16)
 	salinBtn.TextColor3 = HITAM
-
-	local mini = kotak(hero, 22, 252, 22, 22, KARTU, 11, 2)
-	if CREATOR_USERID > 0 then fotoKecil = fotoAvatar(mini, CREATOR_USERID, 11) end
 
 	-- cadangan kalau rbxthumb kosong: foto creator diunduh langsung dari web Roblox
 	task.spawn(function()
@@ -7661,11 +7659,8 @@ YdPCzO2yINnhq1b4zsJnc7hA7J3aQ3z+AFlZcGHuEdkcg4t4Vl0Xn1/l47PN1nKHr16tGHf4pjb0adrx
 			warn("[Panel by #1] foto creator:", hasil)
 			return
 		end
-		for _, o in pairs({ fotoBesar, fotoKecil }) do
-			if o.Parent then o.Image = hasil end
-		end
+		if fotoBesar and fotoBesar.Parent then fotoBesar.Image = hasil end
 	end)
-	tulisan(hero, "Undangan dari " .. NAMA_CREATOR, 52, 253, 300, 20, 12, PUTIH).TextTransparency = 0.15
 
 	local nomorSalin = 0
 	salinBtn.Activated:Connect(function()
@@ -7724,6 +7719,81 @@ YdPCzO2yINnhq1b4zsJnc7hA7J3aQ3z+AFlZcGHuEdkcg4t4Vl0Xn1/l47PN1nKHr16tGHf4pjb0adrx
 				0, false, (i - 1) * 0.05), { Position = v[2] }):Play()
 		end
 	end)
+
+	---------------- MUSIK TAB CREATOR (fade in waktu tab dibuka)
+	;(function()
+		-- TEMPEL LINK RAW FILE MP3 DI SINI (link yang langsung ke file, bukan halaman web)
+		local URL_MUSIK = "https://raw.githubusercontent.com/fathirraihan0-debug/biverr-musik/main/BY1_musik_creator.mp3"
+		local FILE = "BY1_musik_creator.mp3" -- kalau ganti lagu, ganti juga nama ini biar diunduh ulang
+		local VOLUME, FADE_MASUK, FADE_KELUAR = 0.45, 1.5, 0.4 -- volume, lama fade (detik)
+
+		local SoundService = game:GetService("SoundService")
+		local lagu, tween
+		local memuat, mati = false, false
+
+		local function harusBunyi()
+			return not mati and panel.Visible and hal.Visible
+		end
+
+		local function pudar(target, lama)
+			if tween then tween:Cancel() end
+			tween = TweenService:Create(lagu, TweenInfo.new(lama, Enum.EasingStyle.Sine), { Volume = target })
+			tween:Play()
+			return tween
+		end
+
+		local function siapkan()
+			local ambil = getcustomasset or getsynasset
+			assert(ambil and writefile and isfile, "executor tidak bisa memuat audio")
+			if not isfile(FILE) then
+				assert(URL_MUSIK ~= "", "URL_MUSIK belum diisi")
+				local data = game:HttpGet(URL_MUSIK)
+				assert(string.sub(data, 1, 3) == "ID3" or string.byte(data, 1) == 255, "link bukan file mp3 langsung")
+				writefile(FILE, data)
+			end
+			return ambil(FILE)
+		end
+
+		local function atur()
+			if harusBunyi() then
+				if not lagu then
+					if memuat then return end
+					memuat = true
+					task.spawn(function()
+						local ok, hasil = pcall(siapkan)
+						memuat = false
+						if mati then return end
+						if not ok then
+							warn("[Panel by #1] musik creator:", hasil)
+							return
+						end
+						lagu = buat("Sound", { Name = "BY1_MusikCreator", SoundId = hasil, Looped = true,
+							Volume = 0 }, SoundService)
+						atur()
+					end)
+					return
+				end
+				if not lagu.IsPlaying then
+					lagu.Volume = 0
+					lagu:Play()
+				end
+				pudar(VOLUME, FADE_MASUK)
+			elseif lagu and lagu.IsPlaying then
+				pudar(0, FADE_KELUAR).Completed:Connect(function(status)
+					if status == Enum.PlaybackState.Completed and lagu and not harusBunyi() then lagu:Stop() end
+				end)
+			end
+		end
+
+		sambung(hal:GetPropertyChangedSignal("Visible"), atur)
+		sambung(panel:GetPropertyChangedSignal("Visible"), atur)
+
+		env.BY1_BersihMusik = function()
+			mati = true
+			if tween then tween:Cancel() end
+			if lagu then lagu:Destroy() lagu = nil end
+		end
+	end)()
 
 	---------------- PANEL POP-UP (Update / Request / Support)
 	local popup = {}
@@ -8424,6 +8494,7 @@ local function unload()
 	bersihEmote()
 	bersihBaju()
 	if env.BY1_BersihTambahan then env.BY1_BersihTambahan() end
+	if env.BY1_BersihMusik then env.BY1_BersihMusik() env.BY1_BersihMusik = nil end
 	if env.BY1_BersihTroll then env.BY1_BersihTroll() env.BY1_BersihTroll = nil end
 	if env.BY1_BersihUniversal then env.BY1_BersihUniversal() end
 	RunService:UnbindFromRenderStep("BY1_Evade")
