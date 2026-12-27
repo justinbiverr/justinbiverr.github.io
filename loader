@@ -2409,9 +2409,10 @@ end
 		end
 
 		local tombolTab, cache, aktifTab = {}, {}, 1
-		local tombolCari
+		local tombolCari, lapisan
 		local function buka(i)
 			aktifTab = i
+			if lapisan then lapisan.Visible = false end
 			local cari = tab[i].urut == nil
 			isian.Visible, tombolCari.Visible = cari, cari
 			list.Visible = not cari
@@ -2440,7 +2441,13 @@ end
 		end)
 		tombolCari.Visible = false
 
-		return panel, ket, function() buka(aktifTab) end
+		local function tampilkan(frame) -- ganti daftar dengan lapisan lain
+			lapisan = frame
+			list.Visible, isian.Visible, tombolCari.Visible = false, false, false
+			frame.Visible = true
+		end
+
+		return panel, ket, function() buka(aktifTab) end, tampilkan
 	end
 
 	------------------------------------------------ ANIMASI: karakter sendiri, otomatis kelihatan orang lain
@@ -2448,6 +2455,7 @@ end
 		swim = true, swimidle = true }
 	local pilihan = {} -- [slot] = { [nama Animation] = AnimationId }
 	local animAsli = {} -- [Animation] = AnimationId sebelum diganti
+	local asalSlot = {} -- [slot] = { kunci, nama } pack yang lagi dipakai di slot itu
 	local nomorAnim = 0
 
 	local function bagianKarakter()
@@ -2466,11 +2474,16 @@ end
 		animate.Disabled = false
 	end
 
+	-- balikin ke asli dulu, baru pasang yang dipilih (jadi per bagian bisa dilepas)
 	local function terapkanAnim()
 		local char, hum = bagianKarakter()
 		local animate = char and char:FindFirstChild("Animate")
 		if not (hum and animate) then return false end
-		local kena = false
+		local berubah, kena = false, false
+		for a, id in pairs(animAsli) do
+			a.AnimationId = id
+			berubah = true
+		end
 		for slot, isi in pairs(pilihan) do
 			local wadah = animate:FindFirstChild(slot)
 			if wadah then
@@ -2479,13 +2492,13 @@ end
 					if a:IsA("Animation") then
 						if animAsli[a] == nil then animAsli[a] = a.AnimationId end
 						a.AnimationId = isi[a.Name] or cadangan
-						kena = true
+						berubah, kena = true, true
 					end
 				end
 			end
 		end
-		if kena then mulaiUlang(animate, hum) end
-		return kena
+		if berubah then mulaiUlang(animate, hum) end
+		return kena or next(pilihan) == nil
 	end
 
 	-- baca satu asset animasi katalog, masukkan ke "hasil"
@@ -2505,6 +2518,73 @@ end
 			end
 		end
 		return jumlah
+	end
+
+	local GRUP = { { "Idle", { "idle" } }, { "Jalan", { "walk" } }, { "Lari", { "run" } }, { "Lompat", { "jump" } },
+		{ "Jatuh", { "fall" } }, { "Manjat", { "climb" } }, { "Renang", { "swim", "swimidle" } } }
+	local paket -- pack yang lagi dibuka: { kunci, nama, hasil }
+	local lembar, judulPaket, tombolGrup, tampilLembar -- dibuat bareng popup
+
+	local function slotTersedia(slots)
+		local t = {}
+		for _, slot in ipairs(slots) do
+			if paket.hasil[slot] then table.insert(t, slot) end
+		end
+		return t
+	end
+
+	local function semuaSlot()
+		local t = {}
+		for slot in pairs(paket.hasil) do table.insert(t, slot) end
+		return t
+	end
+
+	local function sudahDipakai(slots)
+		for _, slot in ipairs(slots) do
+			if not (asalSlot[slot] and asalSlot[slot].kunci == paket.kunci) then return false end
+		end
+		return #slots > 0
+	end
+
+	local function ringkas()
+		local t = {}
+		for _, g in ipairs(GRUP) do
+			local x = asalSlot[g[2][1]] or asalSlot[g[2][2] or ""]
+			if x then table.insert(t, g[1] .. ": " .. x.nama) end
+		end
+		return #t == 0 and "Belum dipakai" or table.concat(t, ", ")
+	end
+
+	local function catPilih()
+		if not paket then return end
+		judulPaket.Text = paket.nama
+		for i, b in ipairs(tombolGrup) do
+			local slots = i == 1 and semuaSlot() or slotTersedia(GRUP[i - 1][2])
+			b.BackgroundColor3 = sudahDipakai(slots) and BLURPLE or MATI
+			b.TextColor3 = #slots > 0 and TEKS or REDUP
+		end
+	end
+
+	-- pencet sekali pasang, pencet lagi lepas bagian itu
+	local function pasangBagian(slots, ket)
+		if #slots == 0 then notif("Pack ini gak punya bagian itu") return end
+		local lepas = sudahDipakai(slots)
+		for _, slot in ipairs(slots) do
+			if lepas then
+				pilihan[slot], asalSlot[slot] = nil, nil
+			else
+				pilihan[slot] = paket.hasil[slot]
+				asalSlot[slot] = { kunci = paket.kunci, nama = paket.nama }
+			end
+		end
+		catPilih()
+		if terapkanAnim() then
+			ket.Text = ringkas()
+			reaksi(not lepas)
+		else
+			ket.Text = "Map ini pakai animasi sendiri"
+			notif("Map ini gak support ganti animasi")
+		end
 	end
 
 	local function pakaiAnim(id, nama, sumber, ket)
@@ -2528,20 +2608,25 @@ end
 			notif("Gagal, atau itu bukan animasi")
 			return
 		end
-		for slot, isi in pairs(hasil) do pilihan[slot] = isi end
-		if terapkanAnim() then
-			ket.Text = "Dipakai: " .. nama
-			reaksi(true)
-			notif(nama .. " dipakai")
-		else
-			ket.Text = "Map ini pakai animasi sendiri"
-			notif("Map ini gak support ganti animasi")
+		paket = { kunci = nama .. "#" .. id, nama = nama, hasil = hasil }
+		ket.Text = ringkas()
+		local grup = 0
+		for _, g in ipairs(GRUP) do
+			if #slotTersedia(g[2]) > 0 then grup = grup + 1 end
 		end
+		if grup == 1 then -- cuma satu bagian (misal ID idle doang), langsung pasang
+			if not sudahDipakai(semuaSlot()) then pasangBagian(semuaSlot(), ket) end
+			return
+		end
+		catPilih()
+		tampilLembar(lembar)
 	end
 
 	local function resetAnim()
 		nomorAnim = nomorAnim + 1
 		table.clear(pilihan)
+		table.clear(asalSlot)
+		catPilih()
 		if next(animAsli) == nil then return end -- belum pernah diganti, jangan ganggu animasi
 		for a, id in pairs(animAsli) do pcall(function() a.AnimationId = id end) end
 		table.clear(animAsli)
@@ -2721,10 +2806,29 @@ end
 
 	------------------------------------------------ popup-nya
 	local panelAnim, ketAnim, bukaAnim
-	panelAnim, ketAnim, bukaAnim = buatPopup("ANIMASI (server, orang lain bisa liat)",
+	panelAnim, ketAnim, bukaAnim, tampilLembar = buatPopup("ANIMASI (server, orang lain bisa liat)",
 		{ { nama = "Trending", urut = "bestselling" }, { nama = "Cari ID" } },
 		"ID atau link animasi / bundle", "animations", pakaiAnim,
 		function() resetAnim() ketAnim.Text = "Belum dipakai" end)
+
+	-- lembar pilihan bagian animasi
+	lembar = kotak(panelAnim, 0, 72, 462, 156)
+	lembar.Visible = false
+	judulPaket = tulisan(lembar, "", 4, 0, 454, 22, 12, TEKS, Enum.Font.GothamBlack, TENGAH)
+	judulPaket.TextTruncate = Enum.TextTruncate.AtEnd
+	tombolGrup = {}
+	for i = 1, #GRUP + 1 do
+		local b = tombol(lembar, 4 + ((i - 1) % 4) * 114, 28 + math.floor((i - 1) / 4) * 40, 106, 32,
+			i == 1 and "Semua" or GRUP[i - 1][1], MATI, 8)
+		b.TextSize = 12
+		b.Activated:Connect(function()
+			pasangBagian(i == 1 and semuaSlot() or slotTersedia(GRUP[i - 1][2]), ketAnim)
+		end)
+		tombolGrup[i] = b
+	end
+	local selesai = tombol(lembar, 176, 116, 110, 28, "Selesai", MATI, 8)
+	selesai.TextSize = 12
+	selesai.Activated:Connect(function() bukaAnim() end)
 
 	local panelBody, ketBody, bukaBody
 	panelBody, ketBody, bukaBody = buatPopup("BODY & BUNDLE (cuma di layar lu)",
