@@ -2493,7 +2493,7 @@ end
 	local aktif = { xray = false, fly = false, spectate = false, shader = false, balon = false, dash = false,
 		freecam = false, rejoin = false, autoexec = false }
 	local stopBebas -- isinya di FREECAM
-	local dipilih = "xray"
+	local dipilih = "pemain"
 	local catUniversal = function() end
 
 	------------------------------------------------ XRAY
@@ -4525,6 +4525,19 @@ end
 		table.insert(kartuU, { f = f, garis = garis })
 		isi.troll = kotak(kanan, 0, 62, 470, 294)
 		listFitur.CanvasSize = UDim2.fromOffset(0, #FITUR * 66)
+
+		-- URUTAN KARTU: Info Pemain, Shader, lalu VISUAL, SERVER, sisanya.
+		-- Di dalam satu kelompok urutannya sama kayak daftar aslinya
+		local KHUSUS, JENIS = { pemain = 1, shader = 2 }, { VISUAL = 3, SERVER = 4 }
+		local nomor = 0
+		for peringkat = 1, 5 do
+			for _, k in ipairs(kartuU) do
+				if (KHUSUS[k.f.kunci] or JENIS[k.f.jenis] or 5) == peringkat then
+					k.garis.Parent.Position = UDim2.fromOffset(6 + 110, 2 + nomor * 66 + 30) -- titik tengah kartu
+					nomor = nomor + 1
+				end
+			end
+		end
 
 		------------------------------------------------ PANEL TROLL
 		local MENU = {
