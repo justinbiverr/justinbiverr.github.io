@@ -2682,6 +2682,7 @@ end
 	local function copotBody()
 		if boneka then
 			RunService:UnbindFromRenderStep("BY1_Bundle")
+			boneka.sambungan:Disconnect()
 			for _, salinan in pairs(boneka.api) do
 				for emitter in pairs(salinan.mati) do pcall(function() emitter.Enabled = true end) end
 			end
@@ -2912,6 +2913,14 @@ end
 		end
 	end
 
+	-- Humanoid suka menyalakan CanCollide lagi; kalau nyala, badan bundle mendorong badan asli (jadi terbang)
+	local function matikanTabrakan()
+		if not boneka then return end
+		for _, v in ipairs(boneka.model:GetDescendants()) do
+			if v:IsA("BasePart") then v.CanCollide = false end
+		end
+	end
+
 	local function pasangBoneka(model)
 		copotBody()
 		local b = { model = model, aksesoris = {}, asli = {}, baju = {}, kaki = {}, api = {}, larp = {} }
@@ -2951,6 +2960,8 @@ end
 		for _, kelas in ipairs(BAJU) do b.baju[kelas] = { bawaan = model:FindFirstChildOfClass(kelas) } end
 		model.Name = "BY1_Body"
 		boneka = b
+		matikanTabrakan()
+		b.sambungan = RunService.Stepped:Connect(matikanTabrakan) -- jalan tepat sebelum fisika
 		RunService:BindToRenderStep("BY1_Bundle", Enum.RenderPriority.Last.Value + 3, gambarBoneka)
 	end
 
