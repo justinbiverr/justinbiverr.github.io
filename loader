@@ -132,6 +132,7 @@ do
 		end)
 	end
 end
+SETTING.badge = false -- Profile badge selalu mulai OFF, player sendiri yang nyalain
 if not DAFTAR_TEMA[SETTING.tema] then SETTING.tema = "Chrome" end
 local TEMA = DAFTAR_TEMA[SETTING.tema]
 
@@ -1677,18 +1678,20 @@ do
 		return b
 	end
 	local function menu(x, y, judul, aksi)
-		local b = tombol(kartu, x, y, 220, 38, "", KARTU, 12)
+		local b = tombol(kartu, x, y, 220, 34, "", KARTU, 12)
 		tepi(b, TEPI, 1)
-		ikutTema(kotak(b, 10, 10, 4, 18, PUTIH, 2, 2), "BackgroundColor3")
-		tulisan(b, judul, 22, 0, 164, 38, 13, TEKS, Enum.Font.GothamBlack)
-		tulisan(b, "›", 190, 0, 16, 38, 16, REDUP, Enum.Font.GothamBlack, Enum.TextXAlignment.Right)
+		ikutTema(kotak(b, 10, 8, 4, 18, PUTIH, 2, 2), "BackgroundColor3")
+		tulisan(b, judul, 22, 0, 164, 34, 13, TEKS, Enum.Font.GothamBlack)
+		tulisan(b, "›", 190, 0, 16, 34, 16, REDUP, Enum.Font.GothamBlack, Enum.TextXAlignment.Right)
 		b.Activated:Connect(aksi)
 	end
 
-	menu(4, 166, "Larp accessories", function() bukaPanel(larp) end)
-	menu(232, 166, "Pasang ke pemain lain", function() bukaPanel(daftar) end)
-	menu(4, 214, "Baju", function() bukaPanel(bajuPanel) end)
-	menu(232, 214, "Emote", function() bukaPanel(emotePanel) end)
+	menu(4, 160, "Larp accessories", function() bukaPanel(larp) end)
+	menu(232, 160, "Pasang ke pemain lain", function() bukaPanel(daftar) end)
+	menu(4, 199, "Baju & Celana", function() bukaPanel(bajuPanel) end)
+	menu(232, 199, "Emote", function() bukaPanel(emotePanel) end)
+	menu(4, 238, "Animasi (server)", function() if env.BY1_BukaAnim then env.BY1_BukaAnim() end end)
+	menu(232, 238, "Body & Bundle", function() if env.BY1_BukaBody then env.BY1_BukaBody() end end)
 	kecil(daftar, 4, 4, 100, "‹ Kembali", function() bukaPanel(kartu) end)
 	kecil(larp, 4, 4, 100, "‹ Kembali", function() bukaPanel(kartu) end)
 	tulisan(larp, "LARP ACCESSORIES", 116, 4, 300, 28, 12, TEKS, Enum.Font.GothamBlack)
@@ -2178,7 +2181,7 @@ do
 		return b
 	end
 	kecil(4, 4, 100, "‹ Kembali", function() bukaPanel(kartu) end)
-	tulisan(bajuPanel, "BAJU (cuma di layar lu)", 116, 4, 320, 28, 12, TEKS, Enum.Font.GothamBlack)
+	tulisan(bajuPanel, "BAJU & CELANA (cuma di layar lu)", 116, 4, 320, 28, 12, TEKS, Enum.Font.GothamBlack)
 	local ket = tulisan(bajuPanel, "", 4, 220, 340, 28, 12, REDUP)
 	ket.TextTruncate = Enum.TextTruncate.AtEnd
 
@@ -2260,7 +2263,7 @@ do
 		lagiMuat = true
 		local ok, hasil = pcall(function()
 			local q = CatalogSearchParams.new()
-			q.AssetTypes = { Enum.AvatarAssetType.Shirt, Enum.AvatarAssetType.Pants, Enum.AvatarAssetType.TShirt }
+			q.AssetTypes = { Enum.AvatarAssetType.Shirt, Enum.AvatarAssetType.Pants } -- Classic Shirts & Classic Pants aja
 			q.IncludeOffSale = false
 			q.Limit = 30
 			q.SortType = pilihEnum(Enum.CatalogSortType, "bestselling")
@@ -2319,6 +2322,430 @@ do
 		end
 	end)
 end
+
+---------------------------------------------------------------- ANIMASI (server) + BODY & BUNDLE (visual)
+;(function() -- dibungkus function biar tidak kena batas 200 local
+	local Katalog = game:GetService("AvatarEditorService")
+	local Aset = game:GetService("AssetService")
+
+	local function pilihEnum(daftarEnum, nama)
+		for _, e in ipairs(daftarEnum:GetEnumItems()) do
+			if string.lower(e.Name) == nama then return e end
+		end
+	end
+
+	-- urut: "bestselling" (terlaris minggu ini) atau "pricehightolow" (termahal buatan Roblox)
+	local function cariBundle(jenis, urut)
+		local ok, hasil = pcall(function()
+			local q = CatalogSearchParams.new()
+			q.BundleTypes = { pilihEnum(Enum.BundleType, jenis) }
+			q.Limit = 30
+			q.SortType = pilihEnum(Enum.CatalogSortType, urut)
+			if urut == "bestselling" then
+				q.SortAggregation = pilihEnum(Enum.CatalogSortAggregation, "pastweek")
+				q.IncludeOffSale = false
+			else
+				q.CreatorName = "Roblox"
+				q.IncludeOffSale = true
+			end
+			local pages
+			if not pcall(function() pages = Katalog:SearchCatalogAsync(q) end) then
+				pages = Katalog:SearchCatalog(q)
+			end
+			return pages:GetCurrentPage()
+		end)
+		if ok then return hasil end
+		warn("[Panel by #1] katalog bundle:", hasil)
+		notif("Katalog gagal dimuat")
+	end
+
+	local function detailBundle(id)
+		local info
+		if not pcall(function() info = Aset:GetBundleDetailsAsync(id) end) then
+			pcall(function() info = Aset:GetBundleDetails(id) end)
+		end
+		return info
+	end
+
+	-- rangka popup: judul, tab, kotak ID, daftar, keterangan, tombol lepas
+	local function buatPopup(judul, tab, contoh, jenis, pakai, lepas)
+		local panel = kotak(halaman[1], 266, 32, 462, 264)
+		panel.Visible = false
+		local function kecil(x, y, w, isi, aksi)
+			local b = tombol(panel, x, y, w, 28, isi, MATI, 8)
+			b.TextSize = 12
+			b.Activated:Connect(aksi)
+			return b
+		end
+		kecil(4, 4, 100, "‹ Kembali", function() bukaPanel(kartu) end)
+		tulisan(panel, judul, 116, 4, 340, 28, 12, TEKS, Enum.Font.GothamBlack)
+		local ket = tulisan(panel, "Belum dipakai", 4, 232, 340, 28, 12, REDUP)
+		ket.TextTruncate = Enum.TextTruncate.AtEnd
+		kecil(352, 232, 100, "Lepas", lepas)
+
+		local list = buat("ScrollingFrame", { Position = UDim2.fromOffset(0, 72), Size = UDim2.fromOffset(462, 156),
+			BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 4,
+			ScrollingDirection = Enum.ScrollingDirection.Y, CanvasSize = UDim2.fromOffset(0, 0) }, panel)
+		ikutTema(list, "ScrollBarImageColor3")
+		local isian = buat("TextBox", { Position = UDim2.fromOffset(4, 72), Size = UDim2.fromOffset(360, 28),
+			BackgroundColor3 = DALAM, BorderSizePixel = 0, Text = "", PlaceholderText = contoh,
+			TextColor3 = TEKS, TextSize = 12, Font = Enum.Font.GothamMedium, ClearTextOnFocus = false,
+			Visible = false }, panel)
+		bulat(isian, 8)
+
+		local function isiList(data)
+			for _, v in ipairs(list:GetChildren()) do v:Destroy() end
+			for i, it in ipairs(data) do
+				local b = tombol(list, 4 + ((i - 1) % 6) * 75, 4 + math.floor((i - 1) / 6) * 94, 72, 90, "", MATI, 10)
+				buat("ImageLabel", { Position = UDim2.fromOffset(8, 4), Size = UDim2.fromOffset(56, 56),
+					BackgroundTransparency = 1, ZIndex = 3,
+					Image = "rbxthumb://type=BundleThumbnail&id=" .. it.Id .. "&w=150&h=150" }, b)
+				local n = tulisan(b, it.Name, 3, 60, 66, 28, 9, TEKS, Enum.Font.GothamBold, TENGAH)
+				n.TextWrapped = true
+				n.TextTruncate = Enum.TextTruncate.AtEnd
+				b.Activated:Connect(function() pakai(it.Id, it.Name, "bundle", ket) end)
+			end
+			list.CanvasSize = UDim2.fromOffset(0, math.ceil(#data / 6) * 94 + 4)
+		end
+
+		local tombolTab, cache, aktifTab = {}, {}, 1
+		local tombolCari
+		local function buka(i)
+			aktifTab = i
+			local cari = tab[i].urut == nil
+			isian.Visible, tombolCari.Visible = cari, cari
+			list.Visible = not cari
+			for n, b in ipairs(tombolTab) do b.BackgroundColor3 = n == i and BLURPLE or MATI end
+			if cari then return end
+			isiList(cache[i] and cache[i].data or {})
+			if cache[i] and os.clock() - cache[i].waktu < 300 then return end
+			task.spawn(function()
+				local hasil = cariBundle(jenis, tab[i].urut)
+				if not hasil or not panel.Parent then return end
+				cache[i] = { data = hasil, waktu = os.clock() }
+				if aktifTab == i then isiList(hasil) end
+			end)
+		end
+		local lebar = math.floor((448 - (#tab - 1) * 8) / #tab)
+		for i, t in ipairs(tab) do
+			tombolTab[i] = kecil(4 + (i - 1) * (lebar + 8), 38, lebar, t.nama, function() buka(i) end)
+		end
+		tombolCari = kecil(372, 72, 80, "Pakai", function()
+			local teks = isian.Text
+			local id, sumber = string.match(teks, "bundles/(%d+)"), "bundle"
+			if not id then id, sumber = string.match(teks, "catalog/(%d+)"), "asset" end
+			if not id then id, sumber = string.match(teks, "^%s*(%d+)%s*$"), "angka" end
+			if not id then notif("Isi ID atau link dulu") return end
+			pakai(tonumber(id), "ID " .. id, sumber, ket)
+		end)
+		tombolCari.Visible = false
+
+		return panel, ket, function() buka(aktifTab) end
+	end
+
+	------------------------------------------------ ANIMASI: karakter sendiri, otomatis kelihatan orang lain
+	local SLOT = { idle = true, walk = true, run = true, jump = true, fall = true, climb = true,
+		swim = true, swimidle = true }
+	local pilihan = {} -- [slot] = { [nama Animation] = AnimationId }
+	local animAsli = {} -- [Animation] = AnimationId sebelum diganti
+	local nomorAnim = 0
+
+	local function bagianKarakter()
+		local char = player.Character
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		return char, hum
+	end
+
+	local function mulaiUlang(animate, hum)
+		animate.Disabled = true
+		local animator = hum:FindFirstChildOfClass("Animator")
+		if animator then
+			for _, t in ipairs(animator:GetPlayingAnimationTracks()) do t:Stop(0) end
+		end
+		task.wait()
+		animate.Disabled = false
+	end
+
+	local function terapkanAnim()
+		local char, hum = bagianKarakter()
+		local animate = char and char:FindFirstChild("Animate")
+		if not (hum and animate) then return false end
+		local kena = false
+		for slot, isi in pairs(pilihan) do
+			local wadah = animate:FindFirstChild(slot)
+			if wadah then
+				local _, cadangan = next(isi)
+				for _, a in ipairs(wadah:GetChildren()) do
+					if a:IsA("Animation") then
+						if animAsli[a] == nil then animAsli[a] = a.AnimationId end
+						a.AnimationId = isi[a.Name] or cadangan
+						kena = true
+					end
+				end
+			end
+		end
+		if kena then mulaiUlang(animate, hum) end
+		return kena
+	end
+
+	-- baca satu asset animasi katalog, masukkan ke "hasil"
+	local function bacaAsset(id, hasil)
+		local ok, objs = pcall(function() return game:GetObjects(url(id)) end)
+		local jumlah = 0
+		for _, obj in ipairs(ok and objs or {}) do
+			local semuaIsi = obj:GetDescendants()
+			table.insert(semuaIsi, obj)
+			for _, a in ipairs(semuaIsi) do
+				local slot = a:IsA("Animation") and a.Parent and string.lower(a.Parent.Name)
+				if slot and SLOT[slot] then
+					hasil[slot] = hasil[slot] or {}
+					hasil[slot][a.Name] = a.AnimationId
+					jumlah = jumlah + 1
+				end
+			end
+		end
+		return jumlah
+	end
+
+	local function pakaiAnim(id, nama, sumber, ket)
+		local _, hum = bagianKarakter()
+		if not hum then return end
+		if hum.RigType ~= Enum.HumanoidRigType.R15 then notif("Animasi cuma bisa di R15") return end
+		nomorAnim = nomorAnim + 1
+		local giliran = nomorAnim
+		ket.Text = "Memuat " .. nama .. "..."
+		local hasil, jumlah = {}, 0
+		if sumber ~= "bundle" then jumlah = bacaAsset(id, hasil) end
+		if jumlah == 0 and sumber ~= "asset" then
+			local info = detailBundle(id)
+			for _, item in ipairs(info and info.Items or {}) do
+				if item.Type == "Asset" then jumlah = jumlah + bacaAsset(item.Id, hasil) end
+			end
+		end
+		if giliran ~= nomorAnim then return end
+		if jumlah == 0 then
+			ket.Text = "Gagal dimuat"
+			notif("Gagal, atau itu bukan animasi")
+			return
+		end
+		for slot, isi in pairs(hasil) do pilihan[slot] = isi end
+		if terapkanAnim() then
+			ket.Text = "Dipakai: " .. nama
+			reaksi(true)
+			notif(nama .. " dipakai")
+		else
+			ket.Text = "Map ini pakai animasi sendiri"
+			notif("Map ini gak support ganti animasi")
+		end
+	end
+
+	local function resetAnim()
+		nomorAnim = nomorAnim + 1
+		table.clear(pilihan)
+		if next(animAsli) == nil then return end -- belum pernah diganti, jangan ganggu animasi
+		for a, id in pairs(animAsli) do pcall(function() a.AnimationId = id end) end
+		table.clear(animAsli)
+		local char, hum = bagianKarakter()
+		local animate = char and char:FindFirstChild("Animate")
+		if hum and animate then task.spawn(mulaiUlang, animate, hum) end
+	end
+
+	sambung(player.CharacterAdded, function(char) -- pasang lagi habis respawn
+		table.clear(animAsli)
+		if next(pilihan) == nil then return end
+		char:WaitForChild("Animate", 10)
+		task.wait(1)
+		if player.Character == char then terapkanAnim() end
+	end)
+
+	------------------------------------------------ BODY & BUNDLE: badan tiruan ditempel, cuma di layar sendiri
+	local SENDI = {
+		Head = "NeckRigAttachment", UpperTorso = "WaistRigAttachment", LowerTorso = "RootRigAttachment",
+		LeftUpperArm = "LeftShoulderRigAttachment", LeftLowerArm = "LeftElbowRigAttachment", LeftHand = "LeftWristRigAttachment",
+		RightUpperArm = "RightShoulderRigAttachment", RightLowerArm = "RightElbowRigAttachment", RightHand = "RightWristRigAttachment",
+		LeftUpperLeg = "LeftHipRigAttachment", LeftLowerLeg = "LeftKneeRigAttachment", LeftFoot = "LeftAnkleRigAttachment",
+		RightUpperLeg = "RightHipRigAttachment", RightLowerLeg = "RightKneeRigAttachment", RightFoot = "RightAnkleRigAttachment",
+	}
+	local contoh, kepalaSaja = nil, false -- model bundle yang dipilih
+	local wadahBody, tempelan, disembunyikan = nil, {}, {}
+	local nomorBody = 0
+
+	local function munculkanAsli(part)
+		if not disembunyikan[part] then return end
+		disembunyikan[part] = nil
+		pcall(function()
+			part.LocalTransparencyModifier = 0
+			for _, v in ipairs(part:GetChildren()) do
+				if v:IsA("Decal") then v.LocalTransparencyModifier = 0 end
+			end
+		end)
+	end
+
+	local function copotBody()
+		if wadahBody then wadahBody:Destroy() wadahBody = nil end
+		table.clear(tempelan)
+		for part in pairs(disembunyikan) do munculkanAsli(part) end
+	end
+
+	local function las(dasar, part, offset)
+		for _, v in ipairs(part:GetDescendants()) do
+			if v:IsA("JointInstance") or v:IsA("Constraint") or v:IsA("WeldConstraint")
+				or v:IsA("LuaSourceContainer") or v:IsA("FaceControls") then
+				v:Destroy()
+			end
+		end
+		part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery, part.Massless = false, false, false, false, true
+		part.CFrame = dasar.CFrame * offset
+		local w = Instance.new("Weld")
+		w.Part0, w.Part1, w.C0 = dasar, part, offset
+		w.Parent = part
+		part.Parent = wadahBody
+	end
+
+	local function tempelBody(char)
+		copotBody()
+		wadahBody = Instance.new("Folder")
+		wadahBody.Name = "BY1_Body"
+		wadahBody.Parent = char
+		for nama, sendi in pairs(SENDI) do
+			local sumber, dasar = contoh:FindFirstChild(nama), char:FindFirstChild(nama)
+			if sumber and dasar and (not kepalaSaja or nama == "Head") then
+				local part = sumber:Clone()
+				part.Name = "BY1_" .. nama
+				local a, b = dasar:FindFirstChild(sendi), part:FindFirstChild(sendi)
+				las(dasar, part, (a and b) and a.CFrame * b.CFrame:Inverse() or CFrame.new())
+				local asli = { [part] = part.Transparency }
+				for _, v in ipairs(part:GetDescendants()) do
+					if v:IsA("Decal") then asli[v] = v.Transparency end
+				end
+				tempelan[nama] = { dasar = dasar, asli = asli }
+			end
+		end
+		if kepalaSaja then return end
+		-- aksesoris bawaan bundle (yang 3D lentur dilewati)
+		for _, aks in ipairs(contoh:GetChildren()) do
+			local handle = aks:IsA("Accessory") and aks:FindFirstChild("Handle")
+			if handle and not handle:FindFirstChildOfClass("WrapLayer") then
+				for _, att in ipairs(handle:GetChildren()) do
+					if att:IsA("Attachment") then
+						local dasar, cocok
+						for nama in pairs(SENDI) do
+							local p = char:FindFirstChild(nama)
+							local x = p and p:FindFirstChild(att.Name)
+							if x then dasar, cocok = p, x break end
+						end
+						if dasar then
+							las(dasar, handle:Clone(), cocok.CFrame * att.CFrame:Inverse())
+							break
+						end
+					end
+				end
+			end
+		end
+	end
+
+	-- efek headless / korblox tetap menang di bagiannya sendiri
+	local function dipakaiEfek(nama)
+		if nama == "Head" then return diri.headless end
+		if nama == "RightUpperLeg" or nama == "RightLowerLeg" or nama == "RightFoot" then return diri.Kanan end
+		if nama == "LeftUpperLeg" or nama == "LeftLowerLeg" or nama == "LeftFoot" then return diri.Kiri end
+		return false
+	end
+
+	sambung(RunService.RenderStepped, function()
+		if not contoh then return end
+		local char = player.Character
+		if not (char and char:FindFirstChild("UpperTorso")) then return end
+		if not wadahBody or wadahBody.Parent ~= char then tempelBody(char) end
+		for nama, t in pairs(tempelan) do
+			local tutup = dipakaiEfek(nama)
+			for obj, nilai in pairs(t.asli) do obj.Transparency = tutup and 1 or nilai end
+			if tutup then
+				munculkanAsli(t.dasar)
+			else
+				disembunyikan[t.dasar] = true
+				t.dasar.LocalTransparencyModifier = 1
+				for _, v in ipairs(t.dasar:GetChildren()) do
+					if v:IsA("Decal") then v.LocalTransparencyModifier = 1 end
+				end
+			end
+		end
+	end)
+
+	local function resetBody()
+		nomorBody = nomorBody + 1
+		copotBody()
+		if contoh then contoh:Destroy() contoh = nil end
+	end
+
+	local function pakaiBody(id, nama, sumber, ket)
+		if sumber == "asset" then notif("Pakai ID atau link bundle ya") return end
+		local _, hum = bagianKarakter()
+		if not hum then return end
+		if hum.RigType ~= Enum.HumanoidRigType.R15 then notif("Bundle cuma bisa di R15") return end
+		nomorBody = nomorBody + 1
+		local giliran = nomorBody
+		ket.Text = "Memuat " .. nama .. "..."
+		local ok, model, jenis = pcall(function()
+			local info = detailBundle(id)
+			for _, item in ipairs(info.Items) do
+				if item.Type == "UserOutfit" then
+					local desc
+					if not pcall(function() desc = Players:GetHumanoidDescriptionFromOutfitId(item.Id) end) then
+						desc = Players:GetHumanoidDescriptionFromOutfitIdAsync(item.Id)
+					end
+					local m
+					if not pcall(function() m = Players:CreateHumanoidModelFromDescription(desc, Enum.HumanoidRigType.R15) end) then
+						m = Players:CreateHumanoidModelFromDescriptionAsync(desc, Enum.HumanoidRigType.R15)
+					end
+					return m, tostring(info.BundleType)
+				end
+			end
+		end)
+		if giliran ~= nomorBody then
+			if ok and model then model:Destroy() end
+			return
+		end
+		if not ok or not model then
+			ket.Text = "Gagal dimuat"
+			notif("Gagal, atau itu bukan bundle badan")
+			return
+		end
+		copotBody()
+		if contoh then contoh:Destroy() end
+		contoh, kepalaSaja = model, string.find(jenis, "DynamicHead") ~= nil
+		ket.Text = "Dipakai: " .. nama
+		reaksi(true)
+		notif(nama .. " dipakai")
+	end
+
+	------------------------------------------------ popup-nya
+	local panelAnim, ketAnim, bukaAnim
+	panelAnim, ketAnim, bukaAnim = buatPopup("ANIMASI (server, orang lain bisa liat)",
+		{ { nama = "Trending", urut = "bestselling" }, { nama = "Cari ID" } },
+		"ID atau link animasi / bundle", "animations", pakaiAnim,
+		function() resetAnim() ketAnim.Text = "Belum dipakai" end)
+
+	local panelBody, ketBody, bukaBody
+	panelBody, ketBody, bukaBody = buatPopup("BODY & BUNDLE (cuma di layar lu)",
+		{ { nama = "Terlaris", urut = "bestselling" }, { nama = "Termahal", urut = "pricehightolow" }, { nama = "Cari ID" } },
+		"ID atau link bundle", "bodyparts", pakaiBody,
+		function() resetBody() ketBody.Text = "Belum dipakai" end)
+
+	local bukaLama = bukaPanel
+	bukaPanel = function(p)
+		panelAnim.Visible = p == panelAnim
+		panelBody.Visible = p == panelBody
+		bukaLama(p)
+	end
+
+	env.BY1_BukaAnim = function() bukaPanel(panelAnim) bukaAnim() end
+	env.BY1_BukaBody = function() bukaPanel(panelBody) bukaBody() end
+	env.BY1_BersihAnimBody = function()
+		resetAnim()
+		resetBody()
+	end
+end)()
 
 ---------------------------------------------------------------- DAFTAR PEMAIN
 tulisan(daftar, "PEMAIN LAIN", 116, 4, 200, 28, 12, TEKS, Enum.Font.GothamBlack)
@@ -8790,6 +9217,7 @@ local function unload()
 	bersihAks()
 	bersihEmote()
 	bersihBaju()
+	if env.BY1_BersihAnimBody then env.BY1_BersihAnimBody() env.BY1_BersihAnimBody = nil end
 	if env.BY1_BersihTambahan then env.BY1_BersihTambahan() end
 	if env.BY1_BersihBadge then env.BY1_BersihBadge() env.BY1_BersihBadge = nil end
 	if env.BY1_BersihMusik then env.BY1_BersihMusik() env.BY1_BersihMusik = nil end
