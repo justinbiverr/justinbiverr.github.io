@@ -1181,11 +1181,29 @@ end
 -- header
 local kepala = buat("Frame", { Size = UDim2.new(1, 0, 0, 64), BackgroundTransparency = 1, Active = true }, panel)
 do
-	local lencana = kotak(kepala, 16, 12, 40, 40, PUTIH, 12)
-	chrome(lencana)
-	tulisan(lencana, NAMA_PANEL, 0, 0, 40, 40, 15, HITAM, Enum.Font.GothamBlack, TENGAH)
-	tulisan(kepala, NAMA_CREATOR, 66, 12, 122, 22, 16, PUTIH, Enum.Font.Michroma)
-	tulisan(kepala, VERSI, 66, 36, 122, 14, 12, REDUP)
+	-- foto & nama pemakai script (bukan creator): disapa dulu, lalu tinggal nama
+	local lencana = kotak(kepala, 16, 12, 40, 40, PUTIH, 20)
+	chrome(lencana) -- jadi cincin di sekeliling foto
+	local foto = fotoAvatar(lencana, player.UserId, 18)
+	foto.Position, foto.Size = UDim2.fromOffset(2, 2), UDim2.fromOffset(36, 36)
+	foto.BackgroundColor3, foto.BackgroundTransparency = DALAM, 0
+
+	local sapa = tulisan(kepala, "Selamat datang,", 66, 14, 122, 16, 11, REDUP)
+	local nama = tulisan(kepala, player.DisplayName, 66, 31, 122, 18, 14, PUTIH, Enum.Font.GothamBlack)
+	nama.TextScaled, nama.TextTruncate = true, Enum.TextTruncate.AtEnd
+	buat("UITextSizeConstraint", { MaxTextSize = 14, MinTextSize = 9 }, nama)
+
+	task.spawn(function()
+		while not panel.Visible do -- hitungan mulai saat panel pertama kali muncul
+			if not panel.Parent then return end
+			task.wait(0.2)
+		end
+		task.wait(3.5)
+		if not panel.Parent then return end
+		local info = TweenInfo.new(0.5, Enum.EasingStyle.Quad)
+		TweenService:Create(sapa, info, { TextTransparency = 1 }):Play()
+		TweenService:Create(nama, info, { Position = UDim2.fromOffset(66, 23) }):Play()
+	end)
 	kotak(kepala, 16, 63, 708, 1, TEPI)
 end
 local kecilkan = tombol(kepala, 626, 10, 44, 44, "–", KARTU, 14)
