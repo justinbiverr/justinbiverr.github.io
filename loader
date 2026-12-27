@@ -1077,6 +1077,85 @@ do
 		end
 	end)
 
+	-- API ARAH KE DALAM, dipakai banner tab Creator (warna & on/off ikut Settings api border)
+	env.BY1_ApiBanner = function(induk, lebar, tinggi, terlihat)
+		-- CanvasGroup supaya apinya terpotong rapi mengikuti sudut bulat banner
+		local kanvas = buat("CanvasGroup", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
+			BorderSizePixel = 0, ZIndex = 1 }, induk)
+		bulat(kanvas, 16)
+		local ubin, percik = {}, {}
+
+		local function ubinApi(x, y, w, h, putaran, lapis, geser)
+			local function gambar()
+				return buat("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x, y),
+					Size = UDim2.fromOffset(w, h), Rotation = putaran, BackgroundTransparency = 1, Image = tekstur,
+					ImageRectSize = Vector2.new(FW, FH - PAD * 2), ImageTransparency = 1, ZIndex = lapis }, kanvas)
+			end
+			table.insert(ubin, { a = gambar(), b = gambar(), lapis = lapis, geser = geser })
+		end
+
+		local function pasang()
+			-- { tinggi api bawah, atas, samping, geser frame } : luar, tengah, inti
+			for lapis, l in ipairs({ { 50, 32, 36, 0 }, { 37, 23, 27, 11 }, { 24, 15, 18, 21 } }) do
+				local bawah, atas, samping, geser = l[1], l[2], l[3], l[4]
+				local jumlah = lapis == 3 and 3 or 2
+				local w = lebar / jumlah
+				for i = 1, jumlah do
+					local x = (i - 0.5) * w
+					ubinApi(x, tinggi - bawah / 2, w + 0.5, bawah, 0, lapis, geser)
+					ubinApi(x, atas / 2, w + 0.5, atas, 180, lapis, geser + 7)
+				end
+				ubinApi(samping / 2, tinggi / 2, tinggi, samping, 90, lapis, geser + 5)
+				ubinApi(lebar - samping / 2, tinggi / 2, tinggi, samping, -90, lapis, geser + 17)
+			end
+			-- percikan dari pinggir ke tengah
+			for i = 1, 14 do
+				local f = kotak(kanvas, 0, 0, 2, 2, PUTIH, 2, 4)
+				percik[i] = { f = f, umur = i / 14 }
+			end
+		end
+
+		sambung(RunService.RenderStepped, function(dt)
+			if not terlihat() then return end
+			local nyala = SETTING.api ~= "Mati" and tekstur ~= nil
+			kanvas.Visible = nyala
+			if not nyala then return end
+			if #ubin == 0 then pasang() end
+
+			local warna = SETTING.warnaApi == "asli" and API_ASLI or TEMA.api
+			local campuran = { warna[1]:Lerp(warna[2], 0.3), warna[2], warna[3] }
+			local penuh = SETTING.api ~= "Ringan"
+			local t = os.clock()
+			for _, p in ipairs(ubin) do
+				local f = (t * FPS + p.geser) % TOTAL
+				local n = math.floor(f)
+				local c = penuh and f - n or 0
+				p.a.ImageColor3, p.b.ImageColor3 = campuran[p.lapis], campuran[p.lapis]
+				frameKe(p.a, n)
+				frameKe(p.b, (n + 1) % TOTAL)
+				local alpha = p.lapis == 3 and 0.65 or 0.85 -- inti dibikin lebih tipis biar gak silau
+				p.a.ImageTransparency = 1 - alpha * (1 - c) ^ 0.6
+				p.b.ImageTransparency = 1 - alpha * c ^ 0.6
+			end
+
+			for _, o in ipairs(percik) do
+				o.umur = o.umur + dt / 1.4
+				if o.umur >= 1 or not o.x then
+					o.umur = o.umur % 1
+					local sisi = acak:NextInteger(1, 4)
+					o.x = sisi == 3 and 0 or sisi == 4 and lebar or acak:NextNumber(8, lebar - 8)
+					o.y = sisi == 1 and tinggi or sisi == 2 and 0 or acak:NextNumber(8, tinggi - 8)
+					o.jauh = acak:NextNumber(0.25, 0.65)
+				end
+				local q = o.umur
+				o.f.Position = UDim2.fromOffset(o.x + (lebar / 2 - o.x) * o.jauh * q,
+					o.y + (tinggi / 2 - o.y) * o.jauh * q)
+				o.f.BackgroundColor3 = warna[3]:Lerp(warna[2], q)
+				o.f.BackgroundTransparency = q
+			end
+		end)
+	end
+
 	task.spawn(function()
 		local ambil = getcustomasset or getsynasset
 		if SUMBER_API == "buatan" and ambil and writefile then
@@ -7118,6 +7197,7 @@ end)()
 		local banner = kotak(profil, 6, 6, 220, 96, PUTIH, 16)
 		buat("UIGradient", { Rotation = 90, Color = ColorSequence.new(DALAM, KARTU) }, banner) -- ikut tema
 		tepi(banner, TEPI, 1)
+		env.BY1_ApiBanner(banner, 220, 96, function() return panel.Visible and hal.Visible end)
 
 		-- cadangan kalau executor gak bisa memuat gambar sendiri
 		local cadangan = tulisan(banner, "Biverr#1", 0, 6, 220, 48, 40, PUTIH, Enum.Font.GrenzeGotisch, TENGAH)
@@ -7407,7 +7487,7 @@ YdPCzO2yINnhq1b4zsJnc7hA7J3aQ3z+AFlZcGHuEdkcg4t4Vl0Xn1/l47PN1nKHr16tGHf4pjb0adrx
 		local function lapisan(asset, z)
 			local hasil = {}
 			for i = 1, #asset do
-				local o = buat("ImageLabel", { Position = UDim2.fromOffset(5, 0), Size = UDim2.fromOffset(210, 60),
+				local o = buat("ImageLabel", { Position = UDim2.fromOffset(10, 9), Size = UDim2.fromOffset(200, 57),
 					BackgroundTransparency = 1, Image = asset[i], ImageRectSize = Vector2.new(FW, FH),
 					ImageTransparency = 1, ZIndex = z }, banner)
 				hasil[i] = { o = o, g = buat("UIGradient", {}, o) }
@@ -7478,22 +7558,22 @@ YdPCzO2yINnhq1b4zsJnc7hA7J3aQ3z+AFlZcGHuEdkcg4t4Vl0Xn1/l47PN1nKHr16tGHf4pjb0adrx
 	end)()
 
 	-- foto avatar: cincin aksen berputar + jarak gelap
-	kotak(profil, 74, 66, 84, 84, DALAM, 42, 4)
-	local cincinFoto = kotak(profil, 78, 70, 76, 76, PUTIH, 38, 5)
+	kotak(profil, 74, 72, 84, 84, DALAM, 42, 4)
+	local cincinFoto = kotak(profil, 78, 76, 76, 76, PUTIH, 38, 5)
 	ikutTema(cincinFoto, "BackgroundColor3")
 	putar(buat("UIGradient", { Transparency = NumberSequence.new({
 		NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.5, 0.85),
 		NumberSequenceKeypoint.new(1, 0),
 	}) }, cincinFoto), 3)
-	kotak(profil, 81, 73, 70, 70, DALAM, 35, 6)
-	local foto = kotak(profil, 84, 76, 64, 64, KARTU, 32, 7)
+	kotak(profil, 81, 79, 70, 70, DALAM, 35, 6)
+	local foto = kotak(profil, 84, 82, 64, 64, KARTU, 32, 7)
 	local fotoBesar
 	if CREATOR_USERID > 0 then
 		fotoBesar = fotoAvatar(foto, CREATOR_USERID, 32)
 	else
 		tulisan(foto, string.sub(NAMA_CREATOR, 1, 1), 0, 0, 64, 64, 28, PUTIH, Enum.Font.GothamBlack, TENGAH)
 	end
-	local titik = kotak(profil, 134, 126, 18, 18, DALAM, 9, 8)
+	local titik = kotak(profil, 134, 132, 18, 18, DALAM, 9, 8)
 	kotak(titik, 3, 3, 12, 12, HIJAU, 6)
 
 	-- nama + centang, selalu di tengah berapa pun panjang namanya
