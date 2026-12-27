@@ -7088,64 +7088,86 @@ end)()
 	end
 
 	---------------- PROFIL (kiri)
-	local profil = panelKartu(hal, 16, 0, 232, 356, 18)
-
-	local banner = kotak(profil, 6, 6, 220, 84, PUTIH, 14)
-	chrome(banner)
-	local pil = kotak(banner, 154, 8, 58, 20, HITAM, 10)
-	pil.BackgroundTransparency = 0.3
-	tulisan(pil, VERSI, 0, 0, 58, 20, 11, PUTIH, Enum.Font.GothamBold, TENGAH)
-
-	-- foto avatar + cincin berputar
-	kotak(profil, 68, 42, 96, 96, DALAM, 48, 2)
-	local lingkar = kotak(profil, 73, 47, 86, 86, nil, 43, 3)
-	local garis = tepi(lingkar, PUTIH, 2.5)
-	ikutTema(garis, "Color")
-	putar(buat("UIGradient", { Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.5, 0.9),
-		NumberSequenceKeypoint.new(1, 0),
-	}) }, garis), 3)
-	local foto = kotak(profil, 77, 51, 78, 78, KARTU, 39, 4)
-	if CREATOR_USERID > 0 then
-		fotoAvatar(foto, CREATOR_USERID, 39)
-	else
-		tulisan(foto, string.sub(NAMA_CREATOR, 1, 1), 0, 0, 78, 78, 32, PUTIH, Enum.Font.GothamBlack, TENGAH)
+	-- garis tepi dengan kilau aksen yang berputar
+	local function garisKilau(o, dasar)
+		local s = tepi(o, PUTIH, 1.5)
+		putar(buat("UIGradient", { Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, BLURPLE), ColorSequenceKeypoint.new(0.3, dasar),
+			ColorSequenceKeypoint.new(0.7, dasar), ColorSequenceKeypoint.new(1, BLURPLE),
+		}) }, s), 6)
 	end
-	local titik = kotak(profil, 137, 111, 18, 18, DALAM, 9, 5)
-	kotak(titik, 3, 3, 12, 12, HIJAU, 6)
 
-	ikutTema(tulisan(profil, NAMA_CREATOR, 8, 142, 216, 26, 20, PUTIH, Enum.Font.Michroma, TENGAH), "TextColor3")
-	tulisan(profil, "Creator & Developer", 8, 169, 216, 16, 12, REDUP, nil, TENGAH)
+	local profil = kotak(hal, 16, 0, 232, 356, DALAM, 20)
+	garisKilau(profil, TEPI)
+
+	local banner = kotak(profil, 6, 6, 220, 96, PUTIH, 16)
+	chrome(banner)
+	local cap = tulisan(banner, NAMA_CREATOR, 0, 10, 220, 36, 30, HITAM, Enum.Font.Michroma, TENGAH)
+	cap.TextTransparency = 0.86
+
+	-- foto avatar: cincin aksen berputar + jarak gelap
+	kotak(profil, 66, 50, 100, 100, DALAM, 50, 2)
+	local cincinFoto = kotak(profil, 70, 54, 92, 92, PUTIH, 46, 3)
+	ikutTema(cincinFoto, "BackgroundColor3")
+	putar(buat("UIGradient", { Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.5, 0.85),
+		NumberSequenceKeypoint.new(1, 0),
+	}) }, cincinFoto), 3)
+	kotak(profil, 73, 57, 86, 86, DALAM, 43, 4)
+	local foto = kotak(profil, 76, 60, 80, 80, KARTU, 40, 5)
+	if CREATOR_USERID > 0 then
+		fotoAvatar(foto, CREATOR_USERID, 40)
+	else
+		tulisan(foto, string.sub(NAMA_CREATOR, 1, 1), 0, 0, 80, 80, 32, PUTIH, Enum.Font.GothamBlack, TENGAH)
+	end
+	local titik = kotak(profil, 138, 122, 20, 20, DALAM, 10, 6)
+	kotak(titik, 4, 4, 12, 12, HIJAU, 6)
+
+	-- nama + centang, selalu di tengah berapa pun panjang namanya
+	local barisNama = kotak(profil, 8, 156, 216, 26)
+	buat("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 7),
+		HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center,
+		SortOrder = Enum.SortOrder.LayoutOrder }, barisNama)
+	local nama = tulisan(barisNama, NAMA_CREATOR, 0, 0, 0, 26, 20, TEKS, Enum.Font.Michroma)
+	nama.AutomaticSize, nama.LayoutOrder = Enum.AutomaticSize.X, 1
+	local centang = kotak(barisNama, 0, 0, 16, 16, PUTIH, 8)
+	centang.LayoutOrder = 2
+	ikutTema(centang, "BackgroundColor3")
+	kotak(centang, 3, 8, 5, 2, HITAM, 1, 2).Rotation = 45
+	kotak(centang, 5, 7, 9, 2, HITAM, 1, 2).Rotation = -50
+
+	tulisan(profil, "Creator & Developer", 8, 184, 216, 16, 12, REDUP, nil, TENGAH)
 
 	for i, isi in ipairs({ "SCRIPT", "UI DESIGN", "VISUAL" }) do
-		local chip = kotak(profil, 14 + (i - 1) * 70, 194, 64, 22, KARTU, 11)
+		local chip = kotak(profil, 14 + (i - 1) * 70, 208, 64, 22, KARTU, 11)
 		tepi(chip, TEPI, 1)
 		tulisan(chip, isi, 0, 0, 64, 22, 9, TEKS, Enum.Font.GothamBlack, TENGAH)
 	end
 
-	local function barisInfo(y, nama, isiTeks)
-		local k = kotak(profil, 10, y, 212, 48, KARTU, 12)
-		ikutTema(kotak(k, 12, 21, 6, 6, PUTIH, 3), "BackgroundColor3")
-		tulisan(k, nama, 28, 0, 90, 48, 11, REDUP)
-		local nilai = tulisan(k, isiTeks, 100, 0, 100, 48, 12, TEKS, Enum.Font.GothamBold, Enum.TextXAlignment.Right)
-		nilai.TextTruncate = Enum.TextTruncate.AtEnd
+	-- statistik dua kolom
+	local stat = kotak(profil, 10, 242, 212, 60, KARTU, 14)
+	kotak(stat, 106, 14, 1, 32, TEPI)
+	for i, v in ipairs({ { EXECUTOR_CREATOR, "EXECUTOR" }, { VERSI, "VERSI" } }) do
+		local x = (i - 1) * 106
+		local angka = tulisan(stat, v[1], x + 4, 10, 98, 22, 15, TEKS, Enum.Font.GothamBlack, TENGAH)
+		angka.TextTruncate = Enum.TextTruncate.AtEnd
+		tulisan(stat, v[2], x + 4, 34, 98, 14, 9, REDUP, Enum.Font.GothamBold, TENGAH)
 	end
-	barisInfo(236, "Executor", EXECUTOR_CREATOR) -- executor yang dipakai creator, bukan punya player
-	barisInfo(292, "Panel", NAMA_PANEL .. "  •  " .. VERSI)
+
+	local status = kotak(profil, 10, 310, 212, 36, KARTU, 12)
+	local nyala = kotak(status, 14, 14, 8, 8, HIJAU, 4)
+	ulang(nyala, 0.9, { BackgroundTransparency = 0.7 }, true)
+	tulisan(status, "Panel " .. NAMA_PANEL .. " aktif", 30, 0, 170, 36, 11, TEKS, Enum.Font.GothamBold)
 
 	---------------- BANNER DISCORD (kanan atas)
-	local hero = kotak(hal, 260, 0, 464, 282, PUTIH, 18)
-	buat("UIGradient", { Rotation = 35, Color = ColorSequence.new({
+	local hero = kotak(hal, 260, 0, 464, 282, PUTIH, 20)
+	local warnaHero = buat("UIGradient", { Rotation = 35, Color = ColorSequence.new({
 		ColorSequenceKeypoint.new(0, BLURPLE),
-		ColorSequenceKeypoint.new(0.55, KARTU),
+		ColorSequenceKeypoint.new(0.6, KARTU),
 		ColorSequenceKeypoint.new(1, DALAM),
-	}) }, hero)
-	tepi(hero, PUTIH, 1, 0.86)
-	-- hiasan bulatan samar
-	kotak(hero, 342, 14, 108, 108, PUTIH, 54).BackgroundTransparency = 0.94
-	kotak(hero, 366, 38, 60, 60, PUTIH, 30).BackgroundTransparency = 0.93
-
-	local slot = kotak(hero, 20, 24, 54, 54, PUTIH, 16, 2)
+	}), Offset = Vector2.new(-0.1, 0) }, hero)
+	ulang(warnaHero, 3.5, { Offset = Vector2.new(0.15, 0) }, true) -- warna bergerak pelan
+	garisKilau(hero, TEPI)
 
 	-- ikon Discord tanpa background, disimpan sebagai teks supaya tidak perlu upload asset
 	local IKON_PNG = table.concat({
@@ -7219,29 +7241,38 @@ end)()
 			sumber = ambil(FILE)
 		end)
 	end
-	if sumber then
-		buat("ImageLabel", { Size = UDim2.fromScale(0.74, 0.74), Position = UDim2.fromScale(0.13, 0.13),
-			BackgroundTransparency = 1, Image = sumber, ScaleType = Enum.ScaleType.Fit, ZIndex = 2,
-			ImageColor3 = IKON_DISCORD > 0 and PUTIH or rgb(88, 101, 242) }, slot)
-	else -- executor tanpa getcustomasset
-		tulisan(slot, "DC", 0, 0, 54, 54, 18, HITAM, Enum.Font.GothamBlack, TENGAH)
+	local function ikonDiscord(induk, props)
+		if not sumber then return end
+		props.Image, props.BackgroundTransparency, props.ScaleType = sumber, 1, Enum.ScaleType.Fit
+		return buat("ImageLabel", props, induk)
 	end
+	-- logo besar samar di pojok kanan
+	ikonDiscord(hero, { Position = UDim2.fromOffset(278, 16), Size = UDim2.fromOffset(166, 166),
+		ImageTransparency = 0.91, ImageColor3 = PUTIH, Rotation = -12, ZIndex = 1 })
 
-	tulisan(hero, "COMMUNITY", 88, 28, 240, 14, 10, PUTIH, Enum.Font.GothamBlack).TextTransparency = 0.3
-	tulisan(hero, "Join Discord Community", 88, 46, 340, 26, 20, PUTIH, Enum.Font.GothamBlack)
+	local slot = kotak(hero, 20, 20, 52, 52, PUTIH, 16, 2)
+	if not ikonDiscord(slot, { Size = UDim2.fromScale(0.74, 0.74), Position = UDim2.fromScale(0.13, 0.13),
+		ImageColor3 = IKON_DISCORD > 0 and PUTIH or rgb(88, 101, 242), ZIndex = 2 }) then
+		tulisan(slot, "DC", 0, 0, 52, 52, 18, HITAM, Enum.Font.GothamBlack, TENGAH)
+	end
+	local pilKom = kotak(hero, 84, 35, 104, 22, HITAM, 11)
+	pilKom.BackgroundTransparency = 0.55
+	tulisan(pilKom, "COMMUNITY", 0, 0, 104, 22, 10, PUTIH, Enum.Font.GothamBlack, TENGAH)
 
-	local ket = tulisan(hero, "Info update script, request fitur, dan bantuan kalau ada error. Semua kumpul di satu tempat.",
-		20, 106, 410, 40, 14, PUTIH)
+	tulisan(hero, "Join Discord", 20, 86, 420, 30, 28, PUTIH, Enum.Font.GothamBlack)
+	tulisan(hero, "Community", 20, 116, 420, 30, 28, PUTIH, Enum.Font.GothamBlack).TextTransparency = 0.35
+
+	local ket = tulisan(hero, "Info update script, request fitur, dan bantuan kalau ada error.",
+		20, 156, 424, 30, 13, PUTIH)
 	ket.TextWrapped = true
-	ket.TextTransparency = 0.12
-	ket.TextYAlignment = Enum.TextYAlignment.Top
+	ket.TextTransparency = 0.15
 
-	local salinBtn = tombol(hero, 20, 176, 424, 52, "Salin link Discord", PUTIH, 14)
+	local salinBtn = tombol(hero, 20, 194, 424, 50, "Salin link Discord", PUTIH, 16)
 	salinBtn.TextColor3 = HITAM
 
-	local hidup = kotak(hero, 24, 251, 8, 8, HIJAU, 4)
-	ulang(hidup, 0.9, { BackgroundTransparency = 0.7 }, true)
-	tulisan(hero, "Undangan dari " .. NAMA_CREATOR, 40, 246, 300, 18, 12, PUTIH).TextTransparency = 0.15
+	local mini = kotak(hero, 22, 252, 22, 22, KARTU, 11, 2)
+	if CREATOR_USERID > 0 then fotoAvatar(mini, CREATOR_USERID, 11) end
+	tulisan(hero, "Undangan dari " .. NAMA_CREATOR, 52, 253, 300, 20, 12, PUTIH).TextTransparency = 0.15
 
 	local nomorSalin = 0
 	salinBtn.Activated:Connect(function()
@@ -7285,6 +7316,21 @@ end)()
 			halus(buka, { Position = UDim2.fromOffset(v[2] - 66, 8) })
 		end)
 	end
+
+	---------------- ANIMASI MASUK: kartu muncul bergantian tiap tab dibuka
+	local kartuMasuk = {}
+	for _, o in ipairs(hal:GetChildren()) do
+		if o:IsA("GuiObject") then table.insert(kartuMasuk, { o, o.Position }) end
+	end
+	table.sort(kartuMasuk, function(x, y) return x[2].X.Offset < y[2].X.Offset end)
+	sambung(hal:GetPropertyChangedSignal("Visible"), function()
+		if not hal.Visible then return end
+		for i, v in ipairs(kartuMasuk) do
+			v[1].Position = v[2] + UDim2.fromOffset(0, 18)
+			TweenService:Create(v[1], TweenInfo.new(0.45, Enum.EasingStyle.Quint, Enum.EasingDirection.Out,
+				0, false, (i - 1) * 0.05), { Position = v[2] }):Play()
+		end
+	end)
 
 	---------------- PANEL POP-UP (Update / Request / Support)
 	local popup = {}
