@@ -10,6 +10,7 @@
 --   menu Settings baru ..... tambahMenu
 --   item Larp accessories .. DAFTAR_ITEM
 --   kartu efek ............. DAFTAR_EFEK
+--   gambar ikon kartu ...... IKON_EFEK
 --   header ................. -- header
 --   gaya semua tombol ...... local function tombol
 -- Versi executor (Solara): paste lalu Execute
@@ -51,7 +52,8 @@ local KAKI = {
 
 local rgb = Color3.fromRGB
 
--- TEMA PANEL: "Chrome" (purple silver), "Malam", "Sakura", atau "Arang"
+-- TEMA PANEL: "Chrome" (purple silver), "Malam", "Sakura", "Arang",
+-- "Samudra", "Matcha", "Senja", "RoseGold", atau "Emas"
 -- Bisa juga diganti langsung dari tombol gear (Settings) di panel
 local NAMA_TEMA = "Chrome"
 local DAFTAR_TEMA = {
@@ -76,6 +78,31 @@ local DAFTAR_TEMA = {
 		aksen = rgb(206, 208, 218),
 		chrome = { rgb(225, 227, 234), rgb(150, 153, 166), rgb(250, 250, 255), rgb(138, 140, 154), rgb(205, 207, 216) },
 		api = { rgb(92, 94, 110), rgb(176, 180, 196), rgb(250, 250, 255) } },
+	Samudra = { atas = rgb(20, 41, 47), latar = rgb(10, 21, 24), dalam = rgb(6, 15, 17), kartu = rgb(22, 48, 54),
+		tepi = rgb(47, 90, 98), mati = rgb(33, 66, 74), utama = rgb(23, 143, 152), redup = rgb(165, 198, 200),
+		aksen = rgb(111, 224, 214),
+		chrome = { rgb(213, 250, 245), rgb(143, 228, 219), rgb(95, 207, 200), rgb(226, 251, 248), rgb(150, 215, 210) },
+		api = { rgb(11, 111, 134), rgb(53, 214, 200), rgb(224, 255, 250) } },
+	Matcha = { atas = rgb(34, 42, 32), latar = rgb(17, 22, 15), dalam = rgb(11, 15, 10), kartu = rgb(40, 50, 36),
+		tepi = rgb(77, 94, 69), mati = rgb(56, 68, 50), utama = rgb(95, 138, 76), redup = rgb(188, 200, 176),
+		aksen = rgb(182, 217, 154),
+		chrome = { rgb(238, 246, 224), rgb(198, 222, 170), rgb(169, 204, 138), rgb(241, 248, 232), rgb(188, 208, 168) },
+		api = { rgb(63, 107, 53), rgb(159, 210, 122), rgb(242, 255, 228) } },
+	Senja = { atas = rgb(51, 33, 42), latar = rgb(25, 16, 22), dalam = rgb(18, 11, 16), kartu = rgb(59, 39, 48),
+		tepi = rgb(107, 70, 80), mati = rgb(79, 52, 62), utama = rgb(208, 102, 63), redup = rgb(214, 184, 176),
+		aksen = rgb(255, 176, 138),
+		chrome = { rgb(255, 230, 211), rgb(255, 188, 156), rgb(255, 154, 118), rgb(255, 238, 224), rgb(240, 184, 164) },
+		api = { rgb(184, 58, 74), rgb(255, 164, 92), rgb(255, 236, 200) } },
+	RoseGold = { atas = rgb(46, 36, 37), latar = rgb(22, 17, 18), dalam = rgb(16, 12, 13), kartu = rgb(54, 42, 43),
+		tepi = rgb(102, 80, 79), mati = rgb(74, 59, 59), utama = rgb(181, 116, 108), redup = rgb(211, 188, 184),
+		aksen = rgb(234, 191, 179),
+		chrome = { rgb(251, 233, 228), rgb(232, 190, 180), rgb(217, 160, 151), rgb(253, 240, 236), rgb(218, 188, 182) },
+		api = { rgb(156, 90, 85), rgb(240, 182, 164), rgb(255, 238, 232) } },
+	Emas = { atas = rgb(38, 34, 25), latar = rgb(18, 16, 11), dalam = rgb(12, 10, 7), kartu = rgb(46, 42, 31),
+		tepi = rgb(90, 80, 54), mati = rgb(65, 58, 41), utama = rgb(168, 131, 47), redup = rgb(201, 191, 163),
+		aksen = rgb(232, 204, 122),
+		chrome = { rgb(251, 240, 200), rgb(232, 206, 128), rgb(212, 177, 92), rgb(253, 245, 218), rgb(214, 194, 136) },
+		api = { rgb(138, 100, 22), rgb(242, 197, 85), rgb(255, 244, 204) } },
 }
 
 -- setelan dari menu Settings, tersimpan otomatis kalau executor punya writefile
@@ -107,6 +134,15 @@ local DAFTAR_ITEM = { -- { ID item, nama }, paling banyak 6
 	{ 439946101, "Adurite King of the Night" },
 	{ 215718515, "Fiery Horns" },
 	{ 74891470, "Frozen Horns" },
+}
+
+-- gambar ikon di 4 kartu efek. Mau pakai screenshot sendiri? Taruh di folder workspace executor:
+-- BY1_ikon_headless.png, BY1_ikon_api.png, BY1_ikon_korblox.png
+local IKON_EFEK = {
+	headless = "rbxthumb://type=BundleThumbnail&id=201&w=150&h=150", -- Headless Horseman
+	api = "rbxthumb://type=BundleThumbnail&id=319226&w=150&h=150", -- Korblox Deathwalker
+	Kiri = "rbxthumb://type=BundleThumbnail&id=192&w=150&h=150", -- Korblox Deathspeaker
+	Kanan = "rbxthumb://type=BundleThumbnail&id=192&w=150&h=150",
 }
 
 local WARNA = {
@@ -1356,35 +1392,40 @@ end
 local kartuEfek = {}
 
 local function buatIkon(induk, jenis)
-	local wadah = kotak(induk, 14, 14, 32, 32, nil, nil, 2)
-	local isi, garisIkon = {}, {}
-	local function bagian(x, y, w, h, r, rotasi)
-		local f = kotak(wadah, x, y, w, h, PUTIH, r)
-		f.Rotation = rotasi or 0
-		table.insert(isi, f)
+	local gambar = buat("ImageLabel", { Position = UDim2.fromOffset(12, 10), Size = UDim2.fromOffset(34, 34),
+		BackgroundColor3 = DALAM, BorderSizePixel = 0, Image = IKON_EFEK[jenis],
+		ScaleType = Enum.ScaleType.Crop, ZIndex = 2 }, induk)
+	bulat(gambar, 9)
+
+	-- screenshot sendiri (kalau ada filenya) menang dari gambar bawaan
+	local nama = (jenis == "Kiri" or jenis == "Kanan") and "korblox" or jenis
+	local FILE = "BY1_ikon_" .. nama .. ".png"
+	local ambil = getcustomasset or getsynasset
+	local lokal = pcall(function()
+		assert(ambil and isfile and isfile(FILE))
+		gambar.Image = ambil(FILE)
+	end)
+
+	-- mata menyala: pakai foto kepala Deathwalker biar lebih dekat
+	if jenis == "api" and not lokal then
+		task.spawn(function()
+			local ok, info = pcall(function()
+				return game:GetService("AssetService"):GetBundleDetailsAsync(319226)
+			end)
+			for _, item in ipairs(ok and info.Items or {}) do
+				if item.Type == "Asset" and string.find(string.lower(item.Name), "head", 1, true) then
+					gambar.Image = "rbxthumb://type=Asset&id=" .. item.Id .. "&w=150&h=150"
+				end
+			end
+		end)
 	end
-	if jenis == "headless" then
-		local lingkar = kotak(wadah, 4, 4, 24, 24, nil, 12)
-		table.insert(garisIkon, tepi(lingkar, PUTIH, 2))
-		bagian(10, 15, 12, 3, 2)
-	elseif jenis == "api" then
-		bagian(10, 6, 12, 12, 2, 45)
-		bagian(7, 11, 18, 18, 9)
-	elseif jenis == "Kiri" then
-		bagian(12, 3, 9, 22, 3)
-		bagian(6, 22, 15, 7, 3)
-	else
-		bagian(11, 3, 9, 22, 3)
-		bagian(11, 22, 15, 7, 3)
-	end
-	return isi, garisIkon
 end
 
 local DAFTAR_EFEK = {
-	{ "headless", "Headless", "Kepala hilang" },
+	{ "headless", "Headless", "Headless\nHorseman" },
 	{ "api", "Efek api Deathwalker", "Mata menyala" },
-	{ "Kiri", "Korblox kiri", "Kaki tulang" },
-	{ "Kanan", "Korblox kanan", "Kaki tulang" },
+	{ "Kiri", "Korblox kiri", "Korblox\nDeathspeaker" },
+	{ "Kanan", "Korblox kanan", "Korblox\nDeathspeaker" },
 }
 
 local barEfek = {}
@@ -1443,6 +1484,7 @@ end
 
 local catDaftar = function() end
 local catPolos = function() end
+local geserTombol = function() end -- isinya di PREVIEW AVATAR ASLI
 local catWarna -- isinya di bagian WARNA
 
 local function pakaiR6()
@@ -1473,8 +1515,6 @@ local function catUI()
 		local warnaIsi = nyala and HITAM or TEKS
 		isiChrome(k.tombol, nyala, KARTU)
 		halus(k.glow, { Color = aksen, Transparency = nyala and 0.7 or 1 })
-		for _, f in ipairs(k.isi) do halus(f, { BackgroundColor3 = warnaIsi }) end
-		for _, g in ipairs(k.garis) do halus(g, { Color = warnaIsi }) end
 		k.nama.TextColor3 = warnaIsi
 		k.ket.TextColor3 = nyala and HITAM or REDUP
 		halus(k.saklar, { BackgroundColor3 = nyala and HITAM or MATI })
@@ -1505,6 +1545,7 @@ local function catUI()
 	for _, a in ipairs(apiMini) do a.Visible = apiNyala end
 	wadahWarna.Visible = apiNyala
 	pilUkuran.Visible = apiNyala
+	geserTombol(apiNyala)
 	for i, s in ipairs(cincin) do s.Transparency = i == cfg.warna and 0 or 1 end
 end
 
@@ -1512,14 +1553,14 @@ for i, e in ipairs(DAFTAR_EFEK) do
 	local kunci, label = e[1], e[2]
 	local x, y = 4 + ((i - 1) % 2) * 228, 4 + math.floor((i - 1) / 2) * 78
 	local t, s = tombol(kartu, x, y, 220, 72, "", KARTU, 18)
-	local isi, garisIkon = buatIkon(t, kunci)
+	buatIkon(t, kunci)
 	tepi(t, TEPI, 1)
 	local saklar = kotak(t, 164, 19, 42, 22, MATI, 11, 2)
 	kartuEfek[i] = {
-		kunci = kunci, tombol = t, skala = s, isi = isi, garis = garisIkon,
+		kunci = kunci, tombol = t, skala = s,
 		glow = tepi(t, PUTIH, 4, 1),
 		nama = tulisan(t, label, 13, 48, 195, 20, 13, TEKS, Enum.Font.GothamBlack),
-		ket = tulisan(t, e[3], 54, 22, 106, 16, 11, REDUP, Enum.Font.GothamBold),
+		ket = tulisan(t, e[3], 54, 16, 106, 28, 11, REDUP, Enum.Font.GothamBold),
 		saklar = saklar,
 		knob = kotak(saklar, 3, 3, 16, 16, REDUP, 8, 3),
 	}
@@ -2681,6 +2722,13 @@ do
 		lihat.Text = dekat and "Lihat badan" or "Zoom kepala"
 		arahkan()
 	end)
+
+	-- mata menyala mati: dua tombol ini turun ke tempat slider ukuran
+	geserTombol = function(apiNyala)
+		local turun = apiNyala and 0 or 50
+		halus(polos, { Position = UDim2.fromOffset(51, 194 + turun) }, 0.3)
+		halus(lihat, { Position = UDim2.fromOffset(51, 222 + turun) }, 0.3)
+	end
 end
 
 ---------------------------------------------------------------- BUKA / TUTUP
@@ -2864,35 +2912,25 @@ do
 
 	local pilihan = {}
 	local TEMA_URUT = {
-		{ "Chrome", "Purple Chrome", "Ungu perak (bawaan)" },
-		{ "Malam", "Malam", "Biru gelap" },
-		{ "Sakura", "Sakura", "Merah muda" },
-		{ "Arang", "Arang", "Hitam perak" },
+		{ "Chrome", "Purple Chrome" }, { "Malam", "Malam" }, { "Sakura", "Sakura" },
+		{ "Arang", "Arang" }, { "Samudra", "Samudra" }, { "Matcha", "Matcha" },
+		{ "Senja", "Senja" }, { "RoseGold", "Rose Gold" }, { "Emas", "Emas Hitam" },
 	}
 	for i, it in ipairs(TEMA_URUT) do
 		local d = DAFTAR_TEMA[it[1]]
-		local b = tombol(halTema, 12 + ((i - 1) % 2) * 264, 58 + math.floor((i - 1) / 2) * 142, 254, 132, "", KARTU, 16)
+		local b = tombol(halTema, 12 + ((i - 1) % 3) * 175, 58 + math.floor((i - 1) / 3) * 96, 167, 90, "", KARTU, 14)
 		local garis = tepi(b, TEPI, 2)
 
-		-- contoh mini tema itu
-		local mini = kotak(b, 12, 14, 92, 104, nil, nil, 2)
+		-- contoh warna tema itu
+		local mini = kotak(b, 8, 8, 151, 48, PUTIH, 10, 2)
 		mini:SetAttribute("Tetap", true)
-		for j, a in ipairs({ { 18, 22, 1 }, { 34, 32, 2 }, { 52, 24, 1 }, { 68, 30, 2 } }) do
-			local api = kotak(mini, a[1], 32, 14, a[2], d.api[a[3]], 7, 2)
-			api.AnchorPoint = Vector2.new(0.5, 1)
-			ulang(buat("UIScale", {}, api), 0.35, { Scale = 1.18 }, true, j * 0.09)
-		end
-		local layar = kotak(mini, 4, 26, 84, 72, d.latar, 10, 3)
-		buat("UIGradient", { Color = urutan(d.chrome), Rotation = 30 }, tepi(layar, PUTIH, 2))
-		buat("UIGradient", { Color = urutan(d.chrome), Rotation = 30 }, kotak(layar, 8, 8, 68, 14, PUTIH, 7, 3))
-		kotak(layar, 8, 30, 32, 34, d.kartu, 6, 3)
-		kotak(layar, 44, 30, 32, 34, d.kartu, 6, 3)
+		buat("UIGradient", { Color = urutan(d.chrome), Rotation = 30 }, mini)
+		kotak(mini, 8, 34, 135, 7, d.api[2], 4, 3)
 
-		tulisan(b, it[2], 116, 20, 132, 20, 13, TEKS, Enum.Font.GothamBlack)
-		tulisan(b, it[3], 116, 42, 132, 16, 10, REDUP)
-		local tanda = kotak(b, 116, 90, 80, 24, PUTIH, 12, 2)
+		tulisan(b, it[2], 9, 63, 98, 18, 11, TEKS, Enum.Font.GothamBlack)
+		local tanda = kotak(b, 108, 63, 51, 18, PUTIH, 9, 2)
 		chrome(tanda)
-		tulisan(tanda, "Dipakai", 0, 0, 80, 24, 11, HITAM, Enum.Font.GothamBlack, TENGAH)
+		tulisan(tanda, "Dipakai", 0, 0, 51, 18, 9, HITAM, Enum.Font.GothamBlack, TENGAH)
 		pilihan[i] = { nama = it[1], garis = garis, tanda = tanda }
 
 		b.Activated:Connect(function()
