@@ -1,5 +1,5 @@
--- PANEL #1: Headless + Korblox + Efek Api Deathwalker + Larp Accessories + Emote
--- Efek & aksesoris visual saja; emote kelihatan pemain lain (khusus R15)
+-- PANEL #1: Headless + Korblox + Efek Api Deathwalker + Larp Accessories + Emote + Universal
+-- Efek & aksesoris avatar visual saja; emote (khusus R15) & Superfly kelihatan pemain lain
 -- Creator: BIVERR
 --
 -- PANDUAN REVISI (cari tulisannya pakai Ctrl+F):
@@ -12,6 +12,7 @@
 --   kartu efek ............. DAFTAR_EFEK
 --   gambar ikon kartu ...... IKON_EFEK
 --   header ................. -- header
+--   Xray, Superfly, dll .... TAB UNIVERSAL
 --   gaya semua tombol ...... local function tombol
 -- Versi executor (Solara): paste lalu Execute
 -- Execute ulang aman (panel lama otomatis dibuang). Tombol X = matikan total
@@ -38,7 +39,7 @@ end
 local NAMA_PANEL = "#1"
 local NAMA_CREATOR = "BIVERR"
 local CREATOR_USERID = 0 -- isi UserId Roblox creator biar foto avatarnya muncul
-local VERSI = "v3.2"
+local VERSI = "v3.3"
 local TOMBOL_PANEL = Enum.KeyCode.RightShift -- buka / tutup panel di PC
 local LINK_DISCORD = "https://discord.gg/MPExPjvFYa"
 local IKON_DISCORD = 0 -- isi ID asset gambar ikon Discord (angka saja)
@@ -1094,19 +1095,19 @@ do
 	local lencana = kotak(kepala, 16, 12, 40, 40, PUTIH, 12)
 	chrome(lencana)
 	tulisan(lencana, NAMA_PANEL, 0, 0, 40, 40, 15, HITAM, Enum.Font.GothamBlack, TENGAH)
-	tulisan(kepala, NAMA_CREATOR, 66, 12, 136, 22, 16, PUTIH, Enum.Font.Michroma)
-	tulisan(kepala, VERSI, 66, 36, 136, 14, 12, REDUP)
+	tulisan(kepala, NAMA_CREATOR, 66, 12, 122, 22, 16, PUTIH, Enum.Font.Michroma)
+	tulisan(kepala, VERSI, 66, 36, 122, 14, 12, REDUP)
 	kotak(kepala, 16, 63, 708, 1, TEPI)
 end
 local kecilkan = tombol(kepala, 626, 10, 44, 44, "–", KARTU, 14)
 local keluar = tombol(kepala, 680, 10, 44, 44, "X", rgb(74, 32, 48), 14)
 
 -- tab (kotak sorot meluncur) + tombol gear terpisah di kanan Creator
-local TAB = { { "Avatar Panel", 4, 140 }, { "Evade", 148, 84 }, { "Creator", 236, 96 } }
-local TAB_SETTING = 4
+local TAB = { { "Avatar", 4, 80 }, { "Universal", 88, 100 }, { "Evade", 192, 76 }, { "Creator", 272, 80 } }
+local TAB_SETTING = 5 -- urutan halaman: 1 Avatar, 2 Universal, 3 Evade, 4 Creator
 local halaman, tabList, tabAktif = {}, {}, 1
-local barTab = kotak(kepala, 214, 6, 336, 52, DALAM, 16)
-local sorot = kotak(barTab, 4, 4, 140, 44, PUTIH, 12)
+local barTab = kotak(kepala, 194, 6, 356, 52, DALAM, 16)
+local sorot = kotak(barTab, 4, 4, 80, 44, PUTIH, 12)
 chrome(sorot)
 
 local gear, catTab
@@ -2418,8 +2419,8 @@ sambung(player.CharacterAdded, function(char)
 end)
 susunDaftar()
 
----------------------------------------------------------------- TAB 2: EVADE
-local kotakEvade = kotak(halaman[2], 16, 0, 708, 356, DALAM, 18)
+---------------------------------------------------------------- TAB 3: EVADE
+local kotakEvade = kotak(halaman[3], 16, 0, 708, 356, DALAM, 18)
 tepi(kotakEvade, TEPI, 2)
 do
 	tulisan(kotakEvade, "EVADE", 0, 90, 708, 30, 22, PUTIH, Enum.Font.Michroma, TENGAH)
@@ -2436,7 +2437,7 @@ do
 			or "Mode Evade aktif, tapi karakter belum kebaca."
 	end
 	sambung(RunService.Heartbeat, function()
-		if panel.Visible and tabAktif == 2 then segarkan() end
+		if panel.Visible and tabAktif == 3 then segarkan() end
 	end)
 
 	info.Activated:Connect(function()
@@ -2483,9 +2484,593 @@ do
 	end)
 end
 
----------------------------------------------------------------- TAB 3: CREATOR
+---------------------------------------------------------------- TAB UNIVERSAL
+-- Xray, Spectate, Shader = cuma di layar lu. Superfly = gerakannya kelihatan pemain lain.
+-- Dibungkus function: script utama sudah mentok batas 200 local milik Luau
+;(function()
+	local Lighting = game:GetService("Lighting")
+
+	local aktif = { xray = false, fly = false, spectate = false, shader = false }
+	local dipilih = "xray"
+	local catUniversal = function() end
+
+	------------------------------------------------ XRAY
+	local tembus = 0.7
+	local asliXray = setmetatable({}, { __mode = "k" }) -- [part] = nilai awal
+	local putaranXray = 0
+
+	local function bagianKarakter(v)
+		local model = v:FindFirstAncestorWhichIsA("Model")
+		while model do
+			if model:FindFirstChildOfClass("Humanoid") then return true end
+			model = model:FindFirstAncestorWhichIsA("Model")
+		end
+		local rigs = folderEvade()
+		return rigs ~= nil and v:IsDescendantOf(rigs)
+	end
+
+	local function kenaXray(v)
+		if not v:IsA("BasePart") or v:IsA("Terrain") or v.Transparency >= 1 then return end
+		if v:IsDescendantOf(workspace.CurrentCamera) or bagianKarakter(v) then return end
+		if asliXray[v] == nil then asliXray[v] = v.LocalTransparencyModifier end
+		v.LocalTransparencyModifier = tembus
+	end
+
+	local function setXray(nyala)
+		aktif.xray = nyala
+		putaranXray = putaranXray + 1
+		local giliran = putaranXray
+		if nyala then
+			task.spawn(function()
+				for i, v in ipairs(workspace:GetDescendants()) do
+					if giliran ~= putaranXray then return end
+					kenaXray(v)
+					if i % 2000 == 0 then task.wait() end -- map besar: dicicil biar gak freeze
+				end
+			end)
+		else
+			for part, nilai in pairs(asliXray) do part.LocalTransparencyModifier = nilai end
+			table.clear(asliXray)
+		end
+	end
+
+	sambung(workspace.DescendantAdded, function(v)
+		if not aktif.xray then return end
+		task.delay(0.2, function() -- tunggu Humanoid-nya masuk dulu
+			if aktif.xray and v.Parent then kenaXray(v) end
+		end)
+	end)
+
+	------------------------------------------------ SUPERFLY
+	local lajuTerbang = 100
+	local gaya = "superman" -- "superman" atau "melayang"
+	local fly = {} -- semua benda yang dipakai selama terbang
+	local tahan = { naik = false, turun = false, boost = false } -- tombol layar (HP)
+	local Kontrol
+
+	-- animasi bawaan Roblox, jadi bisa dimuat di semua game dan kelihatan pemain lain.
+	-- beku = detik tempat animasinya ditahan (ganti angkanya kalau mau pose lain)
+	local ANIM = {
+		R15 = { diam = { id = 507785072, laju = 0.8 }, maju = { id = 507765644, beku = 0 } },
+		R6 = { diam = { id = 180436148, laju = 0.6 }, maju = { id = 180436334, beku = 0 } },
+	}
+
+	local tombolTerbang = {}
+	for i, t in ipairs({ { "naik", "▲" }, { "turun", "▼" }, { "boost", "BOOST" } }) do
+		local b = tombol(gui, 0, 0, 58, 58, t[2], KARTU, 29)
+		b.Position = UDim2.new(1, -52, 0.5, -150 + (i - 1) * 66)
+		b.TextSize = i == 3 and 11 or 20
+		b.Visible = false
+		b.InputBegan:Connect(function(input)
+			local jenis = input.UserInputType
+			if jenis == Enum.UserInputType.Touch or jenis == Enum.UserInputType.MouseButton1 then
+				tahan[t[1]] = true
+				input.Changed:Connect(function()
+					if input.UserInputState == Enum.UserInputState.End then tahan[t[1]] = false end
+				end)
+			end
+		end)
+		tombolTerbang[i] = b
+	end
+
+	local function arahGerak(humanoid)
+		if Kontrol then
+			local ok, v = pcall(function() return Kontrol:GetMoveVector() end)
+			if ok and v then return v end
+		end
+		-- cadangan
+		local cf = workspace.CurrentCamera.CFrame
+		local depan = Vector3.new(cf.LookVector.X, 0, cf.LookVector.Z)
+		local samping = Vector3.new(cf.RightVector.X, 0, cf.RightVector.Z)
+		if depan.Magnitude < 0.01 then depan = Vector3.new(0, 0, -1) end
+		local md = humanoid.MoveDirection
+		return Vector3.new(md:Dot(samping.Unit), 0, -md:Dot(depan.Unit))
+	end
+
+	local function gantiAnim(nama)
+		if fly.anim == nama then return end
+		fly.anim = nama
+		for k, t in pairs(fly.track) do
+			if k ~= nama then t:Stop(0.25) end
+		end
+		local t = fly.track[nama]
+		if not t then return end
+		local data = fly.dataAnim[nama]
+		t:Play(0.25)
+		if data.beku then
+			t:AdjustSpeed(0)
+			t.TimePosition = data.beku
+		else
+			t:AdjustSpeed(data.laju)
+		end
+	end
+
+	local function stopTerbang()
+		if not aktif.fly then return end
+		aktif.fly = false
+		RunService:UnbindFromRenderStep("BY1_Terbang")
+		for _, t in pairs(fly.track) do pcall(function() t:Stop(0.2) end) end
+		for _, o in ipairs(fly.benda) do o:Destroy() end
+		if fly.humanoid.Parent then
+			fly.humanoid.PlatformStand = false
+			fly.humanoid:ChangeState(Enum.HumanoidStateType.GettingUp)
+		end
+		workspace.CurrentCamera.FieldOfView = fly.fov
+		table.clear(fly)
+		for _, b in ipairs(tombolTerbang) do b.Visible = false end
+		tahan.naik, tahan.turun, tahan.boost = false, false, false
+	end
+
+	local function langkahTerbang(dt)
+		local humanoid, root = fly.humanoid, fly.root
+		if not root.Parent or humanoid.Health <= 0 then
+			stopTerbang()
+			catUniversal()
+			return
+		end
+		local cf = workspace.CurrentCamera.CFrame
+		local v = arahGerak(humanoid)
+		local arah = cf.RightVector * v.X + cf.LookVector * -v.Z
+
+		local naik = 0
+		local ngetik = UIS:GetFocusedTextBox() ~= nil
+		if tahan.naik or (not ngetik and UIS:IsKeyDown(Enum.KeyCode.Space)) then naik = 1 end
+		if tahan.turun or (not ngetik and (UIS:IsKeyDown(Enum.KeyCode.LeftControl) or UIS:IsKeyDown(Enum.KeyCode.Q))) then
+			naik = naik - 1
+		end
+		arah = arah + Vector3.new(0, naik, 0)
+		if arah.Magnitude > 1 then arah = arah.Unit end
+
+		local boost = tahan.boost or (not ngetik and UIS:IsKeyDown(Enum.KeyCode.LeftShift))
+		local tujuan = arah * lajuTerbang * (boost and 2 or 1)
+		fly.kecepatan = fly.kecepatan:Lerp(tujuan, 1 - math.exp(-dt * 6))
+		fly.dorong.VectorVelocity = fly.kecepatan
+
+		local melaju = fly.kecepatan.Magnitude > 12
+		local datar = Vector3.new(cf.LookVector.X, 0, cf.LookVector.Z)
+		if datar.Magnitude < 0.01 then datar = root.CFrame.LookVector end
+		local hadap = CFrame.lookAt(Vector3.zero, datar)
+		if melaju and gaya == "superman" then
+			local laju = fly.kecepatan.Unit
+			if math.abs(laju.Y) < 0.95 then -- badan rebah, kepala ke arah terbang
+				hadap = CFrame.lookAt(Vector3.zero, laju) * CFrame.Angles(math.rad(-85), 0, 0)
+			end
+			gantiAnim("maju")
+		else
+			if melaju then -- gaya melayang: cuma condong sedikit
+				hadap = hadap * CFrame.Angles(math.rad(-18), 0, 0)
+			end
+			gantiAnim("diam")
+		end
+		fly.putar.CFrame = hadap
+
+		for _, trail in ipairs(fly.trail) do trail.Enabled = melaju end
+		local fov = fly.fov + (melaju and (boost and 22 or 9) or 0)
+		local kamera = workspace.CurrentCamera
+		kamera.FieldOfView = kamera.FieldOfView + (fov - kamera.FieldOfView) * (1 - math.exp(-dt * 5))
+	end
+
+	local function mulaiTerbang()
+		local char = player.Character
+		local humanoid = char and char:FindFirstChildOfClass("Humanoid")
+		local root = char and char:FindFirstChild("HumanoidRootPart")
+		if not (humanoid and root and humanoid.Health > 0) then
+			notif("Karakter belum siap")
+			return
+		end
+		if not Kontrol then
+			pcall(function()
+				local modul = player:FindFirstChild("PlayerScripts"):FindFirstChild("PlayerModule")
+				Kontrol = require(modul):GetControls()
+			end)
+		end
+
+		local jenis = humanoid.RigType == Enum.HumanoidRigType.R15 and "R15" or "R6"
+		fly.humanoid, fly.root = humanoid, root
+		fly.kecepatan, fly.fov = Vector3.zero, workspace.CurrentCamera.FieldOfView
+		fly.benda, fly.trail, fly.track, fly.dataAnim = {}, {}, {}, ANIM[jenis]
+
+		local function benda(kelas, props)
+			local o = buat(kelas, props, root)
+			table.insert(fly.benda, o)
+			return o
+		end
+		local pusat = benda("Attachment", { Name = "BY1_Terbang" })
+		fly.dorong = benda("LinearVelocity", { Attachment0 = pusat, MaxForce = 1e9,
+			RelativeTo = Enum.ActuatorRelativeTo.World, VectorVelocity = Vector3.zero })
+		fly.putar = benda("AlignOrientation", { Attachment0 = pusat, MaxTorque = 1e9, Responsiveness = 22,
+			Mode = Enum.OrientationAlignmentMode.OneAttachment, CFrame = root.CFrame.Rotation })
+
+		-- jejak angin di kiri kanan badan (cuma di layar lu)
+		for _, x in ipairs({ -1.6, 1.6 }) do
+			local a = benda("Attachment", { Position = Vector3.new(x, 0.4, 0) })
+			local b = benda("Attachment", { Position = Vector3.new(x, -0.4, 0) })
+			table.insert(fly.trail, benda("Trail", { Attachment0 = a, Attachment1 = b, Lifetime = 0.45,
+				LightEmission = 1, FaceCamera = true, Enabled = false,
+				Color = ColorSequence.new(TEMA.aksen, PUTIH),
+				Transparency = NumberSequence.new(0.35, 1) }))
+		end
+
+		local animator = humanoid:FindFirstChildOfClass("Animator")
+		if animator then
+			for nama, data in pairs(fly.dataAnim) do
+				pcall(function()
+					local anim = Instance.new("Animation")
+					anim.AnimationId = url(data.id)
+					local t = animator:LoadAnimation(anim)
+					t.Priority = Enum.AnimationPriority.Action4
+					t.Looped = true
+					fly.track[nama] = t
+				end)
+			end
+		end
+
+		humanoid.PlatformStand = true
+		aktif.fly = true
+		gantiAnim("diam")
+		RunService:BindToRenderStep("BY1_Terbang", Enum.RenderPriority.Camera.Value + 1, langkahTerbang)
+		for _, b in ipairs(tombolTerbang) do b.Visible = UIS.TouchEnabled end
+	end
+
+	sambung(player.CharacterAdded, function()
+		stopTerbang()
+		catUniversal()
+	end)
+
+	------------------------------------------------ SPECTATE
+	local ditonton = nil -- Player
+
+	local function subjek(p)
+		local rig = karakterUntuk(p)
+		if not rig then return nil end
+		if folderEvade() then return rig:FindFirstChild("Head") end
+		return rig:FindFirstChildOfClass("Humanoid") or rig:FindFirstChild("Head")
+	end
+
+	local function pemainLain()
+		local hasil = {}
+		for _, p in ipairs(Players:GetPlayers()) do
+			if p ~= player then table.insert(hasil, p) end
+		end
+		table.sort(hasil, function(a, b) return string.lower(a.DisplayName) < string.lower(b.DisplayName) end)
+		return hasil
+	end
+
+	local function stopNonton()
+		if not ditonton then return end
+		ditonton, aktif.spectate = nil, false
+		local s = subjek(player)
+		if s then workspace.CurrentCamera.CameraSubject = s end
+	end
+
+	local function tonton(p)
+		ditonton, aktif.spectate = p, true
+		notif("Nonton " .. p.DisplayName)
+		catUniversal()
+	end
+
+	local function tontonGeser(arah)
+		local daftarPemain = pemainLain()
+		if #daftarPemain == 0 then notif("Belum ada pemain lain") return end
+		local i = table.find(daftarPemain, ditonton) or (arah > 0 and 0 or 1)
+		tonton(daftarPemain[(i - 1 + arah) % #daftarPemain + 1])
+	end
+
+	sambung(RunService.RenderStepped, function()
+		if not ditonton then return end
+		local s = subjek(ditonton)
+		if s and workspace.CurrentCamera.CameraSubject ~= s then workspace.CurrentCamera.CameraSubject = s end
+	end)
+
+	------------------------------------------------ SHADER
+	local PRESET = {
+		{ nama = "Realistis", jam = 14, terang = 2.5, exposure = 0, dalam = rgb(70, 70, 80), luar = rgb(128, 130, 140),
+			tint = rgb(255, 249, 240), cerah = 0.02, kontras = 0.14, jenuh = 0.12, bloom = { 0.5, 24, 1.7 },
+			sinar = 0.08, kabut = 0.28, haze = 1.2, warnaKabut = rgb(199, 208, 224), dof = 0 },
+		{ nama = "Senja", jam = 17.6, terang = 2.2, exposure = 0.1, dalam = rgb(92, 60, 60), luar = rgb(150, 100, 90),
+			tint = rgb(255, 222, 196), cerah = 0.01, kontras = 0.16, jenuh = 0.2, bloom = { 0.8, 34, 1.3 },
+			sinar = 0.22, kabut = 0.34, haze = 2, warnaKabut = rgb(255, 170, 120), dof = 0 },
+		{ nama = "Sinematik", jam = 15.5, terang = 2, exposure = -0.05, dalam = rgb(50, 58, 68), luar = rgb(100, 112, 128),
+			tint = rgb(226, 238, 255), cerah = -0.02, kontras = 0.26, jenuh = -0.1, bloom = { 0.6, 28, 1.6 },
+			sinar = 0.1, kabut = 0.3, haze = 1.6, warnaKabut = rgb(150, 170, 196), dof = 0.35 },
+		{ nama = "Neon Malam", jam = 0, terang = 1.6, exposure = 0.15, dalam = rgb(70, 40, 120), luar = rgb(90, 60, 150),
+			tint = rgb(214, 196, 255), cerah = 0.03, kontras = 0.22, jenuh = 0.35, bloom = { 1.3, 40, 0.9 },
+			sinar = 0, kabut = 0.32, haze = 1.5, warnaKabut = rgb(130, 70, 200), dof = 0 },
+		{ nama = "Anime", jam = 12, terang = 3, exposure = 0.1, dalam = rgb(130, 130, 160), luar = rgb(170, 180, 210),
+			tint = rgb(255, 246, 252), cerah = 0.05, kontras = 0.1, jenuh = 0.4, bloom = { 0.9, 30, 1.4 },
+			sinar = 0.14, kabut = 0.22, haze = 0.6, warnaKabut = rgb(190, 220, 255), dof = 0 },
+		{ nama = "Hitam Putih", jam = 16, terang = 2.2, exposure = 0, dalam = rgb(70, 70, 70), luar = rgb(120, 120, 120),
+			tint = rgb(255, 255, 255), cerah = 0, kontras = 0.3, jenuh = -1, bloom = { 0.4, 20, 1.8 },
+			sinar = 0.05, kabut = 0.3, haze = 1.4, warnaKabut = rgb(180, 180, 180), dof = 0.2 },
+	}
+	local presetAktif = 1
+	local PROP = { "ClockTime", "Brightness", "ExposureCompensation", "Ambient", "OutdoorAmbient" }
+	local efek = {} -- efek buatan script
+	local asliLight -- { prop = {}, mati = {}, atmos = {} }
+
+	local function isiCahaya()
+		local p = PRESET[presetAktif]
+		Lighting.ClockTime = p.jam
+		Lighting.Brightness = p.terang
+		Lighting.ExposureCompensation = p.exposure
+		Lighting.Ambient = p.dalam
+		Lighting.OutdoorAmbient = p.luar
+	end
+
+	local function buangEfek()
+		for _, o in ipairs(efek) do o:Destroy() end
+		table.clear(efek)
+	end
+
+	local function pasangEfek()
+		buangEfek()
+		local p = PRESET[presetAktif]
+		local function tambah(kelas, props)
+			props.Name = "BY1_Shader"
+			table.insert(efek, buat(kelas, props, Lighting))
+		end
+		tambah("ColorCorrectionEffect", { TintColor = p.tint, Brightness = p.cerah, Contrast = p.kontras,
+			Saturation = p.jenuh })
+		tambah("BloomEffect", { Intensity = p.bloom[1], Size = p.bloom[2], Threshold = p.bloom[3] })
+		tambah("SunRaysEffect", { Intensity = p.sinar, Spread = 0.8 })
+		tambah("Atmosphere", { Density = p.kabut, Haze = p.haze, Color = p.warnaKabut, Decay = p.warnaKabut,
+			Glare = 0.2, Offset = 0.2 })
+		if p.dof > 0 then
+			tambah("DepthOfFieldEffect", { FarIntensity = p.dof, FocusDistance = 25, InFocusRadius = 40,
+				NearIntensity = 0 })
+		end
+		isiCahaya()
+	end
+
+	local function setShader(nyala)
+		if nyala then
+			if not asliLight then -- simpan cahaya asli game
+				asliLight = { prop = {}, mati = {}, atmos = {} }
+				for _, n in ipairs(PROP) do asliLight.prop[n] = Lighting[n] end
+				for _, v in ipairs(Lighting:GetChildren()) do
+					if v:IsA("PostEffect") and v.Enabled then
+						table.insert(asliLight.mati, v)
+						v.Enabled = false
+					elseif v:IsA("Atmosphere") then
+						table.insert(asliLight.atmos, v)
+						v.Parent = nil
+					end
+				end
+			end
+			aktif.shader = true
+			pasangEfek()
+		elseif asliLight then
+			aktif.shader = false
+			buangEfek()
+			for n, nilai in pairs(asliLight.prop) do Lighting[n] = nilai end
+			for _, v in ipairs(asliLight.mati) do pcall(function() v.Enabled = true end) end
+			for _, v in ipairs(asliLight.atmos) do pcall(function() v.Parent = Lighting end) end
+			asliLight = nil
+		end
+	end
+
+	local hitung = 0
+	sambung(RunService.Heartbeat, function(dt) -- sebagian game terus mengubah jam, jadi dipasang ulang
+		if not aktif.shader then return end
+		hitung = hitung + dt
+		if hitung >= 0.5 then
+			hitung = 0
+			isiCahaya()
+		end
+	end)
+
+	------------------------------------------------ TAMPILAN
+	local hal = halaman[2]
+	local FITUR = {
+		{ kunci = "xray", judul = "Xray", jenis = "VISUAL", ket = "Tembok jadi tembus pandang",
+			info = "Cuma di layar lu. Terrain (tanah) tidak ikut tembus." },
+		{ kunci = "fly", judul = "Superfly", jenis = "SERVER", ket = "Terbang pakai pose keren",
+			info = "Gerakan & pose kelihatan pemain lain. Bisa kena anti-cheat game." },
+		{ kunci = "spectate", judul = "Spectate", jenis = "VISUAL", ket = "Nonton pemain lain",
+			info = "Kamera lu pindah ke pemain yang dipilih." },
+		{ kunci = "shader", judul = "Shader", jenis = "VISUAL", ket = "Efek cahaya & warna",
+			info = "Cuma di layar lu. Cahaya asli game balik kalau dimatikan." },
+	}
+
+	local setFitur = {
+		xray = setXray,
+		fly = function(nyala)
+			if nyala then mulaiTerbang() else stopTerbang() end
+		end,
+		spectate = function(nyala)
+			if nyala then tontonGeser(1) else stopNonton() end
+		end,
+		shader = setShader,
+	}
+
+	local function alih(kunci)
+		dipilih = kunci
+		setFitur[kunci](not aktif[kunci])
+		catUniversal()
+		reaksi(aktif[kunci])
+	end
+
+	local kanan = kotak(hal, 254, 0, 470, 356, DALAM, 18)
+	tepi(kanan, TEPI, 1)
+	local judul = tulisan(kanan, "", 16, 12, 320, 22, 16, TEKS, Enum.Font.GothamBlack)
+	local info = tulisan(kanan, "", 16, 36, 438, 16, 11, REDUP)
+	local besar = tombol(kanan, 354, 8, 100, 28, "OFF", MATI, 9)
+	besar.TextSize = 12
+	besar.Activated:Connect(function() alih(dipilih) end)
+
+	local kartuU, isi, segmen = {}, {}, {}
+
+	for i, f in ipairs(FITUR) do
+		local b = tombol(hal, 16, (i - 1) * 90, 228, 84, "", KARTU, 16)
+		local garis = tepi(b, TEPI, 2)
+		tulisan(b, f.judul, 14, 10, 150, 20, 15, TEKS, Enum.Font.GothamBlack)
+		local jenis = kotak(b, 14, 34, 60, 18, MATI, 9, 2)
+		tulisan(jenis, f.jenis, 0, 0, 60, 18, 9, TEKS, Enum.Font.GothamBlack, TENGAH)
+		tulisan(b, f.ket, 14, 58, 206, 16, 11, REDUP)
+		local saklar = tombol(b, 172, 10, 42, 22, "", MATI, 11)
+		local knob = kotak(saklar, 3, 3, 16, 16, REDUP, 8, 3)
+		b.Activated:Connect(function()
+			dipilih = f.kunci
+			catUniversal()
+		end)
+		saklar.Activated:Connect(function() alih(f.kunci) end)
+		kartuU[i] = { f = f, garis = garis, saklar = saklar, knob = knob }
+		isi[f.kunci] = kotak(kanan, 0, 62, 470, 294)
+	end
+
+	local function pilihan(induk, y, namaPilihan, opsi, ambil, pakai)
+		tulisan(induk, namaPilihan, 16, y, 300, 18, 12, TEKS, Enum.Font.GothamBold)
+		local lebar = math.floor((438 - (#opsi - 1) * 8) / #opsi)
+		for i, o in ipairs(opsi) do
+			local b = tombol(induk, 16 + (i - 1) * (lebar + 8), y + 24, lebar, 36, o[1], KARTU, 12)
+			b.TextSize = 12
+			table.insert(segmen, { b = b, nilai = o[2], ambil = ambil })
+			b.Activated:Connect(function()
+				pakai(o[2])
+				catUniversal()
+			end)
+		end
+	end
+
+	pilihan(isi.xray, 0, "Tingkat tembus", { { "Tipis", 0.5 }, { "Sedang", 0.7 }, { "Tembus", 0.88 } },
+		function() return tembus end,
+		function(v)
+			tembus = v
+			if aktif.xray then setXray(true) end
+		end)
+
+	pilihan(isi.fly, 0, "Kecepatan", { { "Santai", 50 }, { "Cepat", 100 }, { "Ngebut", 200 } },
+		function() return lajuTerbang end, function(v) lajuTerbang = v end)
+	pilihan(isi.fly, 72, "Gaya terbang", { { "Superman", "superman" }, { "Melayang", "melayang" } },
+		function() return gaya end, function(v) gaya = v end)
+	tulisan(isi.fly, "PC: WASD + arah kamera, Space naik, Ctrl/Q turun, Shift boost", 16, 148, 438, 18, 11, REDUP)
+	tulisan(isi.fly, "HP: joystick + arah kamera, tombol ▲ ▼ BOOST di kanan layar", 16, 168, 438, 18, 11, REDUP)
+
+	-- daftar tontonan
+	local listNonton = buat("ScrollingFrame", { Position = UDim2.fromOffset(16, 0), Size = UDim2.fromOffset(438, 232),
+		BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 4,
+		ScrollingDirection = Enum.ScrollingDirection.Y, CanvasSize = UDim2.fromOffset(0, 0) }, isi.spectate)
+	ikutTema(listNonton, "ScrollBarImageColor3")
+	local kosongNonton = tulisan(isi.spectate, "Belum ada pemain lain di server.", 16, 90, 438, 20, 12, REDUP, nil, TENGAH)
+	local barisNonton = {} -- [Player] = tombol
+
+	local function susunNonton()
+		for _, b in pairs(barisNonton) do b:Destroy() end
+		table.clear(barisNonton)
+		local daftarPemain = pemainLain()
+		for i, p in ipairs(daftarPemain) do
+			local b = tombol(listNonton, 2, (i - 1) * 44, 430, 38, "", KARTU, 10)
+			fotoAvatar(kotak(b, 6, 4, 30, 30, DALAM, 15), p.UserId, 15)
+			tulisan(b, p.DisplayName .. "  @" .. p.Name, 46, 0, 376, 38, 12, TEKS, Enum.Font.GothamBold)
+				.TextTruncate = Enum.TextTruncate.AtEnd
+			b.Activated:Connect(function() tonton(p) end)
+			barisNonton[p] = b
+		end
+		kosongNonton.Visible = #daftarPemain == 0
+		listNonton.CanvasSize = UDim2.fromOffset(0, #daftarPemain * 44)
+	end
+
+	for i, t in ipairs({ { "‹ Sebelumnya", -1 }, { "Balik ke gua", 0 }, { "Berikutnya ›", 1 } }) do
+		local b = tombol(isi.spectate, 16 + (i - 1) * 149, 244, 140, 36, t[1], KARTU, 12)
+		b.TextSize = 12
+		b.Activated:Connect(function()
+			if t[2] == 0 then stopNonton() else tontonGeser(t[2]) end
+			catUniversal()
+		end)
+	end
+
+	-- preset shader
+	for i, p in ipairs(PRESET) do
+		local b = tombol(isi.shader, 16 + ((i - 1) % 3) * 149, math.floor((i - 1) / 3) * 98, 140, 90, "", KARTU, 14)
+		local contoh = kotak(b, 8, 8, 124, 46, PUTIH, 10, 2)
+		contoh:SetAttribute("Tetap", true)
+		buat("UIGradient", { Rotation = 90, Color = ColorSequence.new(p.warnaKabut, p.luar) }, contoh)
+		tulisan(b, p.nama, 0, 60, 140, 22, 12, TEKS, Enum.Font.GothamBlack, TENGAH)
+		local garis = tepi(b, TEPI, 2)
+		table.insert(segmen, { b = b, garis = garis, nilai = i, ambil = function() return presetAktif end })
+		b.Activated:Connect(function()
+			presetAktif = i
+			setShader(true)
+			catUniversal()
+			reaksi(true)
+			notif("Shader " .. p.nama)
+		end)
+	end
+
+	catUniversal = function()
+		for _, k in ipairs(kartuU) do
+			local nyala = aktif[k.f.kunci]
+			k.garis.Color = k.f.kunci == dipilih and TEMA.aksen or TEPI
+			isiChrome(k.saklar, nyala, MATI)
+			halus(k.knob, { Position = UDim2.fromOffset(nyala and 23 or 3, 3),
+				BackgroundColor3 = nyala and HITAM or REDUP }, 0.25)
+		end
+		for _, f in ipairs(FITUR) do
+			isi[f.kunci].Visible = f.kunci == dipilih
+			if f.kunci == dipilih then
+				judul.Text = f.judul
+				info.Text = f.info
+			end
+		end
+		besar.Text = aktif[dipilih] and "ON" or "OFF"
+		isiChrome(besar, aktif[dipilih], MATI)
+		besar.TextColor3 = aktif[dipilih] and HITAM or TEKS
+		for _, s in ipairs(segmen) do
+			local nyala = s.ambil() == s.nilai
+			if s.garis then -- kartu preset shader
+				s.garis.Color = (nyala and aktif.shader) and TEMA.aksen or TEPI
+			else
+				isiChrome(s.b, nyala, KARTU)
+				s.b.TextColor3 = nyala and HITAM or TEKS
+			end
+		end
+	end
+
+	sambung(Players.PlayerAdded, susunNonton)
+	sambung(Players.PlayerRemoving, function(p)
+		if p == ditonton then
+			stopNonton()
+			catUniversal()
+		end
+		task.defer(function()
+			if hal.Parent then susunNonton() end
+		end)
+	end)
+
+	susunNonton()
+	table.insert(saatGantiTema, catUniversal)
+
+	env.BY1_BersihUniversal = function() -- dipakai waktu panel dimatikan
+		stopTerbang()
+		stopNonton()
+		if aktif.xray then setXray(false) end
+		setShader(false)
+	end
+end)()
+
+---------------------------------------------------------------- TAB 4: CREATOR
 do
-	local dasar = kotak(halaman[3], 16, 0, 708, 356, DALAM, 18)
+	local dasar = kotak(halaman[4], 16, 0, 708, 356, DALAM, 18)
 
 	local lingkar = kotak(dasar, 71, 46, 120, 120, nil, 60)
 	local garisLingkar = tepi(lingkar, PUTIH, 4)
@@ -2877,7 +3462,7 @@ reset.Activated:Connect(function()
 	notif("Efek direset")
 end)
 
----------------------------------------------------------------- TAB 4: SETTINGS (tombol gear)
+---------------------------------------------------------------- TAB 5: SETTINGS (tombol gear)
 do
 	local sisi = kotak(halaman[TAB_SETTING], 16, 0, 156, 356, DALAM, 18)
 	tepi(sisi, TEPI, 1)
@@ -2942,7 +3527,7 @@ do
 	------------------------------------------------ menu Api panel
 	local halApi = tambahMenu("Api panel")
 	tulisan(halApi, "API PINGGIR PANEL", 16, 12, 510, 20, 14, TEKS, Enum.Font.GothamBlack)
-	tulisan(halApi, "Api mata Deathwalker diatur di Avatar Panel.", 16, 32, 510, 16, 11, REDUP)
+	tulisan(halApi, "Api mata Deathwalker diatur di tab Avatar.", 16, 32, 510, 16, 11, REDUP)
 
 	local segmen = {}
 	local function baris(y, judul, kunci, opsi)
@@ -3108,6 +3693,7 @@ local function unload()
 	bersihAks()
 	bersihEmote()
 	bersihBaju()
+	if env.BY1_BersihUniversal then env.BY1_BersihUniversal() end
 	RunService:UnbindFromRenderStep("BY1_Evade")
 	for rig, c in pairs(catatan) do
 		bersihkan(rig, c)
