@@ -2885,19 +2885,25 @@ end
 			bloom = { 1, 24, 2 }, sinar = 0.065, spread = 0.95, kabut = 0.395, haze = 0.5,
 			warnaKabut = rgb(255, 255, 255), decay = rgb(92, 60, 14), glare = 0, offset = 0,
 			dof = 0.2, fokus = 0.1, radius = 100, dekat = 0.25 },
-		{ nama = "Realistis", jam = 14, terang = 2.5, exposure = 0, dalam = rgb(70, 70, 80), luar = rgb(128, 130, 140),
-			tint = rgb(255, 249, 240), cerah = 0.02, kontras = 0.14, jenuh = 0.12, bloom = { 0.5, 24, 1.7 },
-			sinar = 0.08, kabut = 0.28, haze = 1.2, warnaKabut = rgb(199, 208, 224), dof = 0 },
-		{ nama = "Senja", jam = 17.6, terang = 2.2, exposure = 0.1, dalam = rgb(92, 60, 60), luar = rgb(150, 100, 90),
-			tint = rgb(255, 222, 196), cerah = 0.01, kontras = 0.16, jenuh = 0.2, bloom = { 0.8, 34, 1.3 },
-			sinar = 0.22, kabut = 0.34, haze = 2, warnaKabut = rgb(255, 170, 120), dof = 0 },
+		{ nama = "Realistis", jam = 15.2, terang = 3, exposure = 0.05, dalam = rgb(60, 64, 74),
+			luar = rgb(128, 132, 145), tint = rgb(255, 248, 238), cerah = 0.01, kontras = 0.18, jenuh = 0.08,
+			bloom = { 0.35, 24, 1.9 }, sinar = 0.09, spread = 0.7, kabut = 0.3, haze = 1.3,
+			warnaKabut = rgb(199, 212, 232), decay = rgb(106, 124, 150), glare = 0.25, offset = 0.25,
+			dof = 0.12, fokus = 20, radius = 45 },
+		{ nama = "Senja", jam = 17.6, terang = 2.6, exposure = 0.1, dalam = rgb(85, 62, 72),
+			luar = rgb(135, 100, 105), tint = rgb(255, 228, 205), cerah = 0, kontras = 0.2, jenuh = 0.18,
+			bloom = { 0.7, 36, 1.4 }, sinar = 0.2, spread = 0.85, kabut = 0.36, haze = 2.2,
+			warnaKabut = rgb(255, 176, 122), decay = rgb(150, 70, 80), glare = 1.2, offset = 0.1,
+			dof = 0.15, fokus = 18, radius = 35 },
 		{ nama = "Sinematik", jam = 15.5, terang = 2, exposure = -0.05, dalam = rgb(50, 58, 68), luar = rgb(100, 112, 128),
 			tint = rgb(226, 238, 255), cerah = -0.02, kontras = 0.26, jenuh = -0.1, bloom = { 0.6, 28, 1.6 },
 			sinar = 0.1, kabut = 0.3, haze = 1.6, warnaKabut = rgb(150, 170, 196), dof = 0.35 },
-		{ nama = "Neon Malam", jam = 0, terang = 1.6, exposure = 0.15, dalam = rgb(70, 40, 120), luar = rgb(90, 60, 150),
-			tint = rgb(214, 196, 255), cerah = 0.03, kontras = 0.22, jenuh = 0.35, bloom = { 1.3, 40, 0.9 },
-			sinar = 0, kabut = 0.32, haze = 1.5, warnaKabut = rgb(130, 70, 200), dof = 0 },
-		{ nama = "Anime", jam = 12, terang = 3, exposure = 0.1, dalam = rgb(130, 130, 160), luar = rgb(170, 180, 210),
+		{ nama = "Malam", jam = 0, terang = 2, exposure = 0.1, dalam = rgb(34, 42, 66),
+			luar = rgb(62, 76, 112), tint = rgb(220, 230, 255), cerah = 0.01, kontras = 0.16, jenuh = -0.05,
+			bloom = { 0.7, 30, 1.2 }, sinar = 0.02, spread = 0.6, kabut = 0.3, haze = 1,
+			warnaKabut = rgb(52, 66, 104), decay = rgb(14, 18, 36), glare = 0, offset = 0,
+			dof = 0.1, fokus = 20, radius = 40 },
+		{ nama = "Sakura", jam = 12, terang = 3, exposure = 0.1, dalam = rgb(130, 130, 160), luar = rgb(170, 180, 210),
 			tint = rgb(255, 246, 252), cerah = 0.05, kontras = 0.1, jenuh = 0.4, bloom = { 0.9, 30, 1.4 },
 			sinar = 0.14, kabut = 0.22, haze = 0.6, warnaKabut = rgb(190, 220, 255), dof = 0 },
 		{ nama = "Hitam Putih", jam = 16, terang = 2.2, exposure = 0, dalam = rgb(70, 70, 70), luar = rgb(120, 120, 120),
@@ -4571,8 +4577,8 @@ end
 	------------------------------------------------ SHADER: LANGIT & POHON
 	;(function()
 		-- urutan sama dengan PRESET: { langit, pohon }
-		local DUNIA = { { "realism", "asli" }, { "cerah", "rimbun" }, { "senja", "gugur" }, { "sinematik", "sinematik" },
-			{ "galaksi", "neon" }, { "sakura", "sakura" }, { "abu", "salju" } }
+		local DUNIA = { { "realism", "asli" }, { "asli", "asli" }, { "asli", "asli" }, { "sinematik", "sinematik" },
+			{ "asli", "asli" }, { "sakura", "sakura" }, { "abu", "salju" } }
 		-- atas, ufuk, bawah, jumlah bintang, awan (tutupan, warna)
 		local LANGIT = {
 			realism = {},
@@ -4869,7 +4875,7 @@ end
 		end
 
 		sambung(RunService.Heartbeat, function(dt) -- yang baru join, respawn, ganti outfit ikut kena
-			if not aktif.shader then return end
+			if not aktif.shader or (presetAktif >= 2 and presetAktif <= 5) then return end
 			hitungKaca = hitungKaca + dt
 			if hitungKaca >= 0.5 then
 				hitungKaca = 0
@@ -4884,13 +4890,165 @@ end
 			shaderCahaya(nyala)
 			terapLangit(nyala and DUNIA[presetAktif][1] or "asli")
 			terapPohon(nyala and DUNIA[presetAktif][2] or "asli")
-			if nyala then kacaSemua() else lepasKaca() end
+			if nyala and (presetAktif < 2 or presetAktif > 5) then kacaSemua() else lepasKaca() end
 		end
 		setFitur.shader = function(nyala)
 			if nyala then presetAktif = 1 end
 			setShader(nyala)
 		end
 
+	end)()
+
+	------------------------------------------------ CUACA REALISTIS, LAMPU PLAYER & SAKURA
+	;(function()
+		-- nomor preset: 2 Realistis, 3 Senja, 4 Sinematik, 5 Malam, 6 Sakura
+		-- awan = { tutupan, tebal, warna }, lampu = { warna, terang }
+		local EKSTRA = {
+			[2] = { lintang = 35, bayang = 0.15, bintang = 0, awan = { 0.55, 0.3, rgb(255, 255, 255) },
+				utama = { rgb(255, 240, 220), 0.6 }, tepi = { rgb(190, 215, 255), 0.9 } },
+			[3] = { lintang = 20, bayang = 0.25, bintang = 0, matahari = 18, awan = { 0.62, 0.25, rgb(255, 178, 140) },
+				utama = { rgb(255, 176, 112), 1.2 }, tepi = { rgb(255, 110, 80), 2.2 } },
+			[4] = { -- langit & suasana tetap, cuma ditambah lampu
+				utama = { rgb(255, 196, 150), 1.7 }, tepi = { rgb(70, 190, 220), 2.8 } },
+			[5] = { lintang = 35, bayang = 0.2, bintang = 3000, awan = { 0.45, 0.25, rgb(96, 112, 150) },
+				utama = { rgb(170, 196, 255), 1.3 }, tepi = { rgb(255, 176, 110), 1.8 } },
+		}
+
+		local benda, kelopak, langitGame, awanGame = {}, {}, {}, {}
+		local asliProp
+		local acak = Random.new()
+
+		local function bersih()
+			for _, o in ipairs(benda) do o:Destroy() end
+			table.clear(benda)
+			table.clear(kelopak)
+			for _, o in ipairs(langitGame) do pcall(function() o.Parent = Lighting end) end
+			table.clear(langitGame)
+			for _, a in ipairs(awanGame) do pcall(function() a[1].Parent = a[2] end) end
+			table.clear(awanGame)
+			if asliProp then
+				for prop, nilai in pairs(asliProp) do pcall(function() Lighting[prop] = nilai end) end
+				asliProp = nil
+			end
+		end
+
+		-- lampu studio di tiap pemain: depan (utama) + belakang (garis tepi)
+		local function pasangLampu()
+			local e = EKSTRA[presetAktif]
+			if not e then return end
+			for _, p in ipairs(Players:GetPlayers()) do
+				for _, rig in pairs(semuaRig(p)) do
+					local root = rig:FindFirstChild("HumanoidRootPart") or rig:FindFirstChild("UpperTorso")
+						or rig:FindFirstChild("Torso")
+					if root and not root:FindFirstChild("BY1_Lampu") then
+						for _, l in ipairs({ { e.utama, Vector3.new(3, 2.5, -4) }, { e.tepi, Vector3.new(-3, 2, 3) } }) do
+							local a = buat("Attachment", { Name = "BY1_Lampu", Position = l[2] }, root)
+							buat("PointLight", { Color = l[1][1], Brightness = l[1][2], Range = 10 }, a)
+							table.insert(benda, a)
+						end
+					end
+				end
+			end
+		end
+
+		---------------- kelopak sakura berguguran
+		local function tengah()
+			local cf = workspace.CurrentCamera.CFrame
+			return cf.Position + cf.LookVector * 18
+		end
+
+		local function buatKelopak()
+			local pusat = tengah()
+			local WARNA_KELOPAK = { rgb(255, 183, 214), rgb(255, 208, 229), rgb(255, 150, 196), rgb(255, 238, 245) }
+			for i = 1, 220 do
+				local part = buat("Part", { Name = "BY1_Kelopak", Size = Vector3.new(0.35, 0.05, 0.26),
+					Color = WARNA_KELOPAK[i % #WARNA_KELOPAK + 1],
+					Material = i % 10 == 0 and Enum.Material.Neon or Enum.Material.SmoothPlastic,
+					Anchored = true, CanCollide = false, CanTouch = false, CanQuery = false, CastShadow = false },
+				workspace.CurrentCamera)
+				buat("SpecialMesh", { MeshType = Enum.MeshType.Sphere }, part)
+				local pos = pusat + Vector3.new(acak:NextNumber(-30, 30), acak:NextNumber(-10, 22),
+					acak:NextNumber(-30, 30))
+				table.insert(kelopak, { part = part, pos = pos, laju = acak:NextNumber(1.5, 3.5),
+					fase = acak:NextNumber(0, 6.28), putar = acak:NextNumber(0.8, 2.5) })
+				table.insert(benda, part)
+			end
+		end
+
+		sambung(RunService.RenderStepped, function(dt)
+			if #kelopak == 0 then return end
+			local pusat = tengah()
+			local t = os.clock()
+			for _, k in ipairs(kelopak) do
+				local pos = k.pos + Vector3.new(0.8 + math.sin(t + k.fase) * 1.2, -k.laju,
+					math.cos(t * 0.8 + k.fase) * 1.2) * dt
+				local d = pos - pusat
+				-- yang keluar kotak muncul lagi dari sisi seberang
+				k.pos = pusat + Vector3.new((d.X + 30) % 60 - 30, (d.Y + 10) % 32 - 10, (d.Z + 30) % 60 - 30)
+				k.part.CFrame = CFrame.new(k.pos)
+					* CFrame.Angles(t * k.putar + k.fase, t * 0.7, math.sin(t * 2 + k.fase))
+			end
+		end)
+
+		---------------- nyambung ke saklar shader
+		local shaderLama = setShader
+		setShader = function(nyala)
+			bersih()
+			shaderLama(nyala)
+			if not nyala then return end
+			if presetAktif == 6 then
+				buatKelopak()
+				return
+			end
+			local e = EKSTRA[presetAktif]
+			if not e then return end
+			if presetAktif == 4 then
+				pasangLampu()
+				return
+			end
+
+			asliProp = {}
+			for prop, nilai in pairs({ GlobalShadows = true, ShadowSoftness = e.bayang,
+				EnvironmentDiffuseScale = 1, EnvironmentSpecularScale = 1, GeographicLatitude = e.lintang }) do
+				pcall(function()
+					asliProp[prop] = Lighting[prop]
+					Lighting[prop] = nilai
+				end)
+			end
+
+			-- langit bawaan Roblox (matahari, bulan, bintang asli)
+			for _, v in ipairs(Lighting:GetChildren()) do
+				if v:IsA("Sky") then
+					table.insert(langitGame, v)
+					v.Parent = nil
+				end
+			end
+			table.insert(benda, buat("Sky", { Name = "BY1_Langit", StarCount = e.bintang,
+				SunAngularSize = e.matahari or 11 }, Lighting))
+
+			local tanah = workspace:FindFirstChildOfClass("Terrain")
+			if tanah then
+				for _, v in ipairs(tanah:GetChildren()) do
+					if v:IsA("Clouds") then
+						table.insert(awanGame, { v, tanah })
+						v.Parent = nil
+					end
+				end
+				table.insert(benda, buat("Clouds", { Name = "BY1_Awan", Cover = e.awan[1], Density = e.awan[2],
+					Color = e.awan[3] }, tanah))
+			end
+			pasangLampu()
+		end
+
+		local jeda = 0
+		sambung(RunService.Heartbeat, function(dt) -- yang baru join / respawn ikut dapet lampu
+			if not aktif.shader then return end
+			jeda = jeda + dt
+			if jeda >= 0.5 then
+				jeda = 0
+				pasangLampu()
+			end
+		end)
 	end)()
 
 	-- preset shader
