@@ -38,7 +38,7 @@ end
 ---------------------------------------------------------------- PENGATURAN
 local NAMA_PANEL = "#1"
 local NAMA_CREATOR = "BIVERR"
-local CREATOR_USERID = 0 -- isi UserId Roblox creator biar foto avatarnya muncul
+local CREATOR_USERID = 8951625719 -- isi UserId Roblox creator biar foto avatarnya muncul
 local VERSI = "v3.4"
 local TOMBOL_PANEL = Enum.KeyCode.RightShift -- buka / tutup panel di PC
 local LINK_DISCORD = "https://discord.gg/MPExPjvFYa"
@@ -7070,50 +7070,77 @@ end)()
 
 ---------------------------------------------------------------- TAB 4: CREATOR
 do
-	local dasar = kotak(halaman[4], 16, 0, 708, 356, DALAM, 18)
+	---------------- kartu profil (kiri)
+	local profil = kotak(halaman[4], 16, 0, 232, 356, DALAM, 18)
+	tepi(profil, TEPI, 1)
+	chrome(kotak(profil, 8, 8, 216, 92, PUTIH, 14))
 
-	local lingkar = kotak(dasar, 71, 46, 120, 120, nil, 60)
-	local garisLingkar = tepi(lingkar, PUTIH, 4)
+	-- cincin alas biar fotonya "duduk" di atas banner
+	kotak(profil, 64, 48, 104, 104, DALAM, 52, 2)
+	local lingkar = kotak(profil, 68, 52, 96, 96, nil, 48, 3)
+	local garisLingkar = tepi(lingkar, PUTIH, 3)
 	ikutTema(garisLingkar, "Color")
 	putar(buat("UIGradient", { Transparency = NumberSequence.new({
 		NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.35, 0.85),
 		NumberSequenceKeypoint.new(0.65, 0.85), NumberSequenceKeypoint.new(1, 0),
 	}) }, garisLingkar), 3)
-
-	local foto = kotak(dasar, 81, 56, 100, 100, KARTU, 50)
+	local foto = kotak(profil, 74, 58, 84, 84, KARTU, 42, 4)
 	if CREATOR_USERID > 0 then
-		fotoAvatar(foto, CREATOR_USERID, 50)
+		fotoAvatar(foto, CREATOR_USERID, 42)
 	else
-		tulisan(foto, string.sub(NAMA_CREATOR, 1, 1), 0, 0, 100, 100, 44, PUTIH, Enum.Font.GothamBlack, TENGAH)
+		tulisan(foto, string.sub(NAMA_CREATOR, 1, 1), 0, 0, 84, 84, 36, PUTIH, Enum.Font.GothamBlack, TENGAH)
 	end
 
-	ikutTema(tulisan(dasar, NAMA_CREATOR, 16, 188, 230, 32, 26, PUTIH, Enum.Font.Michroma, TENGAH), "TextColor3")
-	tulisan(dasar, "Creator & Developer", 16, 226, 230, 18, 14, REDUP, nil, TENGAH)
-	local lencana = kotak(dasar, 76, 256, 110, 32, KARTU, 16)
+	ikutTema(tulisan(profil, NAMA_CREATOR, 8, 160, 216, 28, 22, PUTIH, Enum.Font.Michroma, TENGAH), "TextColor3")
+	tulisan(profil, "Creator & Developer", 8, 190, 216, 16, 12, REDUP, nil, TENGAH)
+	local lencana = kotak(profil, 64, 214, 104, 26, KARTU, 13)
 	ikutTema(tepi(lencana, PUTIH, 1), "Color")
-	tulisan(lencana, NAMA_PANEL .. ", " .. VERSI, 0, 0, 110, 32, 13, TEKS, Enum.Font.GothamBlack, TENGAH)
+	tulisan(lencana, NAMA_PANEL .. "  •  " .. VERSI, 0, 0, 104, 26, 12, TEKS, Enum.Font.GothamBlack, TENGAH)
 
-	-- kartu undangan Discord
-	local dc = kotak(dasar, 262, 49, 430, 258, KARTU, 18)
-	tepi(dc, BLURPLE, 2)
-	local slot = kotak(dc, 16, 16, 52, 52, rgb(42, 46, 82), 14)
+	local function barisInfo(y, nama, isiTeks)
+		local k = kotak(profil, 12, y, 208, 42, KARTU, 12)
+		tulisan(k, nama, 12, 0, 90, 42, 11, REDUP)
+		local nilai = tulisan(k, isiTeks, 96, 0, 100, 42, 12, TEKS, Enum.Font.GothamBold, Enum.TextXAlignment.Right)
+		nilai.TextTruncate = Enum.TextTruncate.AtEnd
+		return nilai
+	end
+	local ok, executor = pcall(function() return identifyexecutor() end)
+	barisInfo(254, "Executor", ok and type(executor) == "string" and executor or "-")
+	local lama = barisInfo(302, "Lama dipakai", "00:00")
+	local mulai = os.clock()
+	sambung(RunService.Heartbeat, function()
+		if not (panel.Visible and tabAktif == 4) then return end
+		local d = math.floor(os.clock() - mulai)
+		lama.Text = string.format("%02d:%02d", d // 60, d % 60)
+	end)
+
+	---------------- kartu Discord (kanan)
+	local dc = kotak(halaman[4], 260, 0, 464, 356, DALAM, 18)
+	tepi(dc, TEPI, 1)
+
+	local hero = kotak(dc, 8, 8, 448, 112, PUTIH, 14)
+	buat("UIGradient", { Rotation = 20, Color = ColorSequence.new(BLURPLE, KARTU) }, hero)
+	-- hiasan bulatan samar di pojok
+	kotak(hero, 356, 12, 72, 72, PUTIH, 36).BackgroundTransparency = 0.9
+	kotak(hero, 316, 62, 36, 36, PUTIH, 18).BackgroundTransparency = 0.92
+	local slot = kotak(hero, 16, 28, 56, 56, DALAM, 16, 2)
 	if IKON_DISCORD > 0 then
 		local gambar = buat("ImageLabel", { Size = UDim2.fromScale(0.75, 0.75), Position = UDim2.fromScale(0.125, 0.125),
 			BackgroundTransparency = 1, Image = url(IKON_DISCORD), ScaleType = Enum.ScaleType.Fit }, slot)
 		gambar.ZIndex = 2
 	else
-		tulisan(slot, "DC", 0, 0, 52, 52, 16, TEKS, Enum.Font.GothamBlack, TENGAH)
+		tulisan(slot, "DC", 0, 0, 56, 56, 18, TEKS, Enum.Font.GothamBlack, TENGAH)
 	end
-	tulisan(dc, "Join Discord Community", 80, 20, 330, 22, 17, TEKS, Enum.Font.GothamBlack)
-	tulisan(dc, "Undangan dari " .. NAMA_CREATOR, 80, 46, 330, 16, 12, REDUP)
+	tulisan(hero, "Join Discord Community", 86, 34, 290, 24, 19, PUTIH, Enum.Font.GothamBlack)
+	tulisan(hero, "Undangan dari " .. NAMA_CREATOR, 86, 62, 290, 16, 12, PUTIH)
 
 	-- karakter chat yang memakan teks
-	local arena = kotak(dc, 16, 80, 398, 72, DALAM, 14)
+	local arena = kotak(dc, 8, 130, 448, 72, KARTU, 14)
 	arena.ClipsDescendants = true
-	local klip = kotak(arena, 56, 0, 342, 72)
+	local klip = kotak(arena, 56, 0, 392, 72)
 	klip.ClipsDescendants = true
-	local makanan = tulisan(klip, "join discord community", 342, 0, 280, 72, 18, PUTIH, Enum.Font.GothamBlack)
-	ulang(makanan, 4, { Position = UDim2.fromOffset(-280, 0) }, false, 0, Enum.EasingStyle.Linear)
+	local makanan = tulisan(klip, "join discord community", 392, 0, 280, 72, 18, PUTIH, Enum.Font.GothamBlack)
+	ulang(makanan, 4.5, { Position = UDim2.fromOffset(-280, 0) }, false, 0, Enum.EasingStyle.Linear)
 
 	local atas = kotak(arena, 10, 12, 54, 24, BLURPLE, 12, 3)
 	kotak(atas, 24, 6, 9, 9, PUTIH, 5)
@@ -7124,11 +7151,14 @@ do
 	ulang(bawah, 0.25, { Position = UDim2.fromOffset(10, 43), Rotation = 12 }, true)
 
 	-- link bisa diblok manual kalau executor tidak punya clipboard
-	buat("TextBox", { Position = UDim2.fromOffset(16, 164), Size = UDim2.fromOffset(398, 18),
+	tulisan(dc, "LINK UNDANGAN", 16, 214, 200, 16, 10, REDUP, Enum.Font.GothamBlack)
+	local wadahLink = kotak(dc, 8, 234, 448, 40, KARTU, 12)
+	tepi(wadahLink, TEPI, 1)
+	buat("TextBox", { Position = UDim2.fromOffset(12, 0), Size = UDim2.fromOffset(424, 40),
 		BackgroundTransparency = 1, Text = LINK_DISCORD, TextEditable = false, ClearTextOnFocus = false,
-		TextSize = 13, TextColor3 = REDUP, Font = Enum.Font.GothamMedium }, dc)
+		TextSize = 13, TextColor3 = TEKS, Font = Enum.Font.GothamMedium, ZIndex = 2 }, wadahLink)
 
-	local salinBtn = tombol(dc, 16, 194, 398, 48, "Salin link Discord", BLURPLE, 14)
+	local salinBtn = tombol(dc, 8, 290, 448, 54, "Salin link Discord", BLURPLE, 16)
 	salinBtn.TextColor3 = PUTIH
 	salinBtn.Activated:Connect(function()
 		local salin = setclipboard or toclipboard
