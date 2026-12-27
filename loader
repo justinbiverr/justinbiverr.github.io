@@ -14,7 +14,7 @@
 --   header ................. -- header
 --   Xray, Superfly, Dash ... TAB UNIVERSAL
 --   gaya semua tombol ...... local function tombol
--- Support semua executor: paste lalu Execute
+-- Kompatibel dengan semua executor: paste lalu Execute
 -- Execute ulang aman (panel lama otomatis dibuang). Tombol X = matikan total
 
 local Players = game:GetService("Players")
@@ -43,7 +43,7 @@ local VERSI = "v0.3"
 local TOMBOL_PANEL = Enum.KeyCode.RightShift -- buka / tutup panel di PC
 local LINK_DISCORD = "https://discord.gg/MPExPjvFYa"
 local IKON_DISCORD = 0 -- isi ID asset gambar ikon Discord (angka saja)
-local EXECUTOR_CREATOR = "Semua" -- tampil di tab Creator
+local EXECUTOR_CREATOR = "Universal" -- tampil di tab Creator
 local URL_LAPOR = "https://withered-shape-9bf4.biverr.workers.dev/" -- tempel alamat Cloudflare Worker (bukan URL webhook Discord)
 local DAFTAR_UPDATE = { -- cadangan saja; yang tampil diambil dari worker.js
 	"Tampilan tab Creator baru",
@@ -7125,13 +7125,13 @@ end)()
 
 	-- nama + centang, selalu di tengah berapa pun panjang namanya
 	local barisNama = kotak(profil, 8, 156, 216, 26)
-	buat("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 7),
+	buat("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 4),
 		HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center,
 		SortOrder = Enum.SortOrder.LayoutOrder }, barisNama)
-	local nama = tulisan(barisNama, NAMA_CREATOR, 0, 0, 0, 26, 20, TEKS, Enum.Font.Michroma)
+	local nama = tulisan(barisNama, "biverrstudio", 0, 0, 0, 26, 16, TEKS, Enum.Font.Michroma)
 	nama.AutomaticSize, nama.LayoutOrder = Enum.AutomaticSize.X, 1
 	-- centang biru bawaan Roblox (karakter U+E000, cuma muncul di dalam game)
-	local centang = tulisan(barisNama, utf8.char(0xE000), 0, 0, 22, 26, 20, PUTIH, Enum.Font.BuilderSansBold, TENGAH)
+	local centang = tulisan(barisNama, utf8.char(0xE000), 0, 0, 18, 26, 16, PUTIH, Enum.Font.BuilderSansBold, TENGAH)
 	centang.LayoutOrder = 2
 
 	tulisan(profil, "Creator & Developer", 8, 184, 216, 16, 12, REDUP, nil, TENGAH)
@@ -7145,7 +7145,7 @@ end)()
 	-- statistik dua kolom
 	local stat = kotak(profil, 10, 242, 212, 60, KARTU, 14)
 	kotak(stat, 106, 14, 1, 32, TEPI)
-	for i, v in ipairs({ { EXECUTOR_CREATOR, "SUPPORT EXECUTOR" }, { VERSI, "VERSI" } }) do
+	for i, v in ipairs({ { EXECUTOR_CREATOR, "EXECUTOR SUPPORT" }, { VERSI, "VERSI" } }) do
 		local x = (i - 1) * 106
 		local angka = tulisan(stat, v[1], x + 4, 10, 98, 22, 15, TEKS, Enum.Font.GothamBlack, TENGAH)
 		angka.TextTruncate = Enum.TextTruncate.AtEnd
