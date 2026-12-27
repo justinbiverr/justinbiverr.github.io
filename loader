@@ -1,5 +1,5 @@
 -- PANEL #1: Headless + Korblox + Efek Api Deathwalker + Larp Accessories + Emote + Universal
--- Efek & aksesoris avatar visual saja; emote (khusus R15) & Superfly kelihatan pemain lain
+-- Efek & aksesoris avatar visual saja; emote (khusus R15) & Superfly, Dash, Balloon kelihatan pemain lain
 -- Creator: BIVERR
 --
 -- PANDUAN REVISI (cari tulisannya pakai Ctrl+F):
@@ -12,7 +12,7 @@
 --   kartu efek ............. DAFTAR_EFEK
 --   gambar ikon kartu ...... IKON_EFEK
 --   header ................. -- header
---   Xray, Superfly, dll .... TAB UNIVERSAL
+--   Xray, Superfly, Dash ... TAB UNIVERSAL
 --   gaya semua tombol ...... local function tombol
 -- Versi executor (Solara): paste lalu Execute
 -- Execute ulang aman (panel lama otomatis dibuang). Tombol X = matikan total
@@ -39,7 +39,7 @@ end
 local NAMA_PANEL = "#1"
 local NAMA_CREATOR = "BIVERR"
 local CREATOR_USERID = 0 -- isi UserId Roblox creator biar foto avatarnya muncul
-local VERSI = "v3.3"
+local VERSI = "v3.4"
 local TOMBOL_PANEL = Enum.KeyCode.RightShift -- buka / tutup panel di PC
 local LINK_DISCORD = "https://discord.gg/MPExPjvFYa"
 local IKON_DISCORD = 0 -- isi ID asset gambar ikon Discord (angka saja)
@@ -107,7 +107,7 @@ local DAFTAR_TEMA = {
 }
 
 -- setelan dari menu Settings, tersimpan otomatis kalau executor punya writefile
-local SETTING = { tema = NAMA_TEMA, api = "Penuh", tinggi = 1, warnaApi = "tema" }
+local SETTING = { tema = NAMA_TEMA, api = "Penuh", tinggi = 1, warnaApi = "tema", autorejoin = false, autoexec = false }
 local simpanSetting
 do
 	local Http = game:GetService("HttpService")
@@ -2485,12 +2485,14 @@ do
 end
 
 ---------------------------------------------------------------- TAB UNIVERSAL
--- Xray, Spectate, Shader = cuma di layar lu. Superfly = gerakannya kelihatan pemain lain.
+-- VISUAL = cuma di layar lu. SERVER = gerakannya kelihatan pemain lain.
 -- Dibungkus function: script utama sudah mentok batas 200 local milik Luau
 ;(function()
 	local Lighting = game:GetService("Lighting")
 
-	local aktif = { xray = false, fly = false, spectate = false, shader = false }
+	local aktif = { xray = false, fly = false, spectate = false, shader = false, balon = false, dash = false,
+		freecam = false, rejoin = false, autoexec = false }
+	local stopBebas -- isinya di FREECAM
 	local dipilih = "xray"
 	local catUniversal = function() end
 
@@ -2571,6 +2573,14 @@ end
 			end
 		end)
 		tombolTerbang[i] = b
+	end
+
+	local function muatKontrol()
+		if Kontrol then return end
+		pcall(function()
+			local modul = player:FindFirstChild("PlayerScripts"):FindFirstChild("PlayerModule")
+			Kontrol = require(modul):GetControls()
+		end)
 	end
 
 	local function arahGerak(humanoid)
@@ -2678,12 +2688,7 @@ end
 			notif("Karakter belum siap")
 			return
 		end
-		if not Kontrol then
-			pcall(function()
-				local modul = player:FindFirstChild("PlayerScripts"):FindFirstChild("PlayerModule")
-				Kontrol = require(modul):GetControls()
-			end)
-		end
+		muatKontrol()
 
 		local jenis = humanoid.RigType == Enum.HumanoidRigType.R15 and "R15" or "R6"
 		fly.humanoid, fly.root = humanoid, root
@@ -2764,6 +2769,7 @@ end
 	end
 
 	local function tonton(p)
+		if stopBebas then stopBebas() end
 		ditonton, aktif.spectate = p, true
 		notif("Nonton " .. p.DisplayName)
 		catUniversal()
@@ -2879,17 +2885,398 @@ end
 		end
 	end)
 
+	------------------------------------------------ BALLOON FLOAT
+	local lajuBalon, jumlahBalon = 4, 5
+	local apung = {} -- semua benda selama melayang
+	local WARNA_BALON = { rgb(255, 82, 110), rgb(255, 196, 64), rgb(86, 196, 255), rgb(130, 226, 120),
+		rgb(190, 132, 255), rgb(255, 142, 204), rgb(255, 140, 80) }
+
+	-- animasi bawaan Roblox (kelihatan pemain lain)
+	local function muatAnim(humanoid, id, prioritas)
+		local animator = humanoid:FindFirstChildOfClass("Animator")
+		if not animator then return nil end
+		local ok, t = pcall(function()
+			local anim = Instance.new("Animation")
+			anim.AnimationId = url(id)
+			local track = animator:LoadAnimation(anim)
+			track.Priority = prioritas
+			return track
+		end)
+		return ok and t or nil
+	end
+
+	local function karakterSiap()
+		local char = player.Character
+		local humanoid = char and char:FindFirstChildOfClass("Humanoid")
+		local root = char and char:FindFirstChild("HumanoidRootPart")
+		if humanoid and root and humanoid.Health > 0 then return char, humanoid, root end
+	end
+
+	local function buangBalon()
+		for _, b in ipairs(apung.balon or {}) do
+			b.part:Destroy()
+		end
+		apung.balon = {}
+	end
+
+	local function susunBalon()
+		buangBalon()
+		for i = 1, jumlahBalon do
+			local warna = WARNA_BALON[(i - 1) % #WARNA_BALON + 1]
+			local part = buat("Part", { Name = "BY1_Balon", Size = Vector3.new(1, 1, 1), Color = warna,
+				Material = Enum.Material.SmoothPlastic, Reflectance = 0.15, Anchored = true, CanCollide = false,
+				CanTouch = false, CanQuery = false, CFrame = apung.root.CFrame }, workspace.CurrentCamera)
+			buat("SpecialMesh", { MeshType = Enum.MeshType.Sphere, Scale = Vector3.new(1.5, 1.85, 1.5) }, part)
+			local ikat = buat("Attachment", { Position = Vector3.new(0, -0.9, 0) }, part)
+			buat("Beam", { Attachment0 = apung.pegang, Attachment1 = ikat, Width0 = 0.04, Width1 = 0.04,
+				FaceCamera = true, Color = ColorSequence.new(PUTIH), Transparency = NumberSequence.new(0.2) }, part)
+			table.insert(apung.balon, { part = part, sudut = i / jumlahBalon * math.pi * 2 })
+		end
+	end
+
+	local function stopBalon()
+		if not aktif.balon then return end
+		aktif.balon = false
+		buangBalon()
+		if apung.track then apung.track:Stop(0.2) end
+		for _, o in ipairs(apung.benda) do o:Destroy() end
+		table.clear(apung)
+	end
+
+	local function mulaiBalon()
+		local char, humanoid, root = karakterSiap()
+		if not char then notif("Karakter belum siap") return end
+		local r15 = humanoid.RigType == Enum.HumanoidRigType.R15
+		local tangan = char:FindFirstChild(r15 and "RightHand" or "Right Arm") or root
+		apung.root, apung.tangan, apung.humanoid = root, tangan, humanoid
+		apung.pegang = buat("Attachment", { Name = "BY1_Tali" }, tangan)
+		local pusat = buat("Attachment", { Name = "BY1_Apung" }, root)
+		-- cuma mengatur naik turun, jalan kiri kanan tetap bebas
+		apung.dorong = buat("LinearVelocity", { Attachment0 = pusat, MaxForce = 1e9,
+			RelativeTo = Enum.ActuatorRelativeTo.World, VelocityConstraintMode = Enum.VelocityConstraintMode.Line,
+			LineDirection = Vector3.yAxis, LineVelocity = lajuBalon }, root)
+		apung.benda = { apung.pegang, pusat, apung.dorong }
+		apung.track = muatAnim(humanoid, r15 and 507768375 or 182393478, Enum.AnimationPriority.Action)
+		if apung.track then
+			apung.track.Looped = true
+			apung.track:Play(0.3)
+		end
+		humanoid:ChangeState(Enum.HumanoidStateType.Jumping) -- lepas dari lantai
+		aktif.balon = true
+		susunBalon()
+	end
+
+	sambung(RunService.RenderStepped, function(dt)
+		if not aktif.balon then return end
+		if not apung.root.Parent or apung.humanoid.Health <= 0 then
+			stopBalon()
+			catUniversal()
+			return
+		end
+		local t = os.clock()
+		for i, b in ipairs(apung.balon) do
+			local goyang = math.sin(t * 1.4 + i) * 0.25
+			local tujuan = apung.tangan.Position + Vector3.new(math.cos(b.sudut) * 1.3 + goyang,
+				4.5 + (i % 3) * 0.7 + goyang, math.sin(b.sudut) * 1.3 - goyang)
+			b.part.CFrame = b.part.CFrame:Lerp(CFrame.new(tujuan), 1 - math.exp(-dt * 8))
+		end
+	end)
+
+	------------------------------------------------ DASH (tombol X)
+	local lajuDash, bayangDash = 100, true
+	local dashSiap = true
+
+	local tombolDash = tombol(gui, 0, 0, 58, 58, "DASH", KARTU, 29)
+	tombolDash.Position = UDim2.new(1, -52, 0.5, 54)
+	tombolDash.TextSize = 12
+	tombolDash.Visible = false
+
+	-- bayangan badan yang tertinggal
+	local function bayangan(char)
+		for _, v in ipairs(char:GetDescendants()) do
+			if v:IsA("BasePart") and v.Transparency < 1 and v.Name ~= "HumanoidRootPart" then
+				local g = v:Clone()
+				if g then
+					for _, anak in ipairs(g:GetChildren()) do
+						if anak:IsA("SpecialMesh") then anak.TextureId = "" else anak:Destroy() end
+					end
+					if g:IsA("MeshPart") then g.TextureID = "" end
+					g.Anchored, g.CanCollide, g.CanTouch, g.CanQuery = true, false, false, false
+					g.Material, g.Color, g.Transparency = Enum.Material.Neon, TEMA.aksen, 0.45
+					g.CFrame = v.CFrame
+					g.Parent = workspace.CurrentCamera
+					halus(g, { Transparency = 1 }, 0.35, Enum.EasingStyle.Sine)
+					task.delay(0.36, function() g:Destroy() end)
+				end
+			end
+		end
+	end
+
+	local function percikan(root)
+		local a = buat("Attachment", { Name = "BY1_Percik" }, root)
+		local p = buat("ParticleEmitter", { Enabled = false, Color = ColorSequence.new(PUTIH, TEMA.aksen),
+			Size = NumberSequence.new(0.5, 0), Transparency = NumberSequence.new(0, 1),
+			Lifetime = NumberRange.new(0.2, 0.4), Speed = NumberRange.new(10, 22), LightEmission = 1,
+			SpreadAngle = Vector2.new(180, 180) }, a)
+		p:Emit(28)
+		task.delay(0.5, function() a:Destroy() end)
+	end
+
+	local function dash()
+		if not aktif.dash or aktif.freecam or not dashSiap then return end
+		local char, humanoid, root = karakterSiap()
+		if not char then return end
+		dashSiap = false
+
+		local arah = humanoid.MoveDirection
+		if arah.Magnitude < 0.1 then
+			local depan = root.CFrame.LookVector
+			arah = Vector3.new(depan.X, 0, depan.Z)
+		end
+		arah = arah.Unit
+
+		-- animasi terjang + badan condong (dua-duanya kelihatan pemain lain)
+		local r15 = humanoid.RigType == Enum.HumanoidRigType.R15
+		local track = muatAnim(humanoid, r15 and 522638767 or 129967478, Enum.AnimationPriority.Action4)
+		if track then track:Play(0.05, 1, 1.4) end
+
+		percikan(root)
+		local kamera = workspace.CurrentCamera
+		if not aktif.fly then
+			local fov = kamera.FieldOfView
+			halus(kamera, { FieldOfView = fov + 18 }, 0.12)
+			task.delay(0.18, function() halus(kamera, { FieldOfView = fov }, 0.35) end)
+		end
+
+		local pusat, condong
+		if aktif.fly then -- lagi terbang: hentakan ke arah kamera
+			fly.kecepatan = kamera.CFrame.LookVector * lajuDash * 3
+		else
+			pusat = buat("Attachment", { Name = "BY1_Dash" }, root)
+			condong = buat("AlignOrientation", { Attachment0 = pusat, MaxTorque = 1e9, Responsiveness = 60,
+				Mode = Enum.OrientationAlignmentMode.OneAttachment,
+				CFrame = CFrame.lookAt(Vector3.zero, arah) * CFrame.Angles(math.rad(-28), 0, 0) }, root)
+		end
+
+		task.spawn(function()
+			local mulai, bayangTerakhir = os.clock(), 0
+			while os.clock() - mulai < 0.2 and root.Parent do
+				if condong then
+					root.AssemblyLinearVelocity = Vector3.new(arah.X * lajuDash, root.AssemblyLinearVelocity.Y,
+						arah.Z * lajuDash)
+				end
+				if bayangDash and os.clock() - bayangTerakhir > 0.045 then
+					bayangTerakhir = os.clock()
+					bayangan(char)
+				end
+				RunService.Heartbeat:Wait()
+			end
+			if condong then
+				condong:Destroy()
+				pusat:Destroy()
+				if root.Parent then
+					root.AssemblyLinearVelocity = Vector3.new(arah.X * 16, root.AssemblyLinearVelocity.Y, arah.Z * 16)
+				end
+			end
+			if track then track:Stop(0.15) end
+			task.wait(0.5) -- jeda sebelum bisa dash lagi
+			dashSiap = true
+		end)
+	end
+
+	local function setDash(nyala)
+		aktif.dash = nyala
+		tombolDash.Visible = nyala and UIS.TouchEnabled
+	end
+
+	tombolDash.Activated:Connect(dash)
+	sambung(UIS.InputBegan, function(input, dipakai)
+		if not dipakai and input.KeyCode == Enum.KeyCode.X then dash() end
+	end)
+
+	------------------------------------------------ FREECAM
+	local lajuBebas = 50
+	local bebas = {}
+
+	stopBebas = function()
+		if not aktif.freecam then return end
+		aktif.freecam = false
+		RunService:UnbindFromRenderStep("BY1_Freecam")
+		for _, c in ipairs(bebas.sambungan) do c:Disconnect() end
+		UIS.MouseBehavior = Enum.MouseBehavior.Default
+		local kamera = workspace.CurrentCamera
+		kamera.CameraType = bebas.tipe
+		if bebas.root.Parent then bebas.root.Anchored = false end
+		local s = subjek(player)
+		if s then kamera.CameraSubject = s end
+		table.clear(bebas)
+		for _, b in ipairs(tombolTerbang) do b.Visible = false end
+		tahan.naik, tahan.turun, tahan.boost = false, false, false
+	end
+
+	local function mulaiBebas()
+		local char, humanoid, root = karakterSiap()
+		if not char then notif("Karakter belum siap") return end
+		muatKontrol()
+		local kamera = workspace.CurrentCamera
+		local miring, hadap = kamera.CFrame:ToOrientation()
+		local posisi = kamera.CFrame.Position
+		bebas.tipe, bebas.root, bebas.sambungan = kamera.CameraType, root, {}
+		kamera.CameraType = Enum.CameraType.Scriptable
+		root.Anchored = true -- badan diam di tempat selama kamera jalan-jalan
+		aktif.freecam = true
+
+		local mouse, sentuh
+		local function putar(delta, peka)
+			hadap = hadap - delta.X * peka
+			miring = math.clamp(miring - delta.Y * peka, -1.45, 1.45)
+		end
+		local function pantau(sinyal, fungsi)
+			table.insert(bebas.sambungan, sinyal:Connect(fungsi))
+		end
+		pantau(UIS.InputBegan, function(input, dipakai)
+			if dipakai then return end
+			if input.UserInputType == Enum.UserInputType.MouseButton2 then
+				mouse = true
+				UIS.MouseBehavior = Enum.MouseBehavior.LockCurrentPosition
+			elseif input.UserInputType == Enum.UserInputType.Touch
+				and input.Position.X > kamera.ViewportSize.X * 0.4 then -- sisi kanan layar buat nengok
+				sentuh = input
+			end
+		end)
+		pantau(UIS.InputChanged, function(input)
+			if mouse and input.UserInputType == Enum.UserInputType.MouseMovement then
+				putar(input.Delta, 0.004)
+			elseif input == sentuh then
+				putar(input.Delta, 0.007)
+			end
+		end)
+		pantau(UIS.InputEnded, function(input)
+			if input.UserInputType == Enum.UserInputType.MouseButton2 then
+				mouse = false
+				UIS.MouseBehavior = Enum.MouseBehavior.Default
+			elseif input == sentuh then
+				sentuh = nil
+			end
+		end)
+
+		RunService:BindToRenderStep("BY1_Freecam", Enum.RenderPriority.Camera.Value + 2, function(dt)
+			if not root.Parent or humanoid.Health <= 0 then
+				stopBebas()
+				catUniversal()
+				return
+			end
+			local rot = CFrame.fromOrientation(miring, hadap, 0)
+			local v = arahGerak(humanoid)
+			local ngetik = UIS:GetFocusedTextBox() ~= nil
+			local naik = 0
+			if tahan.naik or (not ngetik and (UIS:IsKeyDown(Enum.KeyCode.Space) or UIS:IsKeyDown(Enum.KeyCode.E))) then
+				naik = 1
+			end
+			if tahan.turun or (not ngetik and (UIS:IsKeyDown(Enum.KeyCode.LeftControl) or UIS:IsKeyDown(Enum.KeyCode.Q))) then
+				naik = naik - 1
+			end
+			local boost = tahan.boost or (not ngetik and UIS:IsKeyDown(Enum.KeyCode.LeftShift))
+			local arah = rot.RightVector * v.X + rot.LookVector * -v.Z + Vector3.new(0, naik, 0)
+			posisi = posisi + arah * lajuBebas * (boost and 3 or 1) * dt
+			kamera.CFrame = CFrame.new(posisi) * rot
+		end)
+		for _, b in ipairs(tombolTerbang) do b.Visible = UIS.TouchEnabled end
+	end
+
+	sambung(player.CharacterAdded, function()
+		stopBalon()
+		stopBebas()
+		catUniversal()
+	end)
+
+	------------------------------------------------ AUTO REJOIN & AUTO EXECUTE
+	local Teleport = game:GetService("TeleportService")
+	local FILE_PANEL = "Panel_BIVERR.lua" -- simpan script ini dengan nama ini di folder workspace executor
+	local antre = queue_on_teleport or (syn and syn.queue_on_teleport) or (fluxus and fluxus.queue_on_teleport)
+	aktif.rejoin, aktif.autoexec = SETTING.autorejoin, SETTING.autoexec
+
+	local function rejoin()
+		local ok = game.JobId ~= "" and #Players:GetPlayers() > 1
+			and pcall(function() Teleport:TeleportToPlaceInstance(game.PlaceId, game.JobId, player) end)
+		if not ok then pcall(function() Teleport:Teleport(game.PlaceId, player) end) end
+	end
+
+	local lagiRejoin = false
+	sambung(game:GetService("GuiService").ErrorMessageChanged, function(pesan)
+		if not aktif.rejoin or lagiRejoin or pesan == "" then return end
+		lagiRejoin = true
+		task.spawn(function()
+			for percobaan = 1, 3 do
+				task.wait(3)
+				if not aktif.rejoin then break end
+				if percobaan == 1 then
+					rejoin()
+				else -- server lama gagal: cari server lain
+					pcall(function() Teleport:Teleport(game.PlaceId, player) end)
+				end
+				task.wait(7)
+			end
+			lagiRejoin = false
+		end)
+	end)
+
+	local function adaFile()
+		return isfile ~= nil and isfile(FILE_PANEL)
+	end
+
+	local sudahAntre = false
+	sambung(player.OnTeleport, function(keadaan)
+		if keadaan == Enum.TeleportState.Failed then
+			sudahAntre = false
+		elseif aktif.autoexec and antre and not sudahAntre then
+			sudahAntre = true
+			antre('if not game:IsLoaded() then game.Loaded:Wait() end '
+				.. 'if isfile("' .. FILE_PANEL .. '") then loadstring(readfile("' .. FILE_PANEL .. '"))() end')
+		end
+	end)
+
+	local function setRejoin(nyala)
+		aktif.rejoin = nyala
+		SETTING.autorejoin = nyala
+		simpanSetting()
+	end
+
+	local function setAutoexec(nyala)
+		if nyala and not antre then
+			notif("Executor lu gak support auto execute")
+			nyala = false
+		elseif nyala and not adaFile() then
+			notif("File " .. FILE_PANEL .. " belum ada")
+		end
+		aktif.autoexec = nyala
+		SETTING.autoexec = nyala
+		simpanSetting()
+	end
+
 	------------------------------------------------ TAMPILAN
 	local hal = halaman[2]
 	local FITUR = {
-		{ kunci = "xray", judul = "Xray", jenis = "VISUAL", ket = "Tembok jadi tembus pandang",
+		{ kunci = "xray", judul = "Xray", jenis = "VISUAL", ket = "Tembok tembus pandang",
 			info = "Cuma di layar lu. Terrain (tanah) tidak ikut tembus." },
-		{ kunci = "fly", judul = "Superfly", jenis = "SERVER", ket = "Terbang pakai pose keren",
+		{ kunci = "fly", judul = "Superfly", jenis = "SERVER", ket = "Terbang pose keren",
 			info = "Gerakan & pose kelihatan pemain lain. Bisa kena anti-cheat game." },
+		{ kunci = "dash", judul = "Dash", jenis = "SERVER", ket = "Terjang sesaat (X)",
+			info = "Gerak & animasi kelihatan pemain lain, efeknya cuma di layar lu." },
+		{ kunci = "balon", judul = "Balloon Float", jenis = "SERVER", ket = "Melayang pakai balon",
+			info = "Melayangnya kelihatan pemain lain, balonnya cuma di layar lu." },
 		{ kunci = "spectate", judul = "Spectate", jenis = "VISUAL", ket = "Nonton pemain lain",
 			info = "Kamera lu pindah ke pemain yang dipilih." },
+		{ kunci = "freecam", judul = "Freecam", jenis = "VISUAL", ket = "Kamera bebas",
+			info = "Badan lu diam di tempat, kameranya yang jalan-jalan." },
 		{ kunci = "shader", judul = "Shader", jenis = "VISUAL", ket = "Efek cahaya & warna",
 			info = "Cuma di layar lu. Cahaya asli game balik kalau dimatikan." },
+		{ kunci = "pemain", judul = "Info Pemain", jenis = "ALAT", ket = "Salin ID & username",
+			info = "Tekan tombolnya, hasilnya masuk clipboard.", tanpaSaklar = true },
+		{ kunci = "rejoin", judul = "Auto Rejoin", jenis = "ALAT", ket = "Masuk lagi otomatis",
+			info = "Kalau koneksi putus, langsung coba masuk lagi (maksimal 3 kali)." },
+		{ kunci = "autoexec", judul = "Auto Execute", jenis = "ALAT", ket = "Jalan abis teleport",
+			info = "Panel jalan lagi sendiri abis rejoin atau pindah server." },
 	}
 
 	local setFitur = {
@@ -2901,10 +3288,27 @@ end
 			if nyala then tontonGeser(1) else stopNonton() end
 		end,
 		shader = setShader,
+		dash = setDash,
+		balon = function(nyala)
+			if nyala then mulaiBalon() else stopBalon() end
+		end,
+		freecam = function(nyala)
+			if nyala then mulaiBebas() else stopBebas() end
+		end,
+		rejoin = setRejoin,
+		autoexec = setAutoexec,
 	}
+	-- fitur yang saling ganggu dimatikan otomatis
+	local BENTROK = { fly = { "balon", "freecam" }, balon = { "fly", "freecam" },
+		freecam = { "fly", "balon", "spectate" }, spectate = { "freecam" } }
 
 	local function alih(kunci)
 		dipilih = kunci
+		if not aktif[kunci] then
+			for _, lain in ipairs(BENTROK[kunci] or {}) do
+				if aktif[lain] then setFitur[lain](false) end
+			end
+		end
 		setFitur[kunci](not aktif[kunci])
 		catUniversal()
 		reaksi(aktif[kunci])
@@ -2920,20 +3324,28 @@ end
 
 	local kartuU, isi, segmen = {}, {}, {}
 
+	local listFitur = buat("ScrollingFrame", { Position = UDim2.fromOffset(12, 0), Size = UDim2.fromOffset(236, 356),
+		BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 4,
+		ScrollingDirection = Enum.ScrollingDirection.Y, CanvasSize = UDim2.fromOffset(0, #FITUR * 66) }, hal)
+	ikutTema(listFitur, "ScrollBarImageColor3")
+
 	for i, f in ipairs(FITUR) do
-		local b = tombol(hal, 16, (i - 1) * 90, 228, 84, "", KARTU, 16)
+		local b = tombol(listFitur, 6, 2 + (i - 1) * 66, 220, 60, "", KARTU, 14)
 		local garis = tepi(b, TEPI, 2)
-		tulisan(b, f.judul, 14, 10, 150, 20, 15, TEKS, Enum.Font.GothamBlack)
-		local jenis = kotak(b, 14, 34, 60, 18, MATI, 9, 2)
-		tulisan(jenis, f.jenis, 0, 0, 60, 18, 9, TEKS, Enum.Font.GothamBlack, TENGAH)
-		tulisan(b, f.ket, 14, 58, 206, 16, 11, REDUP)
-		local saklar = tombol(b, 172, 10, 42, 22, "", MATI, 11)
-		local knob = kotak(saklar, 3, 3, 16, 16, REDUP, 8, 3)
+		tulisan(b, f.judul, 12, 9, 148, 20, 14, TEKS, Enum.Font.GothamBlack)
+		local jenis = kotak(b, 12, 35, 50, 16, MATI, 8, 2)
+		tulisan(jenis, f.jenis, 0, 0, 50, 16, 9, TEKS, Enum.Font.GothamBlack, TENGAH)
+		tulisan(b, f.ket, 69, 35, 148, 16, 10, REDUP)
+		local saklar, knob
+		if not f.tanpaSaklar then
+			saklar = tombol(b, 166, 9, 42, 22, "", MATI, 11)
+			knob = kotak(saklar, 3, 3, 16, 16, REDUP, 8, 3)
+			saklar.Activated:Connect(function() alih(f.kunci) end)
+		end
 		b.Activated:Connect(function()
 			dipilih = f.kunci
 			catUniversal()
 		end)
-		saklar.Activated:Connect(function() alih(f.kunci) end)
 		kartuU[i] = { f = f, garis = garis, saklar = saklar, knob = knob }
 		isi[f.kunci] = kotak(kanan, 0, 62, 470, 294)
 	end
@@ -2965,6 +3377,83 @@ end
 		function() return gaya end, function(v) gaya = v end)
 	tulisan(isi.fly, "PC: WASD + arah kamera, Space naik, Ctrl/Q turun, Shift boost", 16, 148, 438, 18, 11, REDUP)
 	tulisan(isi.fly, "HP: joystick + arah kamera, tombol ▲ ▼ BOOST di kanan layar", 16, 168, 438, 18, 11, REDUP)
+
+	pilihan(isi.dash, 0, "Jarak dash", { { "Pendek", 60 }, { "Sedang", 100 }, { "Jauh", 160 } },
+		function() return lajuDash end, function(v) lajuDash = v end)
+	pilihan(isi.dash, 72, "Bayangan badan", { { "Nyala", true }, { "Mati", false } },
+		function() return bayangDash end, function(v) bayangDash = v end)
+	tulisan(isi.dash, "Nyalain dulu, terus PC: tekan X. HP: tombol DASH di kanan layar.", 16, 148, 438, 18, 11, REDUP)
+
+	pilihan(isi.balon, 0, "Arah", { { "Naik pelan", 4 }, { "Diam", 0 }, { "Turun pelan", -3 } },
+		function() return lajuBalon end,
+		function(v)
+			lajuBalon = v
+			if aktif.balon then apung.dorong.LineVelocity = v end
+		end)
+	pilihan(isi.balon, 72, "Jumlah balon", { { "3", 3 }, { "5", 5 }, { "7", 7 } },
+		function() return jumlahBalon end,
+		function(v)
+			jumlahBalon = v
+			if aktif.balon then susunBalon() end
+		end)
+	tulisan(isi.balon, "Jalan kiri kanan tetap bisa selagi melayang.", 16, 148, 438, 18, 11, REDUP)
+
+	pilihan(isi.freecam, 0, "Kecepatan kamera", { { "Pelan", 20 }, { "Normal", 50 }, { "Cepat", 120 } },
+		function() return lajuBebas end, function(v) lajuBebas = v end)
+	tulisan(isi.freecam, "PC: WASD, Space/E naik, Ctrl/Q turun, Shift ngebut", 16, 76, 438, 18, 11, REDUP)
+	tulisan(isi.freecam, "Tahan klik kanan buat nengok", 16, 96, 438, 18, 11, REDUP)
+	tulisan(isi.freecam, "HP: joystick jalan, geser sisi kanan layar buat nengok", 16, 116, 438, 18, 11, REDUP)
+
+	local function aksiBesar(induk, y, teks, aksi)
+		local b = tombol(induk, 16, y, 438, 42, teks, KARTU, 12)
+		b.TextSize = 13
+		b.Activated:Connect(aksi)
+	end
+	aksiBesar(isi.rejoin, 0, "Rejoin sekarang", function()
+		notif("Rejoin...")
+		rejoin()
+	end)
+	tulisan(isi.rejoin, "Setelan ini tersimpan kalau executor punya writefile.", 16, 54, 438, 18, 11, REDUP)
+
+	tulisan(isi.autoexec, "1. Simpan script ini sebagai " .. FILE_PANEL, 16, 0, 438, 18, 12, TEKS, Enum.Font.GothamBold)
+	tulisan(isi.autoexec, "2. Taruh di folder workspace executor", 16, 22, 438, 18, 12, TEKS, Enum.Font.GothamBold)
+	tulisan(isi.autoexec, "3. Nyalakan saklarnya", 16, 44, 438, 18, 12, TEKS, Enum.Font.GothamBold)
+	local statusFile = tulisan(isi.autoexec, "", 16, 76, 438, 18, 11, REDUP)
+	tulisan(isi.autoexec, "Pas baru buka game, pakai folder autoexec executor.", 16, 98, 438, 18, 11, REDUP)
+
+	-- info pemain: salin ID & username
+	local function salinKe(teks, apa)
+		local salin = setclipboard or toclipboard
+		if salin and pcall(salin, teks) then
+			notif(apa .. " tersalin")
+		else
+			print(teks)
+			notif("Gak ada clipboard, cek console (F9)")
+		end
+	end
+	local listPemain = buat("ScrollingFrame", { Position = UDim2.fromOffset(16, 0), Size = UDim2.fromOffset(438, 282),
+		BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 4,
+		ScrollingDirection = Enum.ScrollingDirection.Y, CanvasSize = UDim2.fromOffset(0, 0) }, isi.pemain)
+	ikutTema(listPemain, "ScrollBarImageColor3")
+	local function susunPemain()
+		for _, v in ipairs(listPemain:GetChildren()) do v:Destroy() end
+		local semuaPemain = pemainLain()
+		table.insert(semuaPemain, 1, player)
+		for i, p in ipairs(semuaPemain) do
+			local f = kotak(listPemain, 2, (i - 1) * 56, 430, 50, KARTU, 10)
+			fotoAvatar(kotak(f, 8, 7, 36, 36, DALAM, 18), p.UserId, 18)
+			local nama = tulisan(f, p == player and (p.DisplayName .. " (gua)") or p.DisplayName,
+				52, 7, 184, 18, 12, TEKS, Enum.Font.GothamBlack)
+			nama.TextTruncate = Enum.TextTruncate.AtEnd
+			tulisan(f, "@" .. p.Name, 52, 27, 184, 16, 10, REDUP).TextTruncate = Enum.TextTruncate.AtEnd
+			local salinId = tombol(f, 244, 9, 80, 32, "Salin ID", MATI, 9)
+			local salinNama = tombol(f, 332, 9, 92, 32, "Salin nama", MATI, 9)
+			salinId.TextSize, salinNama.TextSize = 11, 11
+			salinId.Activated:Connect(function() salinKe(tostring(p.UserId), "ID " .. p.UserId) end)
+			salinNama.Activated:Connect(function() salinKe(p.Name, "@" .. p.Name) end)
+		end
+		listPemain.CanvasSize = UDim2.fromOffset(0, #semuaPemain * 56)
+	end
 
 	-- daftar tontonan
 	local listNonton = buat("ScrollingFrame", { Position = UDim2.fromOffset(16, 0), Size = UDim2.fromOffset(438, 232),
@@ -3021,20 +3510,25 @@ end
 		for _, k in ipairs(kartuU) do
 			local nyala = aktif[k.f.kunci]
 			k.garis.Color = k.f.kunci == dipilih and TEMA.aksen or TEPI
-			isiChrome(k.saklar, nyala, MATI)
-			halus(k.knob, { Position = UDim2.fromOffset(nyala and 23 or 3, 3),
-				BackgroundColor3 = nyala and HITAM or REDUP }, 0.25)
+			if k.saklar then
+				isiChrome(k.saklar, nyala, MATI)
+				halus(k.knob, { Position = UDim2.fromOffset(nyala and 23 or 3, 3),
+					BackgroundColor3 = nyala and HITAM or REDUP }, 0.25)
+			end
 		end
 		for _, f in ipairs(FITUR) do
 			isi[f.kunci].Visible = f.kunci == dipilih
 			if f.kunci == dipilih then
 				judul.Text = f.judul
 				info.Text = f.info
+				besar.Visible = not f.tanpaSaklar
 			end
 		end
 		besar.Text = aktif[dipilih] and "ON" or "OFF"
 		isiChrome(besar, aktif[dipilih], MATI)
 		besar.TextColor3 = aktif[dipilih] and HITAM or TEKS
+		statusFile.Text = not antre and "Executor ini gak punya queue_on_teleport"
+			or adaFile() and "File ketemu, siap dipakai" or "File " .. FILE_PANEL .. " belum ketemu"
 		for _, s in ipairs(segmen) do
 			local nyala = s.ambil() == s.nilai
 			if s.garis then -- kartu preset shader
@@ -3046,22 +3540,33 @@ end
 		end
 	end
 
-	sambung(Players.PlayerAdded, susunNonton)
+	sambung(Players.PlayerAdded, function()
+		susunNonton()
+		susunPemain()
+	end)
 	sambung(Players.PlayerRemoving, function(p)
 		if p == ditonton then
 			stopNonton()
 			catUniversal()
 		end
 		task.defer(function()
-			if hal.Parent then susunNonton() end
+			if hal.Parent then
+				susunNonton()
+				susunPemain()
+			end
 		end)
 	end)
 
 	susunNonton()
+	susunPemain()
 	table.insert(saatGantiTema, catUniversal)
 
 	env.BY1_BersihUniversal = function() -- dipakai waktu panel dimatikan
 		stopTerbang()
+		stopBalon()
+		stopBebas()
+		setDash(false)
+		aktif.rejoin, aktif.autoexec = false, false
 		stopNonton()
 		if aktif.xray then setXray(false) end
 		setShader(false)
