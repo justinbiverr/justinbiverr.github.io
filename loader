@@ -5147,8 +5147,8 @@ end
 				{ gaya = "debu", jumlah = 60, ukuran = { 0.1, 0.24 }, warna = { rgb(255, 188, 92), rgb(255, 220, 140) },
 					jatuh = { -0.2, 0.2 }, angin = Vector3.new(0.6, 0, 0.2), luas = 20, bawah = -8, tinggi = 20 },
 			},
-			[5] = { { gaya = "kunang", jumlah = 55, ukuran = { 0.8, 1.2 }, warna = { rgb(208, 255, 96), rgb(255, 232, 104) },
-				jatuh = { -0.15, 0.15 }, angin = Vector3.new(0, 0, 0), luas = 24, bawah = -9, tinggi = 16 } },
+			[5] = { { gaya = "kunang", jumlah = 18, ukuran = { 0.8, 1.1 }, warna = { rgb(208, 255, 96), rgb(255, 232, 104) },
+				jatuh = { -0.15, 0.15 }, angin = Vector3.new(0, 0, 0), luas = 20, bawah = -3, tinggi = 9 } },
 			[6] = { { gaya = "sakura", jumlah = 220,
 				warna = { rgb(255, 183, 214), rgb(255, 208, 229), rgb(255, 150, 196), rgb(255, 238, 245) },
 				jatuh = { 1.5, 3.5 }, angin = Vector3.new(0.8, 0, 0), luas = 30, bawah = -10, tinggi = 32 } },
@@ -5167,7 +5167,15 @@ end
 			return cf.Position + cf.LookVector * 18
 		end
 
+		-- kunang-kunang berkumpul di sekitar karakter, jadi muter kamera tidak bikin loncat
+		local function tengahKunang()
+			local kam = workspace.CurrentCamera
+			if kam.CameraType == Enum.CameraType.Scriptable then return tengah() end
+			return kam.Focus.Position
+		end
+
 		local function buatSatu(c, i, pusat, gambar)
+			if c.gaya == "kunang" then pusat = tengahKunang() end
 			local warna = c.warna[i % #c.warna + 1]
 			local u = c.ukuran and acak:NextNumber(c.ukuran[1], c.ukuran[2]) or 0.35
 			local part = buat("Part", { Name = "BY1_Partikel", Size = Vector3.new(0.05, 0.05, 0.05), Color = warna,
@@ -5213,13 +5221,17 @@ end
 				if c.gaya == "kunang" then
 					pijar.Position, pijar.Size = UDim2.fromScale(0.5, 0.57), UDim2.fromScale(0.85, 0.85)
 					if gambar.kunang then
-						buat("ImageLabel", { BackgroundTransparency = 1, Image = gambar.kunang, ZIndex = 2,
+						k.badan = buat("ImageLabel", { BackgroundTransparency = 1, Image = gambar.kunang, ZIndex = 2,
 							Position = UDim2.fromScale(0.3, 0.3), Size = UDim2.fromScale(0.4, 0.4) }, papan)
 					end
 				end
 			end
-			if c.gaya == "kunang" and i % 7 == 0 then
-				k.lampu = buat("PointLight", { Color = warna, Brightness = 0, Range = 7 }, part)
+			if c.gaya == "kunang" then
+				k.v, k.sasaran = Vector3.new(0, 0, 0), Vector3.new(0, 0, 0)
+				k.ganti, k.miring, k.siklus = 0, 0, acak:NextNumber(3.5, 6)
+				if i % 4 == 0 then
+					k.lampu = buat("PointLight", { Color = warna, Brightness = 0, Range = 7 }, part)
+				end
 			end
 			table.insert(kelopak, k)
 		end
@@ -5243,6 +5255,51 @@ end
 			end)
 		end
 
+		local function terbangKunang(k, dt, t, pusat, kanan)
+			local c = k.c
+			local luas, atas = c.luas, c.bawah + c.tinggi
+			-- tiap beberapa detik ganti arah, kadang cuma melayang di tempat
+			k.ganti = k.ganti - dt
+			if k.ganti <= 0 then
+				k.ganti = acak:NextNumber(1.8, 4)
+				local sudut = acak:NextNumber(0, 6.28)
+				local laju = acak:NextNumber(0, 1) < 0.25 and 0.15 or acak:NextNumber(0.5, 1.3)
+				k.sasaran = Vector3.new(math.cos(sudut) * laju, acak:NextNumber(-0.3, 0.3), math.sin(sudut) * laju)
+			end
+
+			-- kedip pelan: terang halus, lalu gelap agak lama
+			local siklus = (t / k.siklus + k.fase) % 1
+			local nyala = siklus < 0.4 and math.sin(siklus / 0.4 * math.pi) ^ 2 or 0
+
+			local d = k.pos - pusat
+			local tegak = 0 -- balik pelan kalau kerendahan / ketinggian
+			if d.Y > atas then tegak = -0.6 elseif d.Y < c.bawah then tegak = 0.6 end
+			-- sambil menyala dia naik sedikit, kayak kunang-kunang asli
+			local tujuan = k.sasaran + Vector3.new(0, nyala * 0.6 + tegak, 0)
+			k.v = k.v:Lerp(tujuan, 1 - math.exp(-dt * 1.1)) -- belok dan ngerem pelan-pelan
+
+			d = d + k.v * dt
+			local y = math.abs(d.Y) > 20 and acak:NextNumber(c.bawah, atas) or d.Y -- karakter pindah jauh
+			k.pos = pusat + Vector3.new((d.X + luas) % (luas * 2) - luas, y, (d.Z + luas) % (luas * 2) - luas)
+			k.part.CFrame = CFrame.new(k.pos + Vector3.new(math.sin(t * 1.7 + k.fase) * 0.15,
+				math.sin(t * 2.3 + k.fase * 2) * 0.12, math.cos(t * 1.5 + k.fase) * 0.15))
+
+			if k.pijar then
+				k.pijar.ImageTransparency = 0.92 - nyala * 0.87
+			else
+				k.part.Transparency = 0.85 - nyala * 0.85
+			end
+			if k.lampu then k.lampu.Brightness = nyala * 1.4 end
+
+			if k.badan then -- badan condong pelan ke arah terbang
+				local condong = math.clamp(k.v:Dot(kanan) * 32, -45, 45)
+				k.miring = k.miring + (condong - k.miring) * (1 - math.exp(-dt * 3))
+				k.badan.Rotation = k.miring
+				local r = math.rad(k.miring)
+				k.pijar.Position = UDim2.fromScale(0.5 - 0.074 * math.sin(r), 0.5 + 0.074 * math.cos(r))
+			end
+		end
+
 		sambung(RunService.RenderStepped, function(dt)
 			if #kelopak == 0 then return end
 			local pusat = tengah()
@@ -5251,6 +5308,10 @@ end
 			for _, k in ipairs(kelopak) do
 				local c = k.c
 				local gaya, luas = c.gaya, c.luas
+				if gaya == "kunang" then
+					terbangKunang(k, math.min(dt, 0.1), t, tengahKunang(), workspace.CurrentCamera.CFrame.RightVector)
+					continue
+				end
 				local gx, gy, gz = c.angin.X, -k.laju, c.angin.Z
 				local ayun, arah = 0, 0
 				if gaya == "daun" then -- jatuh zigzag kayak daun asli
@@ -5266,10 +5327,6 @@ end
 					gx = gx + math.sin(t * 0.6 + k.fase) * 0.3
 					gy = gy + math.sin(t * 0.9 + k.fase * 2) * 0.2
 					gz = gz + math.cos(t * 0.5 + k.fase) * 0.3
-				elseif gaya == "kunang" then
-					gx = gx + math.sin(t * 0.9 * k.putar + k.fase) * 1.6 + math.sin(t * 3.1 + k.fase * 2) * 0.5
-					gy = gy + math.sin(t * 1.3 + k.fase * 3) * 0.9
-					gz = gz + math.cos(t * 0.8 * k.putar + k.fase) * 1.6
 				else
 					gx = gx + math.sin(t + k.fase) * 1.2
 					gz = gz + math.cos(t * 0.8 + k.fase) * 1.2
@@ -5292,15 +5349,6 @@ end
 
 				if gaya == "debu" and k.pijar then -- berkilau waktu kena cahaya
 					k.pijar.ImageTransparency = 0.45 - math.sin(t * k.putar + k.fase) * 0.35
-				elseif gaya == "kunang" then -- kedip pelan, ada jeda gelapnya
-					local f = (t * k.putar * 0.3 + k.fase) % 1
-					local nyala = f < 0.55 and math.sin(f / 0.55 * math.pi) or 0
-					if k.pijar then
-						k.pijar.ImageTransparency = 1 - nyala * 0.95
-					else
-						k.part.Transparency = 1 - nyala
-					end
-					if k.lampu then k.lampu.Brightness = nyala * 1.6 end
 				end
 			end
 		end)
