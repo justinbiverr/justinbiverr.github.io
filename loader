@@ -8461,7 +8461,7 @@ do
 	------------------------------------------------ menu Tema
 	-- tema + api panel jadi satu halaman yang bisa di-scroll
 	local halTema = buat("ScrollingFrame", { Size = UDim2.fromOffset(542, 356), BackgroundTransparency = 1,
-		BorderSizePixel = 0, ScrollBarThickness = 4, CanvasSize = UDim2.fromOffset(0, 790),
+		BorderSizePixel = 0, ScrollBarThickness = 4, CanvasSize = UDim2.fromOffset(0, 660),
 		ScrollingDirection = Enum.ScrollingDirection.Y }, tambahMenu("Tema"))
 	ikutTema(halTema, "ScrollBarImageColor3")
 	tulisan(halTema, "TEMA PANEL", 16, 12, 510, 20, 14, TEKS, Enum.Font.GothamBlack)
@@ -8502,11 +8502,10 @@ do
 	tulisan(halApi, "API PINGGIR PANEL", 16, 12, 510, 20, 14, TEKS, Enum.Font.GothamBlack)
 	tulisan(halApi, "Api mata Deathwalker diatur di tab Avatar.", 16, 32, 510, 16, 11, REDUP)
 
-	------------------------------------------------ bagian Profile badge (di bawah Api panel)
+	------------------------------------------------ menu Profile badge (tombol sendiri di bawah Tema)
 	;(function()
 		local CENTANG = utf8.char(0xE000) -- centang biru bawaan Roblox
-		local bagian = kotak(halTema, 0, 660, 542, 130)
-		kotak(bagian, 16, 0, 510, 1, TEPI)
+		local bagian = tambahMenu("Profile badge")
 		tulisan(bagian, "PROFILE BADGE", 16, 12, 510, 20, 14, TEKS, Enum.Font.GothamBlack)
 		tulisan(bagian, "Visual doang, cuma kelihatan di layar lu.", 16, 32, 510, 16, 11, REDUP)
 		local kartuBadge = kotak(bagian, 16, 58, 510, 56, KARTU, 14)
