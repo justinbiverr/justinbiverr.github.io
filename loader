@@ -3857,6 +3857,488 @@ end
 		end
 	end)()
 
+	------------------------------------------------ TROLL (BIVERR)
+	;(function()
+		aktif.troll, aktif.creepy, aktif.anchor, aktif.freeze, aktif.giant = false, false, false, false, false
+		local segarkan = {} -- fungsi penyegar tampilan
+		local function catTroll()
+			for _, f in ipairs(segarkan) do f() end
+		end
+
+		local function lokal(kelas, props) -- benda yang cuma ada di layar lu
+			return buat(kelas, props, workspace.CurrentCamera)
+		end
+
+		------------------------------------------------ CREEPY WALK (animasi zombie, R15)
+		local ANIM_ZOMBIE = { diam = 616158929, jalan = 616168032 }
+		local lajuCreepy, patah, mataMerah = 1, false, true
+		local creepy = {}
+
+		local function buangMata()
+			for _, m in ipairs(creepy.mata or {}) do m:Destroy() end
+			creepy.mata = {}
+		end
+
+		local function pasangMata()
+			buangMata()
+			if not (aktif.creepy and mataMerah) then return end
+			local char = player.Character
+			local head = char and char:FindFirstChild("Head")
+			if not head then return end
+			for _, x in ipairs({ -0.2, 0.2 }) do
+				local mata = buat("Part", { Name = "BY1_Mata", Shape = Enum.PartType.Ball,
+					Size = Vector3.new(0.18, 0.18, 0.18), Color = Color3.fromRGB(255, 20, 20),
+					Material = Enum.Material.Neon, CanCollide = false, CanTouch = false, CanQuery = false,
+					Massless = true, CFrame = head.CFrame * CFrame.new(x, 0.15, -head.Size.Z / 2) }, nil)
+				buat("PointLight", { Color = mata.Color, Range = 4, Brightness = 2 }, mata)
+				buat("WeldConstraint", { Part0 = head, Part1 = mata }, mata)
+				mata.Parent = char
+				table.insert(creepy.mata, mata)
+			end
+		end
+
+		local function setCreepy(nyala)
+			if aktif.creepy then
+				aktif.creepy = false
+				for _, t in pairs(creepy.track) do t:Stop(0.25) end
+				buangMata()
+				table.clear(creepy)
+			end
+			if nyala then
+				local _, humanoid = karakterSiap()
+				if not humanoid then
+					notif("Karakter belum siap")
+				elseif humanoid.RigType ~= Enum.HumanoidRigType.R15 then
+					notif("Creepy Walk cuma bisa di R15")
+				else
+					creepy.humanoid, creepy.track, creepy.mata = humanoid, {}, {}
+					for nama, id in pairs(ANIM_ZOMBIE) do
+						local t = muatAnim(humanoid, id, Enum.AnimationPriority.Action)
+						if t then
+							t.Looped = true
+							creepy.track[nama] = t
+						end
+					end
+					aktif.creepy = true
+					pasangMata()
+				end
+			end
+			catTroll()
+		end
+
+		sambung(RunService.Heartbeat, function()
+			if not aktif.creepy then return end
+			local bergerak = creepy.humanoid.MoveDirection.Magnitude > 0.1
+			local mau = bergerak and "jalan" or "diam"
+			if aktif.fly then mau = nil end -- jangan timpa pose terbang
+			for nama, t in pairs(creepy.track) do
+				if nama == mau then
+					if not t.IsPlaying then t:Play(0.25) end
+					local laju = lajuCreepy
+					if patah then laju = (os.clock() % 0.55 < 0.22) and 0 or lajuCreepy * 1.7 end
+					t:AdjustSpeed(laju)
+				elseif t.IsPlaying then
+					t:Stop(0.25)
+				end
+			end
+		end)
+
+		------------------------------------------------ ANCHOR & FREEZE
+		local kunciRoot -- root yang lagi ditahan
+		local es = {}
+
+		local function lepasRoot()
+			if kunciRoot and kunciRoot.Parent then kunciRoot.Anchored = false end
+			kunciRoot = nil
+		end
+
+		local function buangEs()
+			for _, o in ipairs(es) do o:Destroy() end
+			table.clear(es)
+		end
+
+		local function tahanRoot(kunci)
+			local lain = kunci == "anchor" and "freeze" or "anchor"
+			for _, k in ipairs({ "fly", "balon", "freecam", lain }) do
+				if aktif[k] then setFitur[k](false) end
+			end
+			local char, _, root = karakterSiap()
+			if not root then notif("Karakter belum siap") return end
+			root.Anchored = true
+			kunciRoot = root
+			aktif[kunci] = true
+			return char, root
+		end
+
+		setFitur.anchor = function(nyala)
+			if aktif.anchor then
+				aktif.anchor = false
+				lepasRoot()
+			end
+			if nyala then tahanRoot("anchor") end
+			catTroll()
+		end
+
+		setFitur.freeze = function(nyala)
+			if aktif.freeze then
+				aktif.freeze = false
+				buangEs()
+				lepasRoot()
+			end
+			local char, root
+			if nyala then char, root = tahanRoot("freeze") end
+			if root then
+				local biru = Color3.fromRGB(170, 225, 255)
+				table.insert(es, lokal("Highlight", { Name = "BY1_Es", Adornee = char, FillColor = biru,
+					FillTransparency = 0.4, OutlineColor = Color3.fromRGB(255, 255, 255),
+					DepthMode = Enum.HighlightDepthMode.Occluded }))
+				local function bongkah(cf, ukuran, tembus)
+					local p = lokal("Part", { Name = "BY1_Es", Anchored = true, CanCollide = false, CanTouch = false,
+						CanQuery = false, Material = Enum.Material.Glass, Color = biru, CFrame = cf,
+						Size = ukuran * 0.2, Transparency = 1 })
+					halus(p, { Size = ukuran, Transparency = tembus }, 0.6)
+					table.insert(es, p)
+					return p
+				end
+				local balok = bongkah(root.CFrame * CFrame.new(0, -0.2, 0), Vector3.new(4.2, 6, 3), 0.7)
+				for i = 1, 8 do
+					local a = i / 8 * math.pi * 2
+					local tinggi = 1 + (i % 3) * 0.7
+					bongkah(CFrame.new(root.Position + Vector3.new(math.cos(a) * 2.6, -3 + tinggi / 2, math.sin(a) * 2.6))
+						* CFrame.Angles(math.sin(a) * 0.35, a, -math.cos(a) * 0.35), Vector3.new(0.5, tinggi, 0.5), 0.3)
+				end
+				buat("ParticleEmitter", { Texture = "rbxasset://textures/particles/sparkles_main.dds",
+					Color = ColorSequence.new(Color3.fromRGB(255, 255, 255)), Size = NumberSequence.new(0.25, 0),
+					Lifetime = NumberRange.new(1, 2), Rate = 25, Speed = NumberRange.new(0.3, 1),
+					SpreadAngle = Vector2.new(180, 180), Acceleration = Vector3.new(0, -1.5, 0),
+					LightEmission = 1 }, balok)
+			end
+			catTroll()
+		end
+
+		for _, k in ipairs({ "fly", "balon", "freecam" }) do
+			table.insert(BENTROK[k], "anchor")
+			table.insert(BENTROK[k], "freeze")
+		end
+
+		------------------------------------------------ GIANT (cuma di layar lu)
+		local kaliRaksasa, sasaranRaksasa = 3, player
+		local raksasa = {}
+
+		local function stopRaksasa()
+			if not aktif.giant then return end
+			aktif.giant = false
+			RunService:UnbindFromRenderStep("BY1_Raksasa")
+			for _, v in ipairs(raksasa.sembunyi) do pcall(function() v.LocalTransparencyModifier = 0 end) end
+			raksasa.klon:Destroy()
+			table.clear(raksasa)
+		end
+
+		local function mulaiRaksasa()
+			stopRaksasa()
+			local p, k = sasaranRaksasa, kaliRaksasa
+			local char = p.Parent and karakterUntuk(p)
+			local root = char and (char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("UpperTorso")
+				or char:FindFirstChild("Torso"))
+			if not root then notif("Karakternya belum kebaca") return end
+
+			-- tandai bagian asli supaya bisa dipasangkan dengan salinannya
+			local asli, semula = {}, {}
+			for i, v in ipairs(char:GetDescendants()) do
+				if v:IsA("BasePart") then
+					v:SetAttribute("BY1_Idx", i)
+					asli[i] = v
+				end
+				if v:IsA("BasePart") or v:IsA("Decal") then table.insert(semula, v) end
+			end
+			local boleh = char.Archivable
+			char.Archivable = true
+			local klon = char:Clone()
+			char.Archivable = boleh
+			for _, v in pairs(asli) do v:SetAttribute("BY1_Idx", nil) end
+			if not klon then notif("Gagal nyalin karakter") return end
+
+			local pasangan = {}
+			for _, v in ipairs(klon:GetDescendants()) do
+				if v:IsA("LuaSourceContainer") or v:IsA("Sound") or v:IsA("JointInstance")
+					or v:IsA("Constraint") or v:IsA("WeldConstraint") or v:IsA("ParticleEmitter") then
+					v:Destroy()
+				elseif v:IsA("Humanoid") then
+					v.RequiresNeck, v.BreakJointsOnDeath, v.EvaluateStateMachine = false, false, false
+					v.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+				elseif v:IsA("BasePart") then
+					local sumber = asli[v:GetAttribute("BY1_Idx") or 0]
+					v.Anchored, v.CanCollide, v.CanTouch, v.CanQuery = true, false, false, false
+					if sumber then
+						v.Size = sumber.Size * k
+						local mesh = v:FindFirstChildOfClass("SpecialMesh")
+						if mesh then mesh.Scale, mesh.Offset = mesh.Scale * k, mesh.Offset * k end
+						table.insert(pasangan, { sumber, v })
+					end
+				end
+			end
+			klon.Name = "BY1_Raksasa"
+			klon.Parent = workspace.CurrentCamera
+
+			local humanoid = char:FindFirstChildOfClass("Humanoid")
+			local tinggiRoot = 3
+			if humanoid and humanoid.RigType == Enum.HumanoidRigType.R15 then
+				tinggiRoot = humanoid.HipHeight + root.Size.Y / 2
+			end
+
+			raksasa.klon, raksasa.sembunyi, aktif.giant = klon, semula, true
+			RunService:BindToRenderStep("BY1_Raksasa", Enum.RenderPriority.Last.Value + 2, function()
+				if not root:IsDescendantOf(workspace) then
+					stopRaksasa()
+					catTroll()
+					return
+				end
+				local akar = root.CFrame
+				local baru = akar.Rotation + akar.Position + Vector3.new(0, tinggiRoot * (k - 1), 0)
+				for _, pas in ipairs(pasangan) do
+					local rel = akar:ToObjectSpace(pas[1].CFrame)
+					pas[2].CFrame = baru * (rel.Rotation + rel.Position * k)
+				end
+				for _, v in ipairs(semula) do pcall(function() v.LocalTransparencyModifier = 1 end) end
+			end)
+		end
+
+		------------------------------------------------ BONK (pukulan baseball, cuma di layar lu)
+		local sasaranBonk, jumlahPukul = nil, 1
+		local lagiBonk, bendaBonk = false, {}
+
+		local function buangBonk()
+			for _, o in ipairs(bendaBonk) do o:Destroy() end
+			table.clear(bendaBonk)
+		end
+
+		local function bonk()
+			if lagiBonk then return end
+			local p = sasaranBonk
+			local char = p and p.Parent and karakterUntuk(p)
+			local head = char and char:FindFirstChild("Head")
+			if not head then notif("Pilih pemain dulu") return end
+			lagiBonk = true
+
+			task.spawn(function()
+				local function simpan(o)
+					table.insert(bendaBonk, o)
+					return o
+				end
+				local function kayu(panjang, tebal)
+					return simpan(lokal("Part", { Name = "BY1_Bat", Shape = Enum.PartType.Cylinder, Anchored = true,
+						CanCollide = false, CanTouch = false, CanQuery = false, Material = Enum.Material.Wood,
+						Color = Color3.fromRGB(190, 140, 85), Size = Vector3.new(panjang, tebal, tebal) }))
+				end
+				local gagang, pemukul = kayu(1.4, 0.25), kayu(2.4, 0.6)
+
+				for _ = 1, jumlahPukul do
+					local mulai = os.clock()
+					while head.Parent do
+						local q = math.min((os.clock() - mulai) / 0.35, 1)
+						local sudut = math.rad(130) * (1 - q * q)
+						local samping = head.CFrame.RightVector
+						local poros = head.Position + samping * 3.2
+						local arah = -samping * math.cos(sudut) + Vector3.yAxis * math.sin(sudut)
+						local atas = samping * math.sin(sudut) + Vector3.yAxis * math.cos(sudut)
+						gagang.CFrame = CFrame.fromMatrix(poros + arah * 0.6, arah, atas)
+						pemukul.CFrame = CFrame.fromMatrix(poros + arah * 2.3, arah, atas)
+						if q >= 1 then break end
+						RunService.RenderStepped:Wait()
+					end
+					task.wait(0.15)
+				end
+				gagang.Transparency, pemukul.Transparency = 1, 1
+
+				if head.Parent then
+					local function papan(isiTeks, lebar, warna)
+						local b = simpan(buat("BillboardGui", { Name = "BY1_Bonk", Adornee = head,
+							Size = UDim2.fromOffset(lebar, 34), AlwaysOnTop = false }, player.PlayerGui))
+						buat("TextLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = isiTeks,
+							TextColor3 = warna, TextStrokeTransparency = 0, TextScaled = true,
+							Font = Enum.Font.GothamBlack }, b)
+						return b
+					end
+					local tulis = papan("BONK!", 110, Color3.fromRGB(255, 90, 70))
+					tulis.StudsOffsetWorldSpace = Vector3.new(0, 3, 0)
+					local bintang = {}
+					for i = 1, 5 do bintang[i] = papan("★", 30, Color3.fromRGB(255, 225, 70)) end
+
+					local mulai = os.clock()
+					while head.Parent and os.clock() - mulai < 4 do
+						local t = os.clock() - mulai
+						for i, b in ipairs(bintang) do
+							local a = t * 5 + i / 5 * math.pi * 2
+							b.StudsOffsetWorldSpace = Vector3.new(math.cos(a) * 1.4, 1.2 + math.sin(a * 2) * 0.15,
+								math.sin(a) * 1.4)
+						end
+						tulis.Enabled = t < 1
+						RunService.RenderStepped:Wait()
+					end
+				end
+				buangBonk()
+				lagiBonk = false
+			end)
+		end
+
+		------------------------------------------------ MATIKAN SEMUA
+		local function matikanSemua()
+			setCreepy(false)
+			setFitur.anchor(false)
+			setFitur.freeze(false)
+			stopRaksasa()
+			buangBonk()
+			catTroll()
+		end
+		env.BY1_BersihTroll = matikanSemua
+
+		sambung(player.CharacterAdded, function()
+			setCreepy(false)
+			setFitur.anchor(false)
+			setFitur.freeze(false)
+			if aktif.giant and sasaranRaksasa == player then stopRaksasa() end
+			catTroll()
+		end)
+
+		------------------------------------------------ KARTU DI DAFTAR UNIVERSAL
+		local f = { kunci = "troll", judul = "Troll", jenis = "TROLL", ket = "Kumpulan fitur jahil",
+			info = "Pilih fiturnya di bawah.", tanpaSaklar = true }
+		table.insert(FITUR, f)
+		local kartuT = tombol(listFitur, 6, 2 + (#FITUR - 1) * 66, 220, 60, "", KARTU, 14)
+		local garis = tepi(kartuT, TEPI, 2)
+		tulisan(kartuT, f.judul, 12, 9, 148, 20, 14, TEKS, Enum.Font.GothamBlack)
+		local lencana = kotak(kartuT, 12, 35, 50, 16, MATI, 8, 2)
+		tulisan(lencana, f.jenis, 0, 0, 50, 16, 9, TEKS, Enum.Font.GothamBlack, TENGAH)
+		tulisan(kartuT, f.ket, 69, 35, 148, 16, 10, REDUP)
+		kartuT.Activated:Connect(function()
+			dipilih = f.kunci
+			catUniversal()
+		end)
+		table.insert(kartuU, { f = f, garis = garis })
+		isi.troll = kotak(kanan, 0, 62, 470, 294)
+		listFitur.CanvasSize = UDim2.fromOffset(0, #FITUR * 66)
+
+		------------------------------------------------ PANEL TROLL
+		local sub, subTombol, subAktif = {}, {}, 1
+		for i, nama in ipairs({ "Creepy Walk", "Anchor", "Freeze", "Giant", "Bonk" }) do
+			local b = tombol(isi.troll, 16 + (i - 1) * 89, 0, 82, 32, nama, KARTU, 10)
+			b.TextSize = 11
+			subTombol[i] = b
+			sub[i] = kotak(isi.troll, 0, 42, 470, 252)
+			b.Activated:Connect(function()
+				subAktif = i
+				catTroll()
+			end)
+		end
+		table.insert(segarkan, function()
+			for i, b in ipairs(subTombol) do
+				sub[i].Visible = i == subAktif
+				isiChrome(b, i == subAktif, KARTU)
+				b.TextColor3 = i == subAktif and HITAM or TEKS
+			end
+		end)
+
+		local function ket(induk, y, teks)
+			tulisan(induk, teks, 16, y, 438, 18, 11, REDUP)
+		end
+
+		local function saklarBesar(induk, y, nama, ambil, pakai)
+			local b = tombol(induk, 16, y, 438, 38, "", KARTU, 12)
+			b.TextSize = 13
+			b.Activated:Connect(function()
+				pakai(not ambil())
+				catTroll()
+			end)
+			table.insert(segarkan, function()
+				local nyala = ambil()
+				b.Text = nama .. (nyala and ": ON" or ": OFF")
+				isiChrome(b, nyala, KARTU)
+				b.TextColor3 = nyala and HITAM or TEKS
+			end)
+		end
+
+		local function deretPilih(induk, y, opsi, ambil, pakai)
+			local lebar = math.floor((438 - (#opsi - 1) * 8) / #opsi)
+			for i, o in ipairs(opsi) do
+				local b = tombol(induk, 16 + (i - 1) * (lebar + 8), y, lebar, 32, o[1], KARTU, 10)
+				b.TextSize = 12
+				b.Activated:Connect(function()
+					pakai(o[2])
+					catTroll()
+				end)
+				table.insert(segarkan, function()
+					local nyala = ambil() == o[2]
+					isiChrome(b, nyala, KARTU)
+					b.TextColor3 = nyala and HITAM or TEKS
+				end)
+			end
+		end
+
+		local function pemilih(induk, y, bolehDiri, ambil, pakai)
+			local label = tulisan(induk, "", 64, y, 342, 32, 13, TEKS, Enum.Font.GothamBlack, TENGAH)
+			label.TextTruncate = Enum.TextTruncate.AtEnd
+			local function geser(arah)
+				local daftar = pemainLain()
+				if bolehDiri then table.insert(daftar, 1, player) end
+				if #daftar == 0 then notif("Belum ada pemain lain") return end
+				local i = table.find(daftar, ambil()) or (arah > 0 and 0 or 1)
+				pakai(daftar[(i - 1 + arah) % #daftar + 1])
+				catTroll()
+			end
+			for _, t in ipairs({ { "‹", -1, 16 }, { "›", 1, 414 } }) do
+				local b = tombol(induk, t[3], y, 40, 32, t[1], MATI, 9)
+				b.Activated:Connect(function() geser(t[2]) end)
+			end
+			table.insert(segarkan, function()
+				local p = ambil()
+				label.Text = p == player and "Karakter gua" or (p and p.Parent) and p.DisplayName or "Pilih pemain ›"
+			end)
+		end
+
+		saklarBesar(sub[1], 0, "Creepy Walk", function() return aktif.creepy end, setCreepy)
+		deretPilih(sub[1], 48, { { "Lambat", 0.5 }, { "Normal", 1 }, { "Cepat", 1.8 } },
+			function() return lajuCreepy end, function(v) lajuCreepy = v end)
+		deretPilih(sub[1], 88, { { "Zombie", false }, { "Patah-patah", true } },
+			function() return patah end, function(v) patah = v end)
+		saklarBesar(sub[1], 128, "Mata merah", function() return mataMerah end,
+			function(v) mataMerah = v pasangMata() end)
+		ket(sub[1], 176, "R15 saja. Gerakannya kelihatan pemain lain, matanya cuma di lu.")
+
+		saklarBesar(sub[2], 0, "Anchor", function() return aktif.anchor end, function(v) setFitur.anchor(v) end)
+		ket(sub[2], 48, "Badan terkunci di tempat, bisa di udara.")
+		ket(sub[2], 68, "Pemain lain juga lihat lu diam di situ.")
+
+		saklarBesar(sub[3], 0, "Freeze", function() return aktif.freeze end, function(v) setFitur.freeze(v) end)
+		ket(sub[3], 48, "Es & saljunya cuma di layar lu.")
+		ket(sub[3], 68, "Pemain lain cuma lihat lu diam.")
+
+		pemilih(sub[4], 0, true, function() return sasaranRaksasa end, function(p)
+			sasaranRaksasa = p
+			if aktif.giant then mulaiRaksasa() end
+		end)
+		deretPilih(sub[4], 40, { { "2x", 2 }, { "3x", 3 }, { "5x", 5 } },
+			function() return kaliRaksasa end,
+			function(v)
+				kaliRaksasa = v
+				if aktif.giant then mulaiRaksasa() end
+			end)
+		saklarBesar(sub[4], 80, "Giant", function() return aktif.giant end,
+			function(v)
+				if v then mulaiRaksasa() else stopRaksasa() end
+			end)
+		ket(sub[4], 128, "Cuma di layar lu: executor gak bisa ubah ukuran di server.")
+
+		pemilih(sub[5], 0, false, function() return sasaranBonk end, function(p) sasaranBonk = p end)
+		deretPilih(sub[5], 40, { { "1 pukulan", 1 }, { "3 pukulan", 3 } },
+			function() return jumlahPukul end, function(v) jumlahPukul = v end)
+		local pukul = tombol(sub[5], 16, 80, 438, 38, "PUKUL!", KARTU, 12)
+		pukul.Activated:Connect(bonk)
+		ket(sub[5], 128, "Bat, tulisan BONK & bintang pusing cuma di layar lu.")
+
+		table.insert(saatGantiTema, catTroll)
+		catTroll()
+	end)()
+
 	-- preset shader
 	for i, p in ipairs(PRESET) do
 		local b = tombol(isi.shader, 16 + ((i - 1) % 3) * 149, math.floor((i - 1) / 3) * 98, 140, 90, "", KARTU, 14)
@@ -4568,6 +5050,7 @@ local function unload()
 	bersihEmote()
 	bersihBaju()
 	if env.BY1_BersihTambahan then env.BY1_BersihTambahan() end
+	if env.BY1_BersihTroll then env.BY1_BersihTroll() env.BY1_BersihTroll = nil end
 	if env.BY1_BersihUniversal then env.BY1_BersihUniversal() end
 	RunService:UnbindFromRenderStep("BY1_Evade")
 	for rig, c in pairs(catatan) do
