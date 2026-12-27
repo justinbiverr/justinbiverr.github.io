@@ -8529,6 +8529,30 @@ do
 			end
 		end
 
+		-- true kalau map sudah punya nametag sendiri yang kelihatan di karakter lu (centangnya ditempel di situ)
+		local function nametagMap(char)
+			local ada = false
+			local function cek(o)
+				if not o:IsA("TextLabel") then return end
+				local bb = o:FindFirstAncestorWhichIsA("BillboardGui")
+				if not bb or bb == papan or not (bb.Enabled and o.Visible) or bb.PlayerToHideFrom == player then return end
+				local target = bb.Adornee or bb.Parent
+				if not (target and (target == char or target:IsDescendantOf(char))) then return end
+				local teks = o.Text
+				if string.find(teks, player.DisplayName, 1, true) or string.find(teks, player.Name, 1, true) then
+					ada = true
+					if not string.find(teks, CENTANG, 1, true) then
+						diubah[o] = teks
+						o.Text = teks .. " " .. CENTANG
+					end
+				end
+			end
+			for _, induk in ipairs({ char, player:FindFirstChildOfClass("PlayerGui") }) do
+				for _, o in ipairs(induk:GetDescendants()) do pcall(cek, o) end
+			end
+			return ada
+		end
+
 		local function pasang()
 			pcall(function() player.HasVerifiedBadge = true end)
 			-- leaderboard & menu People (CoreGui), plus leaderboard buatan game (PlayerGui)
@@ -8538,10 +8562,14 @@ do
 					for _, o in ipairs(ambil():GetDescendants()) do pcall(proses, o) end
 				end)
 			end
-			-- Roblox tidak pernah menampilkan nama sendiri, jadi dibuatkan
+			-- Roblox tidak menampilkan nama sendiri, jadi dibuatkan kalau map juga tidak punya
 			local char = player.Character
 			local head = char and char:FindFirstChild("Head")
 			if not head then return end
+			if nametagMap(char) then -- jangan bikin nama kedua
+				if papan then papan:Destroy() papan = nil end
+				return
+			end
 			if not (papan and papan.Parent) then
 				papan = buat("BillboardGui", { Name = "BY1_Badge", Size = UDim2.fromOffset(220, 24),
 					StudsOffsetWorldSpace = Vector3.new(0, 2, 0), MaxDistance = 100, ResetOnSpawn = false },
