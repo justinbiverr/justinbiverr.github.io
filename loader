@@ -4578,7 +4578,8 @@ end
 	;(function()
 		-- urutan sama dengan PRESET: { langit, pohon }
 		local DUNIA = { { "realism", "asli" }, { "asli", "asli" }, { "asli", "asli" }, { "sinematik", "sinematik" },
-			{ "asli", "asli" }, { "sakura", "sakura" }, { "abu", "salju" } }
+			{ "asli", "asli" }, { "sakura", "sakura" }, { "abu", "salju" },
+			{ "asli", "asli" }, { "asli", "asli" }, { "asli", "asli" }, { "asli", "asli" }, { "asli", "asli" } }
 		-- atas, ufuk, bawah, jumlah bintang, awan (tutupan, warna)
 		local LANGIT = {
 			realism = {},
@@ -4875,7 +4876,7 @@ end
 		end
 
 		sambung(RunService.Heartbeat, function(dt) -- yang baru join, respawn, ganti outfit ikut kena
-			if not aktif.shader or (presetAktif >= 2 and presetAktif <= 5) then return end
+			if not aktif.shader or not (presetAktif == 1 or presetAktif == 6 or presetAktif == 7) then return end
 			hitungKaca = hitungKaca + dt
 			if hitungKaca >= 0.5 then
 				hitungKaca = 0
@@ -4890,7 +4891,7 @@ end
 			shaderCahaya(nyala)
 			terapLangit(nyala and DUNIA[presetAktif][1] or "asli")
 			terapPohon(nyala and DUNIA[presetAktif][2] or "asli")
-			if nyala and (presetAktif < 2 or presetAktif > 5) then kacaSemua() else lepasKaca() end
+			if nyala and (presetAktif == 1 or presetAktif == 6 or presetAktif == 7) then kacaSemua() else lepasKaca() end
 		end
 		setFitur.shader = function(nyala)
 			if nyala then presetAktif = 1 end
@@ -4904,6 +4905,17 @@ end
 		-- nomor preset: 2 Realistis, 3 Senja, 4 Sinematik, 5 Malam, 6 Sakura
 		-- awan = { tutupan, tebal, warna }, lampu = { warna, terang }
 		local EKSTRA = {
+
+			[8] = { lintang = 20, bayang = 0.12, bintang = 0, matahari = 16, awan = { 0.55, 0.28, rgb(255, 208, 164) },
+				utama = { rgb(255, 196, 134), 1.1 }, tepi = { rgb(255, 164, 84), 2.4 } },
+			[9] = { lintang = 35, bayang = 0.5, bintang = 0, matahari = 14, awan = { 0.66, 0.3, rgb(232, 236, 240) },
+				utama = { rgb(236, 240, 250), 0.7 }, tepi = { rgb(255, 226, 190), 1.1 } },
+			[10] = { lintang = 30, bayang = 0.08, bintang = 0, awan = { 0.56, 0.35, rgb(255, 255, 255) },
+				utama = { rgb(255, 250, 240), 0.5 }, tepi = { rgb(200, 225, 255), 0.8 } },
+			[11] = { lintang = 30, bayang = 0.35, bintang = 0, awan = { 0.5, 0.22, rgb(250, 240, 232) },
+				utama = { rgb(255, 232, 214), 1.5 }, tepi = { rgb(200, 220, 255), 2 } },
+			[12] = { lintang = 35, bayang = 0.3, bintang = 600, awan = { 0.5, 0.25, rgb(120, 130, 180) },
+				utama = { rgb(255, 188, 130), 1.5 }, tepi = { rgb(90, 150, 255), 2.6 } },
 			[2] = { lintang = 35, bayang = 0.15, bintang = 0, awan = { 0.55, 0.3, rgb(255, 255, 255) },
 				utama = { rgb(255, 240, 220), 0.6 }, tepi = { rgb(190, 215, 255), 0.9 } },
 			[3] = { lintang = 20, bayang = 0.25, bintang = 0, matahari = 18, awan = { 0.62, 0.25, rgb(255, 178, 140) },
@@ -5134,6 +5146,15 @@ end
 		-- ukuran = { kecil, besar }, jatuh = kecepatan turun, angin = dorongan
 		-- luas = setengah lebar kotak, bawah & tinggi = batas atas bawah dari titik tengah
 		local PARTIKEL = {
+
+			[8] = { { gaya = "debu", jumlah = 90, ukuran = { 0.08, 0.22 },
+				warna = { rgb(255, 206, 130), rgb(255, 232, 180) }, jatuh = { -0.15, 0.2 },
+				angin = Vector3.new(0.3, 0, 0.1), luas = 18, bawah = -7, tinggi = 18 } },
+			[9] = { { gaya = "debu", jumlah = 60, ukuran = { 0.08, 0.18 },
+				warna = { rgb(232, 240, 248), rgb(255, 255, 255) }, jatuh = { -0.05, 0.15 },
+				angin = Vector3.new(0.4, 0, 0.15), luas = 20, bawah = -7, tinggi = 16 } },
+			[12] = { { gaya = "kunang", jumlah = 8, ukuran = { 0.7, 0.9 }, warna = { rgb(255, 232, 104) },
+				jatuh = { -0.15, 0.15 }, angin = Vector3.new(0, 0, 0), luas = 18, bawah = -3, tinggi = 9 } },
 			[1] = { { gaya = "debu", jumlah = 150, ukuran = { 0.1, 0.26 },
 				warna = { rgb(255, 228, 170), rgb(255, 246, 220) }, jatuh = { -0.1, 0.25 },
 				angin = Vector3.new(0.25, 0, 0.1), luas = 18, bawah = -7, tinggi = 18 } },
@@ -5412,8 +5433,58 @@ end
 	end)()
 
 	-- preset shader
+	-- SHADER FOTO (5 preset tambahan)
+	do
+		for _, p in ipairs({
+			{ nama = "Golden Hour", jam = 17.15, terang = 3, exposure = 0.08, dalam = rgb(78, 62, 58),
+				luar = rgb(138, 112, 96), tint = rgb(255, 236, 214), cerah = 0.01, kontras = 0.16, jenuh = 0.12,
+				bloom = { 0.55, 32, 1.5 }, sinar = 0.14, spread = 0.8, kabut = 0.32, haze = 1.7,
+				warnaKabut = rgb(255, 204, 150), decay = rgb(176, 108, 70), glare = 0.9, offset = 0.2,
+				dof = 0.2, fokus = 14, radius = 18, autofokus = true },
+			{ nama = "Pagi Berkabut", jam = 6.7, terang = 2.2, exposure = 0.05, dalam = rgb(96, 100, 108),
+				luar = rgb(140, 144, 150), tint = rgb(244, 248, 250), cerah = 0.01, kontras = 0.08, jenuh = -0.08,
+				bloom = { 0.45, 40, 1.5 }, sinar = 0.12, spread = 0.9, kabut = 0.43, haze = 2.4,
+				warnaKabut = rgb(208, 216, 222), decay = rgb(170, 176, 184), glare = 0.3, offset = 0.1,
+				dof = 0.18, fokus = 14, radius = 25, autofokus = true },
+			{ nama = "Langit Cerah", jam = 10.2, terang = 3, exposure = 0, dalam = rgb(70, 78, 92),
+				luar = rgb(134, 144, 162), tint = rgb(250, 252, 255), cerah = 0.01, kontras = 0.14, jenuh = 0.14,
+				bloom = { 0.25, 20, 2 }, sinar = 0.06, spread = 0.6, kabut = 0.26, haze = 0.4,
+				warnaKabut = rgb(190, 216, 255), decay = rgb(106, 130, 170), glare = 0.1, offset = 0.2,
+				dof = 0.05, fokus = 30, radius = 80 },
+			{ nama = "Potret Bokeh", jam = 15.8, terang = 2.6, exposure = 0.05, dalam = rgb(82, 74, 76),
+				luar = rgb(134, 126, 124), tint = rgb(255, 244, 236), cerah = 0.01, kontras = 0.12, jenuh = 0.04,
+				bloom = { 0.45, 30, 1.6 }, sinar = 0.07, spread = 0.7, kabut = 0.28, haze = 1,
+				warnaKabut = rgb(222, 214, 208), decay = rgb(130, 112, 104), glare = 0.3, offset = 0.2,
+				dof = 0.75, fokus = 12, radius = 6, autofokus = true },
+			{ nama = "Blue Hour", jam = 18.15, terang = 2, exposure = 0.25, dalam = rgb(70, 82, 120),
+				luar = rgb(104, 122, 172), tint = rgb(226, 232, 255), cerah = 0.02, kontras = 0.14, jenuh = 0.1,
+				bloom = { 0.8, 34, 1.2 }, sinar = 0.02, spread = 0.6, kabut = 0.34, haze = 1.8,
+				warnaKabut = rgb(116, 136, 196), decay = rgb(196, 120, 130), glare = 0.6, offset = 0.15,
+				dof = 0.2, fokus = 14, radius = 20, autofokus = true },
+		}) do
+			table.insert(PRESET, p)
+		end
+
+		-- fokus kamera ikut jarak ke kepala karakter (atau pemain yang ditonton)
+		sambung(RunService.RenderStepped, function()
+			if not (aktif.shader and PRESET[presetAktif].autofokus) then return end
+			local rig = karakterUntuk(ditonton or player)
+			local head = rig and rig:FindFirstChild("Head")
+			if not head then return end
+			local jarak = (workspace.CurrentCamera.CFrame.Position - head.Position).Magnitude
+			for _, o in ipairs(efek) do
+				if o:IsA("DepthOfFieldEffect") then o.FocusDistance = math.min(jarak, 500) end
+			end
+		end)
+	end
+
+	local listShader = buat("ScrollingFrame", { Size = UDim2.fromOffset(470, 290), BackgroundTransparency = 1,
+		BorderSizePixel = 0, ScrollBarThickness = 4, ScrollingDirection = Enum.ScrollingDirection.Y,
+		CanvasSize = UDim2.fromOffset(0, math.ceil(#PRESET / 3) * 98 + 4) }, isi.shader)
+	ikutTema(listShader, "ScrollBarImageColor3")
+
 	for i, p in ipairs(PRESET) do
-		local b = tombol(isi.shader, 16 + ((i - 1) % 3) * 149, math.floor((i - 1) / 3) * 98, 140, 90, "", KARTU, 14)
+		local b = tombol(listShader, 16 + ((i - 1) % 3) * 149, 4 + math.floor((i - 1) / 3) * 98, 140, 90, "", KARTU, 14)
 		local contoh = kotak(b, 8, 8, 124, 46, PUTIH, 10, 2)
 		contoh:SetAttribute("Tetap", true)
 		buat("UIGradient", { Rotation = 90, Color = ColorSequence.new(p.warnaKabut, p.luar) }, contoh)
