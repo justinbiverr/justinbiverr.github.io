@@ -14,7 +14,7 @@
 --   header ................. -- header
 --   Xray, Superfly, Dash ... TAB UNIVERSAL
 --   gaya semua tombol ...... local function tombol
--- Versi executor (Solara): paste lalu Execute
+-- Support semua executor: paste lalu Execute
 -- Execute ulang aman (panel lama otomatis dibuang). Tombol X = matikan total
 
 local Players = game:GetService("Players")
@@ -39,11 +39,11 @@ end
 local NAMA_PANEL = "#1"
 local NAMA_CREATOR = "BIVERR"
 local CREATOR_USERID = 8951625719 -- isi UserId Roblox creator biar foto avatarnya muncul
-local VERSI = "v3.4"
+local VERSI = "v0.3"
 local TOMBOL_PANEL = Enum.KeyCode.RightShift -- buka / tutup panel di PC
 local LINK_DISCORD = "https://discord.gg/MPExPjvFYa"
 local IKON_DISCORD = 0 -- isi ID asset gambar ikon Discord (angka saja)
-local EXECUTOR_CREATOR = "Solara" -- tampil di tab Creator
+local EXECUTOR_CREATOR = "Semua" -- tampil di tab Creator
 local URL_LAPOR = "https://withered-shape-9bf4.biverr.workers.dev/" -- tempel alamat Cloudflare Worker (bukan URL webhook Discord)
 local DAFTAR_UPDATE = { -- cadangan saja; yang tampil diambil dari worker.js
 	"Tampilan tab Creator baru",
@@ -7130,11 +7130,9 @@ end)()
 		SortOrder = Enum.SortOrder.LayoutOrder }, barisNama)
 	local nama = tulisan(barisNama, NAMA_CREATOR, 0, 0, 0, 26, 20, TEKS, Enum.Font.Michroma)
 	nama.AutomaticSize, nama.LayoutOrder = Enum.AutomaticSize.X, 1
-	local centang = kotak(barisNama, 0, 0, 16, 16, PUTIH, 8)
+	-- centang biru bawaan Roblox (karakter U+E000, cuma muncul di dalam game)
+	local centang = tulisan(barisNama, utf8.char(0xE000), 0, 0, 22, 26, 20, PUTIH, Enum.Font.BuilderSansBold, TENGAH)
 	centang.LayoutOrder = 2
-	ikutTema(centang, "BackgroundColor3")
-	kotak(centang, 3, 8, 5, 2, HITAM, 1, 2).Rotation = 45
-	kotak(centang, 5, 7, 9, 2, HITAM, 1, 2).Rotation = -50
 
 	tulisan(profil, "Creator & Developer", 8, 184, 216, 16, 12, REDUP, nil, TENGAH)
 
@@ -7147,7 +7145,7 @@ end)()
 	-- statistik dua kolom
 	local stat = kotak(profil, 10, 242, 212, 60, KARTU, 14)
 	kotak(stat, 106, 14, 1, 32, TEPI)
-	for i, v in ipairs({ { EXECUTOR_CREATOR, "EXECUTOR" }, { VERSI, "VERSI" } }) do
+	for i, v in ipairs({ { EXECUTOR_CREATOR, "SUPPORT EXECUTOR" }, { VERSI, "VERSI" } }) do
 		local x = (i - 1) * 106
 		local angka = tulisan(stat, v[1], x + 4, 10, 98, 22, 15, TEKS, Enum.Font.GothamBlack, TENGAH)
 		angka.TextTruncate = Enum.TextTruncate.AtEnd
@@ -7383,7 +7381,7 @@ end)()
 			end)
 			-- kalau gagal, daftar yang lama tetap ditampilkan
 			if ok and type(data) == "table" and type(data.isi) == "table" and latar.Parent then
-				label.Text = "Update terakhir  •  " .. tostring(data.versi or VERSI)
+				label.Text = "Update terakhir  •  " .. VERSI
 				isiDaftar(data.isi)
 			end
 		end
