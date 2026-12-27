@@ -1540,14 +1540,14 @@ local function cfgUbah()
 	return cfgEdit()
 end
 local function namaTarget()
-	if target == nil then return "Avatar gua" end
+	if target == nil then return "Avatar kamu" end
 	if target == "semua" then return "Semua pemain lain" end
 	local p = Players:GetPlayerByUserId(target)
 	return p and p.DisplayName or "Teman"
 end
 
 local judulTarget = tulisan(halaman[1], "", 274, 0, 320, 26, 13, TEKS, Enum.Font.GothamBlack)
-local balik = tombol(halaman[1], 614, 0, 110, 26, "Balik ke gua", MATI, 9)
+local balik = tombol(halaman[1], 614, 0, 110, 26, "Balik ke Kamu", MATI, 9)
 balik.TextSize = 11
 
 -- 3 panel di sisi kanan, yang tampil cuma satu
@@ -1591,7 +1591,7 @@ local function catUI()
 	local cfg = cfgEdit()
 	local r6 = pakaiR6()
 	local apiNyala = cfg.api and not r6
-	judulTarget.Text = "Mengatur: " .. namaTarget()
+	judulTarget.Text = "Mengatur Avatar: " .. (target == nil and "Kamu" or namaTarget())
 	balik.Visible = target ~= nil
 	local aksen = TEMA.aksen
 	local jumlah = 0
@@ -1690,7 +1690,7 @@ do
 	menu(232, 160, "Pasang ke pemain lain", function() bukaPanel(daftar) end)
 	menu(4, 199, "Baju & Celana", function() bukaPanel(bajuPanel) end)
 	menu(232, 199, "Emote", function() bukaPanel(emotePanel) end)
-	menu(4, 238, "Animasi (server)", function() if env.BY1_BukaAnim then env.BY1_BukaAnim() end end)
+	menu(4, 238, "Animasi", function() if env.BY1_BukaAnim then env.BY1_BukaAnim() end end)
 	menu(232, 238, "Body & Bundle", function() if env.BY1_BukaBody then env.BY1_BukaBody() end end)
 	kecil(daftar, 4, 4, 100, "‹ Kembali", function() bukaPanel(kartu) end)
 	kecil(larp, 4, 4, 100, "‹ Kembali", function() bukaPanel(kartu) end)
@@ -1866,7 +1866,7 @@ do
 		return b
 	end
 	kecil(4, 4, 100, "‹ Kembali", function() bukaPanel(kartu) end)
-	tulisan(emotePanel, "EMOTE (karakter lu sendiri)", 116, 4, 320, 28, 12, TEKS, Enum.Font.GothamBlack)
+	tulisan(emotePanel, "EMOTE (Orang lain bisa liat)", 116, 4, 320, 28, 12, TEKS, Enum.Font.GothamBlack)
 	local ket = tulisan(emotePanel, "Belum ada emote", 4, 220, 360, 28, 12, REDUP)
 
 	local function stop()
@@ -2181,7 +2181,7 @@ do
 		return b
 	end
 	kecil(4, 4, 100, "‹ Kembali", function() bukaPanel(kartu) end)
-	tulisan(bajuPanel, "BAJU & CELANA (cuma di layar lu)", 116, 4, 320, 28, 12, TEKS, Enum.Font.GothamBlack)
+	tulisan(bajuPanel, "BAJU & CELANA (cuma di layar kamu)", 116, 4, 320, 28, 12, TEKS, Enum.Font.GothamBlack)
 	local ket = tulisan(bajuPanel, "", 4, 220, 340, 28, 12, REDUP)
 	ket.TextTruncate = Enum.TextTruncate.AtEnd
 
@@ -2831,7 +2831,7 @@ end
 	selesai.Activated:Connect(function() bukaAnim() end)
 
 	local panelBody, ketBody, bukaBody
-	panelBody, ketBody, bukaBody = buatPopup("BODY & BUNDLE (cuma di layar lu)",
+	panelBody, ketBody, bukaBody = buatPopup("BODY & BUNDLE (visual)",
 		{ { nama = "Terlaris", urut = "bestselling" }, { nama = "Termahal", urut = "pricehightolow" }, { nama = "Cari ID" } },
 		"ID atau link bundle", "bodyparts", pakaiBody,
 		function() resetBody() ketBody.Text = "Belum dipakai" end)
@@ -3006,7 +3006,7 @@ lepasSemua.Activated:Connect(function()
 	reaksi(false)
 	notif("Semua pemain dilepas")
 end)
-balik.Activated:Connect(function() pilih(nil, "avatar gua") end)
+balik.Activated:Connect(function() pilih(nil, "avatar kamu") end)
 kotakCari:GetPropertyChangedSignal("Text"):Connect(susunDaftar)
 
 sambung(Players.PlayerAdded, function()
@@ -4071,7 +4071,7 @@ end
 
 	local function setAutoexec(nyala)
 		if nyala and not antre then
-			notif("Executor lu gak support auto execute")
+			notif("Executor kamu gak support auto execute")
 			nyala = false
 		elseif nyala and not adaFile() then
 			notif("File " .. FILE_PANEL .. " belum ada")
@@ -4085,21 +4085,21 @@ end
 	local hal = halaman[2]
 	local FITUR = {
 		{ kunci = "xray", judul = "Xray", jenis = "VISUAL", ket = "Tembok tembus pandang",
-			info = "Cuma di layar lu. Terrain (tanah) tidak ikut tembus." },
+			info = "Cuma di layar kamu. Terrain (tanah) tidak ikut tembus." },
 		{ kunci = "fly", judul = "Superfly", jenis = "SERVER", ket = "Terbang pose keren",
 			info = "Gerakan & pose kelihatan pemain lain. Bisa kena anti-cheat game." },
 		{ kunci = "dash", judul = "Dash", jenis = "SERVER", ket = "Terjang sesaat (X)",
-			info = "Gerak & animasi kelihatan pemain lain, efeknya cuma di layar lu." },
+			info = "Gerak & animasi kelihatan pemain lain, efeknya cuma di layar kamu." },
 		{ kunci = "balon", judul = "Balloon Float", jenis = "SERVER", ket = "Melayang pakai balon",
-			info = "Balon panel cuma di lu. Balon item game kelihatan semua." },
+			info = "Balon panel cuma di kamu. Balon item game kelihatan semua." },
 		{ kunci = "spectate", judul = "Spectate", jenis = "VISUAL", ket = "Nonton pemain lain",
-			info = "Kamera lu pindah ke pemain yang dipilih." },
+			info = "Kamera kamu pindah ke pemain yang dipilih." },
 		{ kunci = "freecam", judul = "Freecam", jenis = "VISUAL", ket = "Kamera bebas",
-			info = "Badan lu diam di tempat, kameranya yang jalan-jalan." },
+			info = "Badan kamu diam di tempat, kameranya yang jalan-jalan." },
 		{ kunci = "shader", judul = "Shader", jenis = "VISUAL", ket = "Efek cahaya & warna",
-			info = "Cuma di layar lu. Cahaya asli game balik kalau dimatikan." },
+			info = "Cuma di layar kamu. Cahaya asli game balik kalau dimatikan." },
 		{ kunci = "pemain", judul = "Info Pemain", jenis = "ALAT", ket = "Salin ID & username",
-			info = "Studs = jarak dari karakter lu. Ping orang lain sering gak tersedia.", tanpaSaklar = true },
+			info = "Studs = jarak dari karakter kamu. Ping orang lain sering gak tersedia.", tanpaSaklar = true },
 		{ kunci = "rejoin", judul = "Auto Rejoin", jenis = "ALAT", ket = "Masuk lagi otomatis",
 			info = "Kalau koneksi putus, dicoba terus sampai masuk lagi." },
 		{ kunci = "autoexec", judul = "Auto Execute", jenis = "ALAT", ket = "Jalan abis teleport",
@@ -4328,7 +4328,7 @@ end
 			for _, p in ipairs(semuaPemain) do
 				local f = kotak(listPemain, 2, 0, 430, 60, KARTU, 12)
 				fotoAvatar(kotak(f, 8, 12, 36, 36, DALAM, 18), p.UserId, 18)
-				local nama = tulisan(f, p == player and (p.DisplayName .. " (gua)") or p.DisplayName,
+				local nama = tulisan(f, p == player and (p.DisplayName .. " (Kamu)") or p.DisplayName,
 					52, 5, 184, 18, 12, TEKS, Enum.Font.GothamBlack)
 				nama.TextTruncate = Enum.TextTruncate.AtEnd
 				tulisan(f, "@" .. p.Name, 52, 23, 184, 16, 10, REDUP).TextTruncate = Enum.TextTruncate.AtEnd
@@ -4396,7 +4396,7 @@ end
 
 	cariNonton:GetPropertyChangedSignal("Text"):Connect(susunNonton)
 
-	for i, t in ipairs({ { "‹ Sebelumnya", -1 }, { "Balik ke gua", 0 }, { "Berikutnya ›", 1 } }) do
+	for i, t in ipairs({ { "‹ Sebelumnya", -1 }, { "Balik ke Kamu", 0 }, { "Berikutnya ›", 1 } }) do
 		local b = tombol(isi.spectate, 16 + (i - 1) * 149, 244, 140, 36, t[1], KARTU, 12)
 		b.TextSize = 12
 		b.Activated:Connect(function()
@@ -4717,7 +4717,7 @@ end
 				info = "Matikan efek & bayangan. Balik normal kalau di-OFF." },
 			{ kunci = "joinlog", judul = "Join Logs", jenis = "ALAT", ket = "Siapa masuk & keluar",
 				info = "ON = muncul notif. Riwayat dicatat sejak execute." },
-			{ kunci = "orbit", judul = "Orbit Cam", jenis = "VISUAL", ket = "Kamera muterin lu",
+			{ kunci = "orbit", judul = "Orbit Cam", jenis = "VISUAL", ket = "Kamera muterin kamu",
 				info = "Cocok buat rekam video." },
 			{ kunci = "serverhop", judul = "Server Hop", jenis = "ALAT", ket = "Pilih server tujuan",
 				info = "Pilih mau pindah ke server yang mana.", tanpaSaklar = true },
@@ -4805,7 +4805,7 @@ end
 		aksiBesar(isi.serverhop, 52, "Pindah ke server terbanyak", function() pindah("ramai") end)
 		aksiBesar(isi.serverhop, 104, "Pindah ke server tersepi", function() pindah("sepi") end)
 		aksiBesar(isi.serverhop, 156, "Pindah ke server ping terkecil", function() pindah("ping") end)
-		tulisan(isi.serverhop, "Ping itu rata-rata server, ping lu bisa beda.", 16, 208, 438, 18, 11, REDUP)
+		tulisan(isi.serverhop, "Ping itu rata-rata server, ping kamu bisa beda.", 16, 208, 438, 18, 11, REDUP)
 
 		------------------------------------------------ JOIN LOGS
 		local riwayat = {}
@@ -5232,8 +5232,8 @@ end
 		local MENU = {
 			{ "Creepy Walk", "SERVER", "Jalan ala zombie. Khusus R15." },
 			{ "Anchor", "SERVER", "Badan terkunci di tempat." },
-			{ "Freeze", "VISUAL", "Es & salju cuma di layar lu." },
-			{ "Giant", "VISUAL", "Ukuran cuma berubah di layar lu." },
+			{ "Freeze", "VISUAL", "Es & salju cuma di layar kamu." },
+			{ "Giant", "VISUAL", "Ukuran cuma berubah di layar kamu." },
 			{ "Bonk", "VISUAL", "Pukulan baseball & bintang pusing." },
 		}
 		local sub, subTombol, subAktif = {}, {}, 1
@@ -5320,7 +5320,7 @@ end
 			end
 			table.insert(segarkan, function()
 				local p = ambil()
-				nama.Text = p == player and "Karakter gua" or (p and p.Parent) and p.DisplayName or "Pilih pemain ›"
+				nama.Text = p == player and "Karakter kamu" or (p and p.Parent) and p.DisplayName or "Pilih pemain ›"
 			end)
 		end
 
@@ -5336,15 +5336,15 @@ end
 		label(sub[1], 56, "Gaya jalan")
 		deretPilih(sub[1], 74, { { "Zombie", false }, { "Patah-patah", true } },
 		function() return patah end, function(v) patah = v end)
-		label(sub[1], 112, "Mata merah (cuma di lu)")
+		label(sub[1], 112, "Mata merah (cuma di kamu)")
 		deretPilih(sub[1], 130, { { "Nyala", true }, { "Mati", false } },
 		function() return mataMerah end, function(v) mataMerah = v pasangMata() end)
 		tombolUtama(sub[1], function() return aktif.creepy end, setCreepy)
 
-		status(sub[2], function() return aktif.anchor end, "Badan lu terkunci", "Badan lu bebas")
+		status(sub[2], function() return aktif.anchor end, "Badan kamu terkunci", "Badan kamu bebas")
 		tombolUtama(sub[2], function() return aktif.anchor end, function(v) setFitur.anchor(v) end)
 
-		status(sub[3], function() return aktif.freeze end, "Lu lagi beku ❄", "Belum beku")
+		status(sub[3], function() return aktif.freeze end, "Kamu lagi beku ❄", "Belum beku")
 		tombolUtama(sub[3], function() return aktif.freeze end, function(v) setFitur.freeze(v) end)
 
 		label(sub[4], 0, "Target")
@@ -8549,7 +8549,7 @@ YdPCzO2yINnhq1b4zsJnc7hA7J3aQ3z+AFlZcGHuEdkcg4t4Vl0Xn1/l47PN1nKHr16tGHf4pjb0adrx
 	-- REQUEST & SUPPORT: pesan player dikirim ke Discord lewat webhook
 	local function kirimLaporan(jenis, pesan)
 		local minta = (syn and syn.request) or (http and http.request) or http_request or request
-		if not minta then return false, "Executor lu belum support kirim pesan" end
+		if not minta then return false, "Executor kamu belum support kirim pesan" end
 		if URL_LAPOR == "" then return false, "Server laporan belum diisi creator" end
 		local Http = game:GetService("HttpService")
 		local ok, hasil = pcall(function()
@@ -8594,7 +8594,7 @@ YdPCzO2yINnhq1b4zsJnc7hA7J3aQ3z+AFlZcGHuEdkcg4t4Vl0Xn1/l47PN1nKHr16tGHf4pjb0adrx
 		local jalur = kotak(k, 22, 221, 416, 3, MATI, 2)
 		local isiJalur = kotak(jalur, 0, 0, 0, 3, PUTIH, 2)
 		ikutTema(isiJalur, "BackgroundColor3")
-		tulisan(k, "Nama, avatar & executor lu ikut terkirim", 20, 232, 300, 16, 10, REDUP)
+		tulisan(k, "Nama, avatar & executor kamu ikut terkirim", 20, 232, 300, 16, 10, REDUP)
 		local hitung = tulisan(k, "Minimal 10 huruf  •  0/500", 240, 232, 200, 16, 10, REDUP, nil,
 			Enum.TextXAlignment.Right)
 
@@ -8637,8 +8637,8 @@ YdPCzO2yINnhq1b4zsJnc7hA7J3aQ3z+AFlZcGHuEdkcg4t4Vl0Xn1/l47PN1nKHr16tGHf4pjb0adrx
 		tombolBuka.Activated:Connect(munculkan)
 	end
 
-	buatForm(klik[2], "Usul fitur baru", "Ide lu langsung nyampe ke Discord creator",
-		"Tulis fitur yang lu pengen...", "request")
+	buatForm(klik[2], "Usul fitur baru", "Ide kamu langsung nyampe ke Discord creator",
+		"Tulis fitur yang kamu pengen...", "request")
 	buatForm(klik[3], "Lapor bug / error", "Ceritain errornya biar bisa dibenerin",
 		"Fitur apa yang error, dan kejadiannya gimana?", "support")
 end)()
@@ -9038,12 +9038,12 @@ do
 		local CENTANG = utf8.char(0xE000) -- centang biru bawaan Roblox
 		local bagian = tambahMenu("Profile badge")
 		tulisan(bagian, "PROFILE BADGE", 16, 12, 510, 20, 14, TEKS, Enum.Font.GothamBlack)
-		tulisan(bagian, "Visual doang, cuma kelihatan di layar lu.", 16, 32, 510, 16, 11, REDUP)
+		tulisan(bagian, "Visual doang, cuma kelihatan di layar kamu.", 16, 32, 510, 16, 11, REDUP)
 		local kartuBadge = kotak(bagian, 16, 58, 510, 56, KARTU, 14)
 		tepi(kartuBadge, TEPI, 1)
 		tulisan(kartuBadge, CENTANG, 14, 14, 28, 28, 24, PUTIH, Enum.Font.BuilderSansBold, TENGAH)
 		tulisan(kartuBadge, "Centang biru", 52, 10, 300, 18, 13, TEKS, Enum.Font.GothamBlack)
-		tulisan(kartuBadge, "Leaderboard, People, dan karakter lu", 52, 30, 340, 16, 11, REDUP)
+		tulisan(kartuBadge, "Leaderboard, People, dan karakter kamu", 52, 30, 340, 16, 11, REDUP)
 		local saklar = tombol(kartuBadge, 440, 14, 56, 28, "", MATI, 14)
 		local bulatan = kotak(saklar, 4, 4, 20, 20, PUTIH, 10, 3)
 
@@ -9283,7 +9283,7 @@ local function welcome()
 	local info = tulisan(grup, "Menyiapkan avatar...", 0, 252, 440, 18, 13, REDUP, nil, TENGAH)
 	tulisan(grup, NAMA_PANEL .. ", by " .. NAMA_CREATOR, 0, 286, 440, 16, 12, TEKS, Enum.Font.GothamBold, TENGAH)
 	tulisan(grup, "ketuk untuk lewati", 0, 310, 440, 14, 11, REDUP, nil, TENGAH)
-	tulisan(grup, "Nama Roblox & executor lu dikirim ke creator saat execute", 0, 332, 440, 14, 10, REDUP, nil, TENGAH)
+	tulisan(grup, "Nama Roblox & executor kamu dikirim ke creator saat execute", 0, 332, 440, 14, 10, REDUP, nil, TENGAH)
 
 	halus(layar, { BackgroundTransparency = 0.05 }, 0.3)
 	halus(grup, { GroupTransparency = 0 }, 0.4)
