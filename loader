@@ -7146,15 +7146,85 @@ end)()
 	kotak(hero, 366, 38, 60, 60, PUTIH, 30).BackgroundTransparency = 0.93
 
 	local slot = kotak(hero, 20, 24, 54, 54, PUTIH, 16, 2)
-	if IKON_DISCORD > 0 then
+
+	-- ikon Discord tanpa background, disimpan sebagai teks supaya tidak perlu upload asset
+	local IKON_PNG = table.concat({
+		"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",
+	})
+	local function dariBase64(teks)
+		local abjad = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+		local hasil, sisa, jumlah = {}, 0, 0
+		for huruf in string.gmatch(teks, "[%w+/]") do
+			sisa = sisa * 64 + string.find(abjad, huruf, 1, true) - 1
+			jumlah = jumlah + 6
+			if jumlah >= 8 then
+				jumlah = jumlah - 8
+				table.insert(hasil, string.char(math.floor(sisa / 2 ^ jumlah)))
+				sisa = sisa % 2 ^ jumlah
+			end
+		end
+		return table.concat(hasil)
+	end
+
+	local sumber = IKON_DISCORD > 0 and url(IKON_DISCORD) or nil
+	if not sumber then
+		pcall(function()
+			local ambil = getcustomasset or getsynasset
+			if not (ambil and writefile) then return end
+			local FILE = "BY1_discord_v1.png"
+			if not (isfile and isfile(FILE)) then writefile(FILE, dariBase64(IKON_PNG)) end
+			sumber = ambil(FILE)
+		end)
+	end
+	if sumber then
 		buat("ImageLabel", { Size = UDim2.fromScale(0.74, 0.74), Position = UDim2.fromScale(0.13, 0.13),
-			BackgroundTransparency = 1, Image = url(IKON_DISCORD), ScaleType = Enum.ScaleType.Fit, ZIndex = 2 }, slot)
-	else -- ikon digambar dari Frame, tidak butuh asset
-		kotak(slot, 11, 15, 32, 22, BLURPLE, 10)
-		kotak(slot, 13, 31, 9, 9, BLURPLE, 4)
-		kotak(slot, 32, 31, 9, 9, BLURPLE, 4)
-		kotak(slot, 18, 22, 6, 8, PUTIH, 3, 2)
-		kotak(slot, 30, 22, 6, 8, PUTIH, 3, 2)
+			BackgroundTransparency = 1, Image = sumber, ScaleType = Enum.ScaleType.Fit, ZIndex = 2,
+			ImageColor3 = IKON_DISCORD > 0 and PUTIH or rgb(88, 101, 242) }, slot)
+	else -- executor tanpa getcustomasset
+		tulisan(slot, "DC", 0, 0, 54, 54, 18, HITAM, Enum.Font.GothamBlack, TENGAH)
 	end
 
 	tulisan(hero, "COMMUNITY", 88, 28, 240, 14, 10, PUTIH, Enum.Font.GothamBlack).TextTransparency = 0.3
