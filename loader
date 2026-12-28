@@ -13282,12 +13282,13 @@ end
 		end
 
 		---------------------------------------------- JOGET BARENG TEMEN (kembaran, cuma di layar sendiri)
-		local Teman = { pilih = {}, MAKS = 3 }
+		local Teman = { pilih = {}, MAKS = 3, tampilNama = true }
+		Teman.centang = { [player.UserId] = true } -- siapa aja yang dikasih centang biru
 		-- posisi temen dari kita: { ke samping, ke belakang } dalam stud
 		Teman.FORMASI = {
-			{ { 3.6, 0 } },
-			{ { 3.6, 1.5 }, { -3.6, 1.5 } },
-			{ { 3.6, 0 }, { -2.6, 3 }, { 6.2, 3 } },
+			{ { 4.2, 0 } },
+			{ { 4.4, 0.8 }, { -4.4, 0.8 } },
+			{ { 4.4, 0 }, { -4.4, 1 }, { 8.8, 1 } },
 		}
 
 		function Teman.jumlah()
@@ -13312,7 +13313,7 @@ end
 					local h = c and c:FindFirstChildOfClass("Humanoid")
 					local r = c and c:FindFirstChild("HumanoidRootPart")
 					if h and r and h.RigType == Enum.HumanoidRigType.R15 then
-						table.insert(daftar, { c = c, h = h, r = r })
+						table.insert(daftar, { p = p, c = c, h = h, r = r })
 					else
 						notif(p.DisplayName .. " gak bisa diajak (R6 / kejauhan)")
 					end
@@ -13332,7 +13333,8 @@ end
 					t.c.Archivable = bolehDulu
 					local akar = kembar:FindFirstChild("HumanoidRootPart")
 					for _, d in ipairs(kembar:GetDescendants()) do
-						if d:IsA("LuaSourceContainer") or d:IsA("Sound") or d:IsA("Tool") then
+						if d:IsA("LuaSourceContainer") or d:IsA("Sound") or d:IsA("Tool")
+							or (d:IsA("BillboardGui") and d:FindFirstChildWhichIsA("TextLabel", true)) then
 							d:Destroy()
 						elseif d:IsA("BasePart") then
 							d.Anchored = d == akar
@@ -13349,7 +13351,7 @@ end
 					kembar:PivotTo(CFrame.lookAt(letak, letak + s.depan))
 					kembar.Name = "BY1_Kembar"
 					kembar.Parent = workspace
-					table.insert(s.teman, { model = kembar })
+					table.insert(s.teman, { model = kembar, p = t.p, asli = t.c })
 
 					local animator = hk:FindFirstChildOfClass("Animator") or buat("Animator", {}, hk)
 					local tk = animator:LoadAnimation(track.Animation)
@@ -13371,7 +13373,7 @@ end
 			if #s.teman == 0 then notif("Temen gagal dimuat") return end
 			-- kamera ngebidik tengah rombongan, dan tahu selebar apa rombongannya
 			s.geserGrup = s.kanan * ((kiri + kanan) / 2) - s.depan * (belakang / 2)
-			s.lebar = kanan - kiri + 3.5 * skala
+			s.lebar = kanan - kiri + 4 * skala
 			s.pusat = s.pusat + s.geserGrup
 		end
 
@@ -13388,7 +13390,57 @@ end
 			end
 		end
 
+		-- nick (+ centang) di atas kepala semua yang joget, termasuk kita
+		function Teman.nama(s, char)
+			local induk = player:FindFirstChildOfClass("PlayerGui")
+			local skala = 1
+			local akar = char:FindFirstChild("HumanoidRootPart")
+			if akar then skala = math.clamp(akar.Size.Y / 2, 0.7, 3) end
+
+			-- matikan nametag bawaan map biar gak dobel / ngambang di tempat temen asli
+			local badan = {}
+			if Teman.tampilNama then table.insert(badan, char) end
+			for _, m in ipairs(s.teman) do table.insert(badan, m.asli) end
+			local wadah = { induk }
+			for _, c in ipairs(badan) do table.insert(wadah, c) end
+			for _, w in ipairs(wadah) do
+				for _, d in ipairs(w:GetDescendants()) do
+					if d:IsA("BillboardGui") and d.Enabled and d:FindFirstChildWhichIsA("TextLabel", true) then
+						local target = d.Adornee or d.Parent
+						for _, c in ipairs(badan) do
+							if target and (target == c or target:IsDescendantOf(c)) then
+								Teman.ubah(s, d, "Enabled", false)
+								break
+							end
+						end
+					end
+				end
+			end
+			if not Teman.tampilNama then return end
+			env.BY1_NamaDance = true
+
+			local function tempel(model, p)
+				local kepala = model:FindFirstChild("Head")
+				if not kepala then return end
+				local asliVerif = p.HasVerifiedBadge and not (p == player and SETTING.badge)
+				local verif = asliVerif or (SETTING.badge and Teman.centang[p.UserId])
+				local papan = buat("BillboardGui", { Name = "BY1_NamaDance", Adornee = kepala,
+					Size = UDim2.fromScale(4.2 * skala, 0.65 * skala), AlwaysOnTop = true, LightInfluence = 0,
+					StudsOffsetWorldSpace = Vector3.new(0, 2.3 * skala, 0), ResetOnSpawn = false }, induk)
+				local label = buat("TextLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
+					Text = p.DisplayName .. (verif and (" " .. utf8.char(0xE000)) or ""), TextScaled = true,
+					TextColor3 = PUTIH, Font = Enum.Font.BuilderSansBold, TextStrokeTransparency = 0.4 }, papan)
+				buat("UITextSizeConstraint", { MaxTextSize = 22 }, label)
+				table.insert(s.papan, papan)
+			end
+			tempel(char, player)
+			for _, m in ipairs(s.teman) do tempel(m.model, m.p) end
+		end
+
 		function Teman.bersihkan(s)
+			env.BY1_NamaDance = false
+			for _, papan in ipairs(s.papan) do papan:Destroy() end
+			s.papan = {}
 			for _, m in ipairs(s.teman) do m.model:Destroy() end
 			for _, a in ipairs(s.asli) do
 				pcall(function() a[1][a[2]] = a[3] end)
@@ -13401,24 +13453,59 @@ end
 			buka.TextSize = 11
 			local function segar()
 				local n = Teman.jumlah()
-				buka.Text = n == 0 and "Temen: solo" or ("Temen: ber-" .. (math.min(n, Teman.MAKS) + 1))
+				buka.Text = "Temen & nick: " .. (n == 0 and "solo" or ("ber-" .. (math.min(n, Teman.MAKS) + 1)))
 			end
 			segar()
 
 			local lapis = buat("TextButton", { Size = UDim2.fromOffset(470, 294), Text = "", AutoButtonColor = false,
 				BackgroundColor3 = rgb(22, 19, 36), BorderSizePixel = 0, ZIndex = 10, Visible = false }, hal)
-			tulisan(lapis, "AJAK TEMEN (maks. 3)", 16, 10, 300, 18, 12, PUTIH, Enum.Font.GothamBlack)
-			tulisan(lapis, "Kembaran temen cuma keliatan di layar lu.", 16, 30, 438, 14, 10, REDUP)
+			tulisan(lapis, "AJAK TEMEN (maks. 3)", 16, 10, 280, 18, 12, PUTIH, Enum.Font.GothamBlack)
+			tulisan(lapis, "Pencet nama = ajak joget. Pencet ✔ = kasih centang.", 16, 30, 290, 14, 10, REDUP)
+			local tNama = tombol(lapis, 312, 10, 142, 32, "", KARTU, 11)
+			tNama.TextSize = 11
+			local function catNama()
+				tNama.Text = Teman.tampilNama and "Nick: tampil" or "Nick: disembunyiin"
+				isiChrome(tNama, Teman.tampilNama, KARTU)
+				tNama.TextColor3 = Teman.tampilNama and HITAM or TEKS
+			end
+			catNama()
+			tNama.Activated:Connect(function()
+				Teman.tampilNama = not Teman.tampilNama
+				catNama()
+			end)
 			local gulir = buat("ScrollingFrame", { Position = UDim2.fromOffset(16, 52), Size = UDim2.fromOffset(438, 190),
 				BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 3, ZIndex = 2 }, lapis)
 			local selesai = tombol(lapis, 16, 252, 438, 32, "Selesai", KARTU, 11)
 
+			local function tombolCentang(y, p)
+				local b = tombol(gulir, 370, y, 54, 32, utf8.char(0xE000), KARTU, 10)
+				b.Font, b.TextSize = Enum.Font.BuilderSansBold, 18
+				local function cat()
+					local ya = SETTING.badge and Teman.centang[p.UserId] == true
+					isiChrome(b, ya, KARTU)
+					b.TextTransparency = ya and 0 or 0.7
+				end
+				cat()
+				b.Activated:Connect(function()
+					if not SETTING.badge then
+						notif("Nyalain dulu Centang biru di Settings → Profile badge")
+						return
+					end
+					Teman.centang[p.UserId] = not Teman.centang[p.UserId]
+					cat()
+				end)
+			end
+
 			local function isiDaftar()
 				for _, o in ipairs(gulir:GetChildren()) do o:Destroy() end
-				local n = 0
+				-- baris pertama: kita sendiri (selalu ikut joget)
+				local kita = tombol(gulir, 8, 2, 354, 32, player.DisplayName .. "  (lu)", KARTU, 10)
+				kita.TextSize = 11
+				tombolCentang(2, player)
+				local n = 1
 				for _, p in ipairs(Players:GetPlayers()) do
 					if p ~= player then
-						local baris = tombol(gulir, 8, n * 36 + 2, 416, 32, p.DisplayName .. "  (@" .. p.Name .. ")", KARTU, 10)
+						local baris = tombol(gulir, 8, n * 36 + 2, 354, 32, p.DisplayName .. "  (@" .. p.Name .. ")", KARTU, 10)
 						baris.TextSize = 11
 						local function cat()
 							local ya = Teman.pilih[p.UserId] == true
@@ -13437,11 +13524,12 @@ end
 							cat()
 							segar()
 						end)
+						tombolCentang(n * 36 + 2, p)
 						n = n + 1
 					end
 				end
-				if n == 0 then tulisan(gulir, "Belum ada player lain di server ini.", 8, 8, 416, 18, 11, REDUP) end
-				gulir.CanvasSize = UDim2.fromOffset(0, n * 36 + 4)
+				if n == 1 then tulisan(gulir, "Belum ada player lain di server ini.", 8, 44, 416, 18, 11, REDUP) end
+				gulir.CanvasSize = UDim2.fromOffset(0, n * 36 + 28)
 			end
 			buka.Activated:Connect(function()
 				isiDaftar()
@@ -13502,11 +13590,12 @@ end
 				rapat = 1, aspek = ASPEK[rasio] or kamera.ViewportSize.X / kamera.ViewportSize.Y, bobotKepala = modeKamera == "kepala" and 1 or 0,
 				bobotBody = modeKamera == "body" and 1 or 0,
 				tunggu = mundur and 3 or 0.35, mulai = false,
-				teman = {}, asli = {}, geserGrup = Vector3.new(), lebar = nil,
+				teman = {}, asli = {}, papan = {}, geserGrup = Vector3.new(), lebar = nil,
 			}
 			jalan = s
 			aktif.trending = true
 			Teman.pasang(s, root, humanoid, track)
+			Teman.nama(s, char)
 
 			-- layar bersih buat rekam
 			if bersih then
@@ -18253,6 +18342,8 @@ do
 
 		local function proses(o)
 			if not (o:IsA("TextLabel") or o:IsA("TextButton")) or o:IsDescendantOf(gui) then return end
+			local bb = o:FindFirstAncestorWhichIsA("BillboardGui")
+			if bb and bb.Name == "BY1_NamaDance" then return end
 			local teks = o.Text
 			if teks == player.DisplayName or teks == player.Name then
 				o.Text = teks .. " " .. CENTANG
@@ -18266,7 +18357,7 @@ do
 			local function cek(o)
 				if not o:IsA("TextLabel") then return end
 				local bb = o:FindFirstAncestorWhichIsA("BillboardGui")
-				if not bb or bb == papan or not (bb.Enabled and o.Visible) or bb.PlayerToHideFrom == player then return end
+				if not bb or bb == papan or bb.Name == "BY1_NamaDance" or not (bb.Enabled and o.Visible) or bb.PlayerToHideFrom == player then return end
 				local target = bb.Adornee or bb.Parent
 				if not (target and (target == char or target:IsDescendantOf(char))) then return end
 				local teks = o.Text
@@ -18310,6 +18401,7 @@ do
 					Font = Enum.Font.BuilderSansBold, TextStrokeTransparency = 0.5 }, papan)
 			end
 			papan.Adornee = head
+			papan.Enabled = not env.BY1_NamaDance -- pas dance, nick-nya udah dipasang sendiri
 		end
 
 		local function lepas()
