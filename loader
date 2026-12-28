@@ -1194,10 +1194,24 @@ do
 	local titik = kotak(kepala, 45, 41, 12, 12, Color3.fromRGB(59, 214, 113), 6, 5)
 	tepi(titik, HITAM, 2)
 
-	-- logo script: kotak bersudut mulus (selama belum ada gambar, tampil "#1")
+	-- logo script: monogram "B" chrome + percikan api + chip #1 (ikut tema)
 	local logo = kotak(cincin, 2, 2, 36, 36, DALAM, 11, 4)
 	logo.Visible = false
-	tulisan(logo, NAMA_PANEL, 0, 0, 36, 36, 14, PUTIH, Enum.Font.Michroma, Enum.TextXAlignment.Center).ZIndex = 5
+	local saatTema -- diisi setelah tulisan header dibuat
+	do
+		local pendar = kotak(logo, 0, 0, 36, 36, PUTIH, 11) -- cahaya api dari bawah
+		ikutTema(pendar, "BackgroundColor3")
+		buat("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(1, 0.55) }, pendar)
+		chrome(tulisan(logo, "B", 4, 3, 24, 28, 27, PUTIH, Enum.Font.GothamBlack, Enum.TextXAlignment.Center))
+		local percik = kotak(logo, 27, 6, 5, 5, PUTIH, 1, 3)
+		percik.Rotation = 45
+		ikutTema(percik, "BackgroundColor3")
+		ulang(percik, 1.1, { BackgroundTransparency = 0.75 }, true)
+		local chip = kotak(logo, 19, 23, 17, 13, PUTIH, 5, 4)
+		chrome(chip)
+		tepi(chip, DALAM, 1.5)
+		tulisan(chip, NAMA_PANEL, 0, 0, 17, 13, 8, HITAM, Enum.Font.GothamBlack, Enum.TextXAlignment.Center)
+	end
 	local gambarLogo = buat("ImageLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
 		Image = ID_LOGO ~= 0 and url(ID_LOGO) or "", ScaleType = Enum.ScaleType.Crop, ZIndex = 6 }, logo)
 	bulat(gambarLogo, 11)
@@ -1214,6 +1228,7 @@ do
 			warnaRing = TEMA.aksen
 			gradasi.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, warnaRing),
 				ColorSequenceKeypoint.new(0.5, PUTIH), ColorSequenceKeypoint.new(1, warnaRing) })
+			if logo.Visible and saatTema then saatTema() end
 		end
 		gradasi.Rotation = (os.clock() * 140) % 360
 	end)
@@ -1229,8 +1244,14 @@ do
 	local nama = baris(player.DisplayName, 31, 18, 14, PUTIH, Enum.Font.GothamBlack)
 	local akun = baris("@" .. player.Name, 33, 14, 11, REDUP)
 
+	-- wordmark: nama creator putih, nomor panel warna tema
+	local function merek()
+		return NAMA_CREATOR .. '<font color="#' .. TEMA.aksen:ToHex() .. '">' .. NAMA_PANEL .. "</font>"
+	end
+	saatTema = function() nama.Text = merek() end
+
 	local function ketik(t)
-		for n = 1, utf8.len(t.Text) or #t.Text do
+		for n = 1, utf8.len(t.ContentText) or #t.ContentText do
 			t.MaxVisibleGraphemes = n
 			task.wait(0.045)
 		end
@@ -1251,8 +1272,10 @@ do
 		task.wait(0.27)
 		foto.Visible, logo.Visible = not pakaiLogo, pakaiLogo
 		cincin:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(0, pakaiLogo and 13 or 20)
-		nama.Text = pakaiLogo and (NAMA_CREATOR .. NAMA_PANEL) or player.DisplayName
-		akun.Text = pakaiLogo and VERSI or ("@" .. player.Name)
+		nama.RichText = pakaiLogo
+		nama.Font = pakaiLogo and Enum.Font.Michroma or Enum.Font.GothamBlack
+		nama.Text = pakaiLogo and merek() or player.DisplayName
+		akun.Text = pakaiLogo and ("VISUAL PANEL · " .. VERSI) or ("@" .. player.Name)
 		nama.MaxVisibleGraphemes, akun.MaxVisibleGraphemes = 0, 0
 		nama.Position, akun.Position = UDim2.fromOffset(66, 20), UDim2.fromOffset(66, 39)
 		TweenService:Create(skalaCincin, TweenInfo.new(0.4, Enum.EasingStyle.Back), { Scale = 1 }):Play()
