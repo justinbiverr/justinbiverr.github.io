@@ -13179,13 +13179,13 @@ end
 		-- pilihan pemain
 		local bersih, ulangi, mundur = true, false, false
 		local modeKamera = "sinematik" -- "sinematik" / "kepala" / "body"
-		local rasio = "9:16" -- "9:16" / "16:9"
+		local rasio = "9:16" -- "9:16" / "Full"
 		local MODE = {
 			{ "sinematik", "Sinematik", "Sinema" },
 			{ "kepala", "Ikut Kepala", "Kepala" },
 			{ "body", "Ikut Body", "Body" },
 		}
-		local ASPEK = { ["9:16"] = 9 / 16, ["16:9"] = 16 / 9 }
+		local ASPEK = { ["9:16"] = 9 / 16 } -- "Full" gak ada di sini = ngikut rasio layar
 		local semuaCat = {} -- penyegar tombol pilihan
 		local function catSemua()
 			for _, cat in ipairs(semuaCat) do cat() end
@@ -13328,7 +13328,7 @@ end
 				tipe = kamera.CameraType, fov = kamera.FieldOfView, nama = humanoid.DisplayDistanceType,
 				sambungan = {}, disembunyikan = {}, core = {},
 				jam = 0, pusat = root.Position, depan = depan, kanan = depan:Cross(Vector3.yAxis),
-				rapat = 1, aspek = ASPEK[rasio], bobotKepala = modeKamera == "kepala" and 1 or 0,
+				rapat = 1, aspek = ASPEK[rasio] or kamera.ViewportSize.X / kamera.ViewportSize.Y, bobotKepala = modeKamera == "kepala" and 1 or 0,
 				bobotBody = modeKamera == "body" and 1 or 0,
 				tunggu = mundur and 3 or 0.35, mulai = false,
 			}
@@ -13362,7 +13362,7 @@ end
 			local gelap = buat("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0),
 				BorderSizePixel = 0, ZIndex = 1 }, s.layar)
 			halus(gelap, { BackgroundTransparency = 1 }, 0.9, Enum.EasingStyle.Sine)
-			local pinggir = {} -- bingkai hitam 9:16 / 16:9 : kiri, kanan, atas, bawah
+			local pinggir = {} -- bingkai hitam 9:16 : kiri, kanan, atas, bawah
 			for i = 1, 4 do
 				pinggir[i] = buat("Frame", { BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0,
 					Size = UDim2.fromOffset(0, 0), ZIndex = 2 }, s.layar)
@@ -13417,7 +13417,7 @@ end
 				catSemua()
 			end)
 			gantiRasio.Activated:Connect(function()
-				rasio = rasio == "9:16" and "16:9" or "9:16"
+				rasio = rasio == "9:16" and "Full" or "9:16"
 				sisaBar = 3
 				catBar()
 				catSemua()
@@ -13498,9 +13498,10 @@ end
 				local k = kameraDi(tr, s.mulai and s.jam or tr.durasi - math.max(s.tunggu, 0))
 
 				-- bingkai sesuai rasio
-				s.aspek1 = lerp(s.aspek1 or s.aspek, ASPEK[rasio], redam(10)) -- 2x diredam: mulai & berhentinya halus
-				s.aspek = lerp(s.aspek, s.aspek1, redam(10))
 				local layarX, layarY = kamera.ViewportSize.X, kamera.ViewportSize.Y
+				local tujuAspek = ASPEK[rasio] or layarX / layarY
+				s.aspek1 = lerp(s.aspek1 or s.aspek, tujuAspek, redam(10)) -- 2x diredam: mulai & berhentinya halus
+				s.aspek = lerp(s.aspek, s.aspek1, redam(10))
 				local lebar, tinggi = math.min(layarX, layarY * s.aspek), math.min(layarY, layarX / s.aspek)
 				local sampingX, sampingY = math.max((layarX - lebar) / 2, 0), math.max((layarY - tinggi) / 2, 0)
 				pinggir[1].Size, pinggir[2].Size = UDim2.new(0, sampingX, 1, 0), UDim2.new(0, sampingX, 1, 0)
@@ -13515,14 +13516,12 @@ end
 				local posisi = s.pusat + arah * (k.r * mundurin * skalaBadan) + Vector3.new(0, k.h * skalaBadan, 0)
 				local zoom = k.f
 
-				-- mode ikut kepala / body: diredam 2x biar goyangan dance jadi gerakan halus
+				-- mode ikut kepala / body: nempel ketat biar kamera ikut ngebounce sama jogetnya
 				local function ikuti(nama, cadangan)
 					local bagian = char:FindFirstChild(nama) or char:FindFirstChild(cadangan) or root
-					local d = s[nama] or { a = bagian.Position, b = bagian.Position }
-					d.a = d.a:Lerp(bagian.Position, redam(9))
-					d.b = d.b:Lerp(d.a, redam(9))
-					s[nama] = d
-					return d.b
+					-- angka 28 = seberapa nempel. gedein = makin ngebounce, kecilin = makin kalem
+					s[nama] = (s[nama] or bagian.Position):Lerp(bagian.Position, redam(28))
+					return s[nama]
 				end
 				local kepala, badanAtas = ikuti("Head", "HumanoidRootPart"), ikuti("UpperTorso", "Torso")
 				local function geserBobot(nama, nyala)
@@ -13546,8 +13545,9 @@ end
 					posisi = posisi:Lerp(dari, w)
 					zoom = lerp(zoom, zoomnya, w)
 				end
-				campur(s.bobotKepala, kepala, -0.55, 6, 0.2, 42)
-				campur(s.bobotBody, badanAtas, -0.8, 9.6, 0.5, 42)
+				-- urutan: bobot, titik, geser lihat, JARAK (gedein = makin jauh), tinggi kamera, zoom
+				campur(s.bobotKepala, kepala, -0.8, 8.5, 0.2, 42)
+				campur(s.bobotBody, badanAtas, -0.8, 12, 0.5, 42)
 
 				-- jangan nembus tembok / atap
 				local buangan = {}
@@ -13753,7 +13753,7 @@ end
 				function() return m[2] end, function() modeKamera = m[1] end)
 		end
 		tulisan(hal2, "RASIO", 312, 128, 140, 14, 10, REDUP, Enum.Font.GothamBlack)
-		for i, r in ipairs({ "9:16", "16:9" }) do
+		for i, r in ipairs({ "9:16", "Full" }) do
 			saklarKecil(312 + (i - 1) * 74, 144, 68, function() return rasio == r end,
 				function() return r end, function() rasio = r end)
 		end
