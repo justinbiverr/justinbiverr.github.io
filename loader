@@ -13282,8 +13282,10 @@ end
 		end
 
 		---------------------------------------------- JOGET BARENG TEMEN (kembaran, cuma di layar sendiri)
-		local Teman = { pilih = {}, MAKS = 3, tampilNama = true }
+		-- temen bisa dari server ini, atau ditambah pakai User ID (gak perlu satu game)
+		local Teman = { pilih = {}, MAKS = 3, tampilNama = true, tambahan = {}, model = {}, memuat = {} }
 		Teman.centang = { [player.UserId] = true } -- siapa aja yang dikasih centang biru
+		Teman.FILE = "BY1_temen.json" -- daftar temen dari User ID disimpan di sini
 		-- posisi temen dari kita: { ke samping, ke belakang } dalam stud
 		Teman.FORMASI = {
 			{ { 4.2, 0 } },
@@ -13291,12 +13293,114 @@ end
 			{ { 4.4, 0 }, { -4.4, 1 }, { 8.8, 1 } },
 		}
 
-		function Teman.jumlah()
-			local n = 0
-			for _, p in ipairs(Players:GetPlayers()) do
-				if Teman.pilih[p.UserId] then n = n + 1 end
+		function Teman.cari(userId)
+			for i, t in ipairs(Teman.tambahan) do
+				if t.UserId == userId then return t, i end
 			end
-			return n
+		end
+
+		function Teman.simpan()
+			if not writefile then return end
+			pcall(function()
+				writefile(Teman.FILE, game:GetService("HttpService"):JSONEncode(Teman.tambahan))
+			end)
+		end
+
+		pcall(function() -- muat daftar yang tersimpan
+			if not (isfile and readfile and isfile(Teman.FILE)) then return end
+			local data = game:GetService("HttpService"):JSONDecode(readfile(Teman.FILE))
+			for _, t in ipairs(data) do
+				if type(t) == "table" and tonumber(t.UserId) and not Teman.cari(tonumber(t.UserId)) then
+					table.insert(Teman.tambahan, { UserId = tonumber(t.UserId), Name = tostring(t.Name),
+						DisplayName = tostring(t.DisplayName), HasVerifiedBadge = t.HasVerifiedBadge == true })
+				end
+			end
+		end)
+
+		-- yang lagi dicentang ikut: temen dari ID dulu, lalu yang di server ini
+		function Teman.terpilih()
+			local hasil = {}
+			for _, t in ipairs(Teman.tambahan) do
+				if Teman.pilih[t.UserId] then table.insert(hasil, Players:GetPlayerByUserId(t.UserId) or t) end
+			end
+			for _, p in ipairs(Players:GetPlayers()) do
+				if p ~= player and Teman.pilih[p.UserId] and not Teman.cari(p.UserId) then table.insert(hasil, p) end
+			end
+			return hasil
+		end
+
+		function Teman.jumlah()
+			return #Teman.terpilih()
+		end
+
+		-- karakter asli temen (kalau dia ada di server ini)
+		function Teman.karakter(userId)
+			local p = Players:GetPlayerByUserId(userId)
+			return p and p.Character
+		end
+
+		-- karakter asli bisa langsung dikembarin kalau R15 dan sudah termuat
+		function Teman.bisaKlon(c)
+			local h = c and c:FindFirstChildOfClass("Humanoid")
+			local r = c and c:FindFirstChild("HumanoidRootPart")
+			if h and r and h.RigType == Enum.HumanoidRigType.R15 then return h, r end
+		end
+
+		-- bikin karakter dari User ID (R15), disimpan biar play berikutnya langsung muncul
+		function Teman.ambilModel(userId)
+			while Teman.memuat[userId] do task.wait() end
+			if Teman.model[userId] then return Teman.model[userId] end
+			Teman.memuat[userId] = true
+			local ok, hasil = pcall(function()
+				local desc
+				if not pcall(function() desc = Players:GetHumanoidDescriptionFromUserId(userId) end) then
+					desc = Players:GetHumanoidDescriptionFromUserIdAsync(userId)
+				end
+				local m
+				if not pcall(function() m = Players:CreateHumanoidModelFromDescription(desc, Enum.HumanoidRigType.R15) end) then
+					m = Players:CreateHumanoidModelFromDescriptionAsync(desc, Enum.HumanoidRigType.R15)
+				end
+				return m
+			end)
+			Teman.memuat[userId] = nil
+			if ok and hasil then
+				Teman.model[userId] = hasil
+				return hasil
+			end
+			warn("[Panel by #1] karakter " .. userId .. ":", hasil)
+		end
+
+		-- dipanggil sebelum joget mulai: pastikan semua karakter yang dibutuhkan sudah siap
+		function Teman.siapkan()
+			for i, p in ipairs(Teman.terpilih()) do
+				if i > Teman.MAKS then break end
+				if not Teman.bisaKlon(Teman.karakter(p.UserId)) then Teman.ambilModel(p.UserId) end
+			end
+		end
+
+		-- cari info akun dari User ID / link profil / username
+		function Teman.cariAkun(teks)
+			teks = string.match(teks, "^%s*(.-)%s*$")
+			if teks == "" then return nil, "Isi dulu User ID-nya" end
+			local id = tonumber(string.match(teks, "users/(%d+)") or string.match(teks, "^(%d+)$"))
+			if not id then
+				local nama = string.gsub(teks, "^@", "")
+				local ok, hasil = pcall(function() return Players:GetUserIdFromNameAsync(nama) end)
+				if not ok then return nil, "Username gak ketemu" end
+				id = hasil
+			end
+			if id == player.UserId then return nil, "Itu akun lu sendiri, udah ikut joget" end
+			if Teman.cari(id) then return nil, "Udah ada di daftar" end
+			local ok, info = pcall(function()
+				return game:GetService("UserService"):GetUserInfosByUserIdsAsync({ id })[1]
+			end)
+			if ok and info then
+				return { UserId = id, Name = info.Username, DisplayName = info.DisplayName,
+					HasVerifiedBadge = info.HasVerifiedBadge == true }
+			end
+			local ada, nama = pcall(function() return Players:GetNameFromUserIdAsync(id) end)
+			if not ada then return nil, "User ID gak ketemu" end
+			return { UserId = id, Name = nama, DisplayName = nama, HasVerifiedBadge = false }
 		end
 
 		-- sembunyikan temen asli, nilai lamanya dicatat biar bisa dibalikin
@@ -13307,16 +13411,16 @@ end
 
 		function Teman.pasang(s, root, humanoid, track)
 			local daftar = {}
-			for _, p in ipairs(Players:GetPlayers()) do
-				if Teman.pilih[p.UserId] and #daftar < Teman.MAKS then
-					local c = p.Character
-					local h = c and c:FindFirstChildOfClass("Humanoid")
-					local r = c and c:FindFirstChild("HumanoidRootPart")
-					if h and r and h.RigType == Enum.HumanoidRigType.R15 then
-						table.insert(daftar, { p = p, c = c, h = h, r = r })
-					else
-						notif(p.DisplayName .. " gak bisa diajak (R6 / kejauhan)")
-					end
+			for _, p in ipairs(Teman.terpilih()) do
+				if #daftar >= Teman.MAKS then break end
+				local c = Teman.karakter(p.UserId)
+				local h, r = Teman.bisaKlon(c)
+				local sumber = h and c or Teman.model[p.UserId] -- ada di server: kembarin, kalau gak: dari ID
+				if sumber and not h then h, r = Teman.bisaKlon(sumber) end
+				if sumber and h then
+					table.insert(daftar, { p = p, c = c, sumber = sumber, h = h, r = r })
+				else
+					notif(p.DisplayName .. " gagal dimuat")
 				end
 			end
 			local formasi = Teman.FORMASI[#daftar]
@@ -13327,10 +13431,10 @@ end
 			local kiri, kanan, belakang = 0, 0, 0
 			for i, t in ipairs(daftar) do
 				pcall(function()
-					local bolehDulu = t.c.Archivable
-					t.c.Archivable = true
-					local kembar = t.c:Clone()
-					t.c.Archivable = bolehDulu
+					local bolehDulu = t.sumber.Archivable
+					t.sumber.Archivable = true
+					local kembar = t.sumber:Clone()
+					t.sumber.Archivable = bolehDulu
 					local akar = kembar:FindFirstChild("HumanoidRootPart")
 					for _, d in ipairs(kembar:GetDescendants()) do
 						if d:IsA("LuaSourceContainer") or d:IsA("Sound") or d:IsA("Tool")
@@ -13359,14 +13463,17 @@ end
 					tk.Looped = true
 					s.teman[#s.teman].track = tk
 
-					for _, d in ipairs(t.c:GetDescendants()) do
-						if d:IsA("BasePart") or d:IsA("Decal") then
-							Teman.ubah(s, d, "Transparency", 1)
-						elseif d:IsA("BillboardGui") then
-							Teman.ubah(s, d, "Enabled", false)
+					if t.c then -- dia ada di server: karakter aslinya disembunyiin dulu
+						for _, d in ipairs(t.c:GetDescendants()) do
+							if d:IsA("BasePart") or d:IsA("Decal") then
+								Teman.ubah(s, d, "Transparency", 1)
+							elseif d:IsA("BillboardGui") then
+								Teman.ubah(s, d, "Enabled", false)
+							end
 						end
+						local ha = t.c:FindFirstChildOfClass("Humanoid")
+						if ha then Teman.ubah(s, ha, "DisplayDistanceType", Enum.HumanoidDisplayDistanceType.None) end
 					end
-					Teman.ubah(s, t.h, "DisplayDistanceType", Enum.HumanoidDisplayDistanceType.None)
 					kiri, kanan, belakang = math.min(kiri, x), math.max(kanan, x), math.max(belakang, z)
 				end)
 			end
@@ -13400,7 +13507,9 @@ end
 			-- matikan nametag bawaan map biar gak dobel / ngambang di tempat temen asli
 			local badan = {}
 			if Teman.tampilNama then table.insert(badan, char) end
-			for _, m in ipairs(s.teman) do table.insert(badan, m.asli) end
+			for _, m in ipairs(s.teman) do
+				if m.asli then table.insert(badan, m.asli) end
+			end
 			local wadah = { induk }
 			for _, c in ipairs(badan) do table.insert(wadah, c) end
 			for _, w in ipairs(wadah) do
@@ -13447,23 +13556,36 @@ end
 			s.teman, s.asli = {}, {}
 		end
 
-		function Teman.pasangUI(hal)
-			local buka = tombol(hal, 312, 240, 142, 32, "", KARTU, 11)
-			buka.TextSize = 11
+		function Teman.pasangUI(hal, y)
+			-- tombol lebar di halaman utama: jumlah + foto yang diajak
+			local buka = tombol(hal, 16, y, 438, 36, "", KARTU, 12)
+			tepi(buka, TEPI, 1)
+			tulisan(buka, "Temen & Nick", 14, 0, 100, 36, 12, TEKS, Enum.Font.GothamBlack)
+			local ket = tulisan(buka, "", 118, 0, 170, 36, 11, REDUP)
+			local foto = kotak(buka, 286, 4, 118, 28, nil, nil, 2)
+			tulisan(buka, "›", 414, 0, 14, 36, 18, REDUP, Enum.Font.GothamBlack, TENGAH)
+
 			local function segar()
-				local n = Teman.jumlah()
-				buka.Text = "Temen & nick: " .. (n == 0 and "solo" or ("ber-" .. (math.min(n, Teman.MAKS) + 1)))
+				local daftar = Teman.terpilih()
+				local n = math.min(#daftar, Teman.MAKS)
+				ket.Text = n == 0 and "Solo  •  tap buat ngajak" or ("Joget ber-" .. (n + 1))
+				for _, o in ipairs(foto:GetChildren()) do o:Destroy() end
+				for i = 1, n do
+					local bulatan = kotak(foto, 118 - (n - i + 1) * 32 + 4, 0, 28, 28, DALAM, 14, 2)
+					fotoAvatar(bulatan, daftar[i].UserId, 14)
+				end
 			end
 			segar()
+			sambung(Players.PlayerRemoving, function() task.defer(segar) end)
 
 			local lapis = buat("TextButton", { Size = UDim2.fromOffset(470, 294), Text = "", AutoButtonColor = false,
-				BackgroundColor3 = rgb(22, 19, 36), BorderSizePixel = 0, ZIndex = 10, Visible = false }, hal)
-			tulisan(lapis, "AJAK TEMEN (maks. 3)", 16, 10, 280, 18, 12, PUTIH, Enum.Font.GothamBlack)
-			tulisan(lapis, "Pencet nama = ajak joget. Pencet ✔ = kasih centang.", 16, 30, 290, 14, 10, REDUP)
-			local tNama = tombol(lapis, 312, 10, 142, 32, "", KARTU, 11)
+				BackgroundColor3 = DALAM, BorderSizePixel = 0, ZIndex = 10, Visible = false }, hal)
+			tulisan(lapis, "AJAK TEMEN", 16, 0, 90, 28, 12, PUTIH, Enum.Font.GothamBlack)
+			local hitung = tulisan(lapis, "", 108, 0, 80, 28, 11, REDUP, Enum.Font.GothamBold)
+			local tNama = tombol(lapis, 344, 0, 110, 28, "", KARTU, 9)
 			tNama.TextSize = 11
 			local function catNama()
-				tNama.Text = Teman.tampilNama and "Nick: tampil" or "Nick: disembunyiin"
+				tNama.Text = Teman.tampilNama and "Nick: tampil" or "Nick: sembunyi"
 				isiChrome(tNama, Teman.tampilNama, KARTU)
 				tNama.TextColor3 = Teman.tampilNama and HITAM or TEKS
 			end
@@ -13472,67 +13594,189 @@ end
 				Teman.tampilNama = not Teman.tampilNama
 				catNama()
 			end)
-			local gulir = buat("ScrollingFrame", { Position = UDim2.fromOffset(16, 52), Size = UDim2.fromOffset(438, 190),
-				BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 3, ZIndex = 2 }, lapis)
-			local selesai = tombol(lapis, 16, 252, 438, 32, "Selesai", KARTU, 11)
 
-			local function tombolCentang(y, p)
-				local b = tombol(gulir, 370, y, 54, 32, utf8.char(0xE000), KARTU, 10)
-				b.Font, b.TextSize = Enum.Font.BuilderSansBold, 18
+			local input = buat("TextBox", { Position = UDim2.fromOffset(16, 34), Size = UDim2.fromOffset(340, 32),
+				BackgroundColor3 = KARTU, BorderSizePixel = 0, Text = "", ClearTextOnFocus = false,
+				PlaceholderText = "User ID / link profil / username", PlaceholderColor3 = REDUP,
+				TextColor3 = TEKS, TextSize = 12, Font = Enum.Font.GothamMedium, ZIndex = 2,
+				TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd }, lapis)
+			bulat(input, 10)
+			tepi(input, TEPI, 1)
+			buat("UIPadding", { PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12) }, input)
+			local tambah = tombol(lapis, 364, 34, 90, 32, "+ Tambah", BLURPLE, 10)
+			tambah.TextSize, tambah.TextColor3 = 12, PUTIH
+
+			local BANTUAN = "Pencet nama = ikut joget (maks. " .. Teman.MAKS .. ")  •  ✔ = centang  •  ✕ = hapus"
+			local status = tulisan(lapis, BANTUAN, 16, 70, 438, 16, 10, REDUP)
+			local nomorStatus = 0
+			local function lapor(teks, lama)
+				nomorStatus = nomorStatus + 1
+				local nomor = nomorStatus
+				status.Text = teks
+				if lama then
+					task.delay(lama, function()
+						if nomor == nomorStatus then status.Text = BANTUAN end
+					end)
+				end
+			end
+
+			local gulir = buat("ScrollingFrame", { Position = UDim2.fromOffset(16, 90), Size = UDim2.fromOffset(438, 164),
+				BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 3, ZIndex = 2 }, lapis)
+			ikutTema(gulir, "ScrollBarImageColor3")
+			local selesai = tombol(lapis, 16, 260, 438, 30, "Selesai", KARTU, 10)
+			selesai.TextSize = 12
+
+			local isiDaftar
+
+			-- satu baris: foto, nama, centang biru, dan hapus (khusus yang dari ID)
+			local function baris(y2, p, ket2, kita, bisaHapus)
+				local b = tombol(gulir, 4, y2, bisaHapus and 350 or 388, 40, "", KARTU, 10)
+				local bulatan = kotak(b, 6, 5, 30, 30, DALAM, 15, 2)
+				fotoAvatar(bulatan, p.UserId, 15)
+				local nama = tulisan(b, p.DisplayName, 44, 4, 220, 18, 12, TEKS, Enum.Font.GothamBlack)
+				nama.TextTruncate = Enum.TextTruncate.AtEnd
+				local sub = tulisan(b, ket2, 44, 21, 220, 14, 10, REDUP)
+				sub.TextTruncate = Enum.TextTruncate.AtEnd
+				local tanda = tulisan(b, "", (bisaHapus and 350 or 388) - 62, 0, 50, 40, 10, HITAM,
+					Enum.Font.GothamBlack, TENGAH)
 				local function cat()
-					local ya = SETTING.badge and Teman.centang[p.UserId] == true
+					local ya = kita or Teman.pilih[p.UserId] == true
 					isiChrome(b, ya, KARTU)
-					b.TextTransparency = ya and 0 or 0.7
+					nama.TextColor3 = ya and HITAM or TEKS
+					sub.TextColor3 = ya and HITAM or REDUP
+					tanda.Text = ya and "IKUT" or ""
 				end
 				cat()
-				b.Activated:Connect(function()
+				if not kita then
+					b.Activated:Connect(function()
+						if Teman.pilih[p.UserId] then
+							Teman.pilih[p.UserId] = nil
+						elseif Teman.jumlah() < Teman.MAKS then
+							Teman.pilih[p.UserId] = true
+							if not Teman.bisaKlon(Teman.karakter(p.UserId)) then
+								task.spawn(Teman.ambilModel, p.UserId) -- disiapin duluan biar play-nya cepet
+							end
+						else
+							notif("Maksimal " .. Teman.MAKS .. " temen (jadi ber-" .. (Teman.MAKS + 1) .. ")")
+						end
+						cat()
+						isiDaftar()
+					end)
+				end
+
+				local c = tombol(gulir, bisaHapus and 358 or 396, y2, 36, 40, utf8.char(0xE000), KARTU, 10)
+				c.Font, c.TextSize = Enum.Font.BuilderSansBold, 18
+				local function catC()
+					local ya = SETTING.badge and Teman.centang[p.UserId] == true
+					isiChrome(c, ya, KARTU)
+					c.TextTransparency = ya and 0 or 0.7
+				end
+				catC()
+				c.Activated:Connect(function()
 					if not SETTING.badge then
 						notif("Nyalain dulu Centang biru di Settings → Profile badge")
 						return
 					end
 					Teman.centang[p.UserId] = not Teman.centang[p.UserId]
-					cat()
+					catC()
 				end)
+
+				if bisaHapus then
+					local x = tombol(gulir, 398, y2, 34, 40, "✕", MATI, 10)
+					x.TextSize = 13
+					x.Activated:Connect(function()
+						local _, i = Teman.cari(p.UserId)
+						if i then table.remove(Teman.tambahan, i) end
+						Teman.pilih[p.UserId] = nil
+						Teman.centang[p.UserId] = nil
+						if Teman.model[p.UserId] then
+							Teman.model[p.UserId]:Destroy()
+							Teman.model[p.UserId] = nil
+						end
+						Teman.simpan()
+						isiDaftar()
+					end)
+				end
 			end
 
-			local function isiDaftar()
+			isiDaftar = function()
 				for _, o in ipairs(gulir:GetChildren()) do o:Destroy() end
-				-- baris pertama: kita sendiri (selalu ikut joget)
-				local kita = tombol(gulir, 8, 2, 354, 32, player.DisplayName .. "  (lu)", KARTU, 10)
-				kita.TextSize = 11
-				tombolCentang(2, player)
-				local n = 1
+				local y2 = 2
+				local function judulBagian(teks)
+					tulisan(gulir, teks, 6, y2, 420, 16, 10, REDUP, Enum.Font.GothamBlack)
+					y2 = y2 + 20
+				end
+				local function tambahBaris(p, ket2, kita, bisaHapus)
+					baris(y2, p, ket2, kita, bisaHapus)
+					y2 = y2 + 46
+				end
+
+				tambahBaris(player, "@" .. player.Name .. "  •  lu", true)
+				if #Teman.tambahan > 0 then
+					judulBagian("DARI USER ID")
+					for _, t in ipairs(Teman.tambahan) do
+						local ada = Players:GetPlayerByUserId(t.UserId)
+						tambahBaris(t, "@" .. t.Name .. "  •  " .. (ada and "lagi di server ini" or ("ID " .. t.UserId)),
+							false, true)
+					end
+				end
+				judulBagian("DI SERVER INI")
+				local n = 0
 				for _, p in ipairs(Players:GetPlayers()) do
-					if p ~= player then
-						local baris = tombol(gulir, 8, n * 36 + 2, 354, 32, p.DisplayName .. "  (@" .. p.Name .. ")", KARTU, 10)
-						baris.TextSize = 11
-						local function cat()
-							local ya = Teman.pilih[p.UserId] == true
-							isiChrome(baris, ya, KARTU)
-							baris.TextColor3 = ya and HITAM or TEKS
-						end
-						cat()
-						baris.Activated:Connect(function()
-							if Teman.pilih[p.UserId] then
-								Teman.pilih[p.UserId] = nil
-							elseif Teman.jumlah() < Teman.MAKS then
-								Teman.pilih[p.UserId] = true
-							else
-								notif("Maksimal 3 temen (jadi ber-4)")
-							end
-							cat()
-							segar()
-						end)
-						tombolCentang(n * 36 + 2, p)
+					if p ~= player and not Teman.cari(p.UserId) then
+						tambahBaris(p, "@" .. p.Name)
 						n = n + 1
 					end
 				end
-				if n == 1 then tulisan(gulir, "Belum ada player lain di server ini.", 8, 44, 416, 18, 11, REDUP) end
-				gulir.CanvasSize = UDim2.fromOffset(0, n * 36 + 28)
+				if n == 0 then
+					tulisan(gulir, "Belum ada player lain. Tambah aja pakai User ID di atas.", 6, y2, 420, 18, 11, REDUP)
+					y2 = y2 + 22
+				end
+				gulir.CanvasSize = UDim2.fromOffset(0, y2 + 4)
+				hitung.Text = math.min(Teman.jumlah(), Teman.MAKS) .. " / " .. Teman.MAKS .. " diajak"
+				segar()
 			end
+
+			local sibuk = false
+			local function tambahkan()
+				if sibuk then return end
+				sibuk = true
+				tambah.Text = "..."
+				lapor("Nyari akun...")
+				task.spawn(function()
+					local akun, salah = Teman.cariAkun(input.Text)
+					if not akun then
+						lapor(salah, 3)
+					else
+						table.insert(Teman.tambahan, akun)
+						Teman.simpan()
+						input.Text = ""
+						lapor("Muat karakter " .. akun.DisplayName .. "...")
+						isiDaftar()
+						local model = Teman.ambilModel(akun.UserId)
+						if model and Teman.cari(akun.UserId) then
+							if Teman.jumlah() < Teman.MAKS then
+								Teman.pilih[akun.UserId] = true
+								lapor(akun.DisplayName .. " siap, langsung diajak ✔", 3)
+							else
+								lapor(akun.DisplayName .. " ditambah (slot penuh, lepas satu dulu)", 3)
+							end
+						else
+							lapor("Karakter gagal dimuat, coba pencet namanya lagi", 3)
+						end
+						isiDaftar()
+					end
+					tambah.Text = "+ Tambah"
+					sibuk = false
+				end)
+			end
+			tambah.Activated:Connect(tambahkan)
+			input.FocusLost:Connect(function(enter)
+				if enter then tambahkan() end
+			end)
+
 			buka.Activated:Connect(function()
 				isiDaftar()
-				segar()
 				lapis.Visible = true
 			end)
 			selesai.Activated:Connect(function() lapis.Visible = false end)
@@ -13904,6 +14148,11 @@ end
 					task.wait(1.4)
 					if giliran ~= nomor then return end
 				end
+				pcall(Teman.siapkan) -- karakter temen dari User ID dimuat dulu
+				if giliran ~= nomor then
+					if lagu then lagu:Destroy() end
+					return
+				end
 				memuat = false
 				if not humanoid.Parent or humanoid.Health <= 0 then
 					if lagu then lagu:Destroy() end
@@ -13918,7 +14167,7 @@ end
 
 		---------------------------------------------- TAMPILAN
 		table.insert(FITUR, { kunci = "trending", judul = "Dance Trending", jenis = "TREND", ket = "Joget viral TikTok",
-			info = "Pencet trend-nya, lagu + dance + kamera jalan sendiri.", tanpaSaklar = true })
+			info = "Pencet ▶ buat mulai. Stop: ketuk layar → STOP, atau jalan. H = bar.", tanpaSaklar = true })
 		local f = FITUR[#FITUR]
 		local kartu = tombol(listFitur, 6, 2 + (#FITUR - 1) * 66, 220, 60, "", KARTU, 14)
 		local garis = tepi(kartu, TEPI, 2)
@@ -13937,13 +14186,13 @@ end
 		isi.trending = hal2
 		listFitur.CanvasSize = UDim2.fromOffset(0, #FITUR * 66)
 
-		local daftar = buat("ScrollingFrame", { Position = UDim2.fromOffset(0, 0), Size = UDim2.fromOffset(470, 124),
+		local daftar = buat("ScrollingFrame", { Position = UDim2.fromOffset(0, 0), Size = UDim2.fromOffset(470, 104),
 			BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 3,
-			ScrollingDirection = Enum.ScrollingDirection.Y, CanvasSize = UDim2.fromOffset(0, #DAFTAR_TREND * 124) }, hal2)
+			ScrollingDirection = Enum.ScrollingDirection.Y, CanvasSize = UDim2.fromOffset(0, #DAFTAR_TREND * 104) }, hal2)
 		ikutTema(daftar, "ScrollBarImageColor3")
 
 		for i, tr in ipairs(DAFTAR_TREND) do
-			local c = tombol(daftar, 16, 4 + (i - 1) * 124, 438, 116, "", rgb(22, 19, 36), 18)
+			local c = tombol(daftar, 16, 2 + (i - 1) * 104, 438, 100, "", rgb(22, 19, 36), 16)
 			local grad = c:FindFirstChildOfClass("UIGradient")
 			grad.Rotation = 20
 			grad.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, rgb(190, 255, 252)),
@@ -13954,27 +14203,27 @@ end
 			putar(gBingkai, 4)
 
 			-- cover ala TikTok (bayangan cyan & pink)
-			kotak(c, 11, 11, 88, 88, CYAN, 16, 2)
-			kotak(c, 19, 17, 88, 88, PINK, 16, 2)
-			local cover = kotak(c, 15, 14, 88, 88, rgb(32, 28, 50), 16, 3)
+			kotak(c, 11, 10, 76, 76, CYAN, 14, 2)
+			kotak(c, 17, 14, 76, 76, PINK, 14, 2)
+			local cover = kotak(c, 14, 12, 76, 76, rgb(32, 28, 50), 14, 3)
 			buat("ImageLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 3,
 				Image = "rbxthumb://type=Asset&id=" .. tr.emote .. "&w=150&h=150" }, cover)
 
-			local pil = kotak(c, 122, 9, 98, 18, PINK, 9, 2)
-			tulisan(pil, "TRENDING #" .. i, 0, 0, 98, 18, 9, PUTIH, Enum.Font.GothamBlack, TENGAH)
-			local j = tulisan(c, tr.judul, 122, 30, 240, 22, 17, PUTIH, Enum.Font.GothamBlack)
+			local pil = kotak(c, 108, 9, 92, 16, PINK, 8, 2)
+			tulisan(pil, "TRENDING #" .. i, 0, 0, 92, 16, 9, PUTIH, Enum.Font.GothamBlack, TENGAH)
+			local j = tulisan(c, tr.judul, 108, 29, 252, 20, 16, PUTIH, Enum.Font.GothamBlack)
 			j.TextTruncate = Enum.TextTruncate.AtEnd
-			tulisan(c, tr.artis, 122, 52, 240, 16, 11, rgb(190, 188, 215))
-			local status = tulisan(c, "", 122, 70, 240, 14, 10, CYAN, Enum.Font.GothamBold)
+			tulisan(c, tr.artis, 108, 50, 252, 14, 11, rgb(190, 188, 215))
+			local status = tulisan(c, "", 108, 66, 252, 14, 10, CYAN, Enum.Font.GothamBold)
 
 			local batang = {}
 			for n = 1, 30 do
-				local b = kotak(c, 122 + (n - 1) * 10, 106, 6, 6, CYAN:Lerp(PINK, (n - 1) / 29), 3, 2)
+				local b = kotak(c, 108 + (n - 1) * 10, 94, 6, 4, CYAN:Lerp(PINK, (n - 1) / 29), 2, 2)
 				b.AnchorPoint = Vector2.new(0, 1)
 				batang[n] = b
 			end
 
-			local play = tombol(c, 372, 26, 52, 52, "▶", PUTIH, 26)
+			local play = tombol(c, 370, 24, 52, 52, "▶", PUTIH, 26)
 			play.TextColor3 = HITAM
 			play.TextSize = 20
 
@@ -13990,7 +14239,7 @@ end
 		segarkanKartu = function()
 			for _, k in ipairs(kartuTrend) do
 				k.play.Text = (memuat or jalan) and "■" or "▶"
-				k.status.Text = memuat and "Memuat dance & lagu..." or "Orbit atas → turun halus → sinematik"
+				k.status.Text = memuat and "Memuat dance, lagu & temen..." or "Orbit atas → turun halus → sinematik"
 			end
 		end
 		segarkanKartu()
@@ -14002,18 +14251,25 @@ end
 			for _, k in ipairs(kartuTrend) do
 				for n, b in ipairs(k.batang) do
 					local v = math.abs(math.sin(waktuBatang * 5.9 + n * 0.55) * math.sin(waktuBatang * 2.3 + n * 1.3))
-					b.Size = UDim2.fromOffset(6, 3 + v * 14)
+					b.Size = UDim2.fromOffset(6, 3 + v * 9)
 				end
 			end
 		end)
 
+		-- kotak pengaturan: label di kiri, pilihan di kanan, tiap baris sejajar
+		local atur = kotak(hal2, 16, 108, 438, 140, KARTU, 14)
+		tepi(atur, TEPI, 1)
+		for i, nama in ipairs({ "Kamera", "Rasio", "Rekam", "Mulai" }) do
+			tulisan(atur, nama, 14, 8 + (i - 1) * 32, 60, 28, 11, REDUP, Enum.Font.GothamBold)
+		end
+
 		-- saklar kecil
 		local function saklarKecil(x, y, w, ambil, teks, ubah)
-			local b = tombol(hal2, x, y, w, 32, "", KARTU, 11)
+			local b = tombol(atur, x, y, w, 28, "", MATI, 9)
 			b.TextSize = 11
 			local function cat()
 				b.Text = teks()
-				isiChrome(b, ambil(), KARTU)
+				isiChrome(b, ambil(), MATI)
 				b.TextColor3 = ambil() and HITAM or TEKS
 			end
 			b.Activated:Connect(function()
@@ -14025,32 +14281,30 @@ end
 			table.insert(saatGantiTema, cat)
 		end
 
-		tulisan(hal2, "KAMERA SAAT JOGET", 16, 128, 280, 14, 10, REDUP, Enum.Font.GothamBlack)
+		-- area tombol: x 80 .. 430 (lebar 350)
 		for i, m in ipairs(MODE) do
-			saklarKecil(16 + (i - 1) * 96, 144, 90, function() return modeKamera == m[1] end,
+			saklarKecil(80 + (i - 1) * 119, 8, 112, function() return modeKamera == m[1] end,
 				function() return m[2] end, function() modeKamera = m[1] end)
 		end
-		tulisan(hal2, "RASIO", 312, 128, 140, 14, 10, REDUP, Enum.Font.GothamBlack)
 		for i, r in ipairs({ "9:16", "Full" }) do
-			saklarKecil(312 + (i - 1) * 74, 144, 68, function() return rasio == r end,
+			saklarKecil(80 + (i - 1) * 178, 40, 172, function() return rasio == r end,
 				function() return r end, function() rasio = r end)
 		end
 
-		tulisan(hal2, "PENGATURAN REKAM", 16, 184, 250, 14, 10, REDUP, Enum.Font.GothamBlack)
-		saklarKecil(16, 200, 142, function() return bersih end, function() return "Layar bersih" end,
+		saklarKecil(80, 72, 112, function() return bersih end, function() return "Layar bersih" end,
 			function() bersih = not bersih end)
-		saklarKecil(164, 200, 142, function() return mundur end, function() return "Hitung 3..2..1" end,
+		saklarKecil(199, 72, 112, function() return mundur end, function() return "Hitung 3..2..1" end,
 			function() mundur = not mundur end)
-		saklarKecil(312, 200, 142, function() return ulangi end, function() return "Loop" end,
+		saklarKecil(318, 72, 112, function() return ulangi end, function() return "Loop" end,
 			function() ulangi = not ulangi end)
 
-		saklarKecil(16, 240, 142, function() return false end,
-			function() return mulaiDiDrop and "Mulai: pas drop" or "Mulai: awal lagu" end,
+		saklarKecil(80, 104, 172, function() return false end,
+			function() return mulaiDiDrop and "Pas drop" or "Awal lagu" end,
 			function() mulaiDiDrop = not mulaiDiDrop end)
-		local kurang = tombol(hal2, 164, 240, 44, 32, "−0.1", KARTU, 11)
-		local nilai = tulisan(hal2, "0.0 dtk", 210, 240, 52, 32, 12, TEKS, Enum.Font.GothamBlack, TENGAH)
-		local tambah = tombol(hal2, 264, 240, 42, 32, "+0.1", KARTU, 11)
-		kurang.TextSize, tambah.TextSize = 12, 12
+		local kurang = tombol(atur, 258, 104, 46, 28, "−0.1", MATI, 9)
+		local nilai = tulisan(atur, "+0.0 dtk", 306, 104, 76, 28, 11, TEKS, Enum.Font.GothamBlack, TENGAH)
+		local tambah = tombol(atur, 384, 104, 46, 28, "+0.1", MATI, 9)
+		kurang.TextSize, tambah.TextSize = 11, 11
 		local function ubahGeser(d)
 			geser = math.floor((geser + d) * 10 + 0.5) / 10
 			nilai.Text = string.format("%+.1f dtk", geser)
@@ -14058,9 +14312,7 @@ end
 		kurang.Activated:Connect(function() ubahGeser(-0.1) end)
 		tambah.Activated:Connect(function() ubahGeser(0.1) end)
 
-		Teman.pasangUI(hal2)
-
-		tulisan(hal2, "Stop: ketuk layar → STOP (atau jalan / lompat). Tombol H = bar.", 16, 276, 438, 16, 10, REDUP)
+		Teman.pasangUI(hal2, 256)
 
 		---------------------------------------------- SAMBUNG KE PANEL
 		aktif.trending = false
