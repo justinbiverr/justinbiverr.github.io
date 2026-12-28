@@ -7039,19 +7039,265 @@ local function notif(isi)
 	end)
 end
 
+---------------------------------------------------------------- AURA (preview avatar & inspect)
+-- Teksturnya digambar sendiri (PNG halus). Executor tanpa writefile/getcustomasset pakai versi Frame.
+local Aura = (function()
+	local tekstur, siap = {}, false
+
+	-- PNG putih + alpha, alpha diambil dari fungsi(u, v) dengan u, v = 0..1
+	local function buatPNG(W, H, fungsi)
+		local baris = W * 2 + 1
+		local data = buffer.create(baris * H)
+		for j = 0, H - 1 do
+			for i = 0, W - 1 do
+				local a = math.clamp(fungsi((i + 0.5) / W, (j + 0.5) / H), 0, 1)
+				buffer.writeu8(data, j * baris + 1 + i * 2, 255)
+				buffer.writeu8(data, j * baris + 2 + i * 2, math.floor(a * 255 + 0.5))
+			end
+		end
+		local crcT = {}
+		for i = 0, 255 do
+			local c = i
+			for _ = 1, 8 do
+				c = c % 2 == 1 and bit32.bxor(0xEDB88320, bit32.rshift(c, 1)) or bit32.rshift(c, 1)
+			end
+			crcT[i] = c
+		end
+		local function be(n)
+			return string.char(bit32.extract(n, 24, 8), bit32.extract(n, 16, 8),
+				bit32.extract(n, 8, 8), bit32.extract(n, 0, 8))
+		end
+		local function chunk(jenis, isi)
+			local s, c = jenis .. isi, 0xFFFFFFFF
+			for i = 1, #s do
+				c = bit32.bxor(crcT[bit32.band(bit32.bxor(c, string.byte(s, i)), 255)], bit32.rshift(c, 8))
+			end
+			return be(#isi) .. s .. be(bit32.bxor(c, 0xFFFFFFFF))
+		end
+		local n, s1, s2 = buffer.len(data), 1, 0
+		for i = 0, n - 1 do
+			s1 = (s1 + buffer.readu8(data, i)) % 65521
+			s2 = (s2 + s1) % 65521
+		end
+		local z = { "\120\1" }
+		for i = 0, n - 1, 65535 do
+			local len = math.min(65535, n - i)
+			local inv = 65535 - len
+			table.insert(z, string.char(i + len >= n and 1 or 0, len % 256, len // 256, inv % 256, inv // 256))
+			table.insert(z, buffer.readstring(data, i, len))
+		end
+		table.insert(z, be(s2 * 65536 + s1))
+		return "\137PNG\r\n\26\n" .. chunk("IHDR", be(W) .. be(H) .. "\8\4\0\0\0")
+			.. chunk("IDAT", table.concat(z)) .. chunk("IEND", "")
+	end
+
+	local function lidah(fase) -- satu jilatan energi: gemuk di bawah, meliuk & lancip di atas
+		return function(u, y)
+			local v = 1 - y
+			local lebar = math.sin(math.pi * v ^ 0.6) * (1 - v * 0.55)
+			if lebar <= 0 then return 0 end
+			local tengah = 0.5 + math.sin(v * 5.5 + fase) * 0.17 * v
+			local d = (u - tengah) / (lebar * 0.3)
+			local tepian = math.min(1, math.min(u, 1 - u) * 8)
+			return (math.exp(-d * d) * 0.85 + math.exp(-d * d * 7) * 0.4) * math.min(1, (1 - v) * 1.5) * tepian
+		end
+	end
+	local BENTUK = {
+		cahaya = { 96, 96, function(u, v)
+			local x, y = u * 2 - 1, v * 2 - 1
+			return math.max(0, 1 - x * x - y * y) ^ 2
+		end },
+		cincin = { 192, 192, function(u, v)
+			local x, y = u * 2 - 1, v * 2 - 1
+			local d = math.sqrt(x * x + y * y)
+			local a, b = (d - 0.82) / 0.035, (d - 0.82) / 0.13
+			return (math.exp(-a * a) + math.exp(-b * b) * 0.45) * math.clamp((1 - d) * 12, 0, 1)
+		end },
+		lidahA = { 64, 160, lidah(0) },
+		lidahB = { 64, 160, lidah(3.3) },
+	}
+
+	task.spawn(function()
+		local ambil = getcustomasset or getsynasset
+		if ambil and writefile and buffer then
+			local ok, pesan = pcall(function()
+				for nama, b in pairs(BENTUK) do
+					local file = "BY1_aura_" .. nama .. ".png"
+					writefile(file, buatPNG(b[1], b[2], b[3]))
+					tekstur[nama] = ambil(file)
+					task.wait()
+				end
+			end)
+			if not ok then
+				table.clear(tekstur)
+				warn("[Panel by #1] tekstur aura:", pesan)
+			end
+		end
+		siap = true
+	end)
+
+	-- satu lembar gambar aura
+	local function lembar(induk, jenis)
+		local o
+		if tekstur[jenis] then
+			o = Instance.new("ImageLabel")
+			o.Image = tekstur[jenis]
+			o.BackgroundTransparency = 1
+		else
+			o = Instance.new("Frame")
+			local sudutBulat = Instance.new("UICorner")
+			sudutBulat.CornerRadius = UDim.new(1, 0)
+			sudutBulat.Parent = o
+		end
+		o.BorderSizePixel = 0
+		o.AnchorPoint = Vector2.new(0.5, 0.5)
+		o.Visible = false
+		local s = { o = o, gambar = tekstur[jenis] ~= nil }
+		if not s.gambar then
+			if jenis == "cincin" then
+				o.BackgroundTransparency = 1
+				s.garis = Instance.new("UIStroke")
+				s.garis.Thickness = 2
+				s.garis.Parent = o
+			elseif jenis ~= "cahaya" then -- lidah: memudar ke atas
+				local g = Instance.new("UIGradient")
+				g.Rotation = 90
+				g.Transparency = NumberSequence.new(1, 0)
+				g.Parent = o
+			end
+		end
+		o.Parent = induk
+		return s
+	end
+
+	local function atur(s, x, y, w, h, warna, alpha, z)
+		local o = s.o
+		o.Visible = alpha > 0.01
+		if not o.Visible then return end
+		o.Position = UDim2.fromOffset(x, y)
+		o.Size = UDim2.fromOffset(w, h)
+		o.ZIndex = z
+		if s.gambar then
+			o.ImageColor3, o.ImageTransparency = warna, 1 - alpha
+		elseif s.garis then
+			s.garis.Color, s.garis.Transparency = warna, 1 - alpha
+		else -- tanpa gambar: dibuat lebih tipis biar tidak jadi blok padat
+			o.BackgroundColor3, o.BackgroundTransparency = warna, 1 - alpha * 0.3
+		end
+	end
+
+	local function sapuan(s) -- kilatan yang keliling di cincin
+		local g = Instance.new("UIGradient")
+		g.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0),
+			NumberSequenceKeypoint.new(0.5, 0.8), NumberSequenceKeypoint.new(1, 0) })
+		g.Parent = s.garis or s.o
+		return g
+	end
+
+	local modul = {}
+
+	-- induk = wadah, zB = lapisan belakang karakter, zD = lapisan depan karakter
+	function modul.buat(induk, zB, zD)
+		local S -- disusun setelah teksturnya siap
+		local function susun()
+			S = { api = {}, lidah = {}, percik = {}, riak = {} }
+			S.kolom = lembar(induk, "cahaya")
+			S.lantai = lembar(induk, "cahaya")
+			S.inti = lembar(induk, "cahaya")
+			for i = 1, 2 do S.riak[i] = lembar(induk, "cincin") end
+			for i = 1, 9 do S.api[i] = lembar(induk, i % 2 == 0 and "lidahA" or "lidahB") end
+			S.cincin = lembar(induk, "cincin")
+			S.cincin2 = lembar(induk, "cincin")
+			S.sapu, S.sapu2 = sapuan(S.cincin), sapuan(S.cincin2)
+			for i = 1, 18 do S.lidah[i] = lembar(induk, i % 2 == 0 and "lidahB" or "lidahA") end
+			for i = 1, 22 do S.percik[i] = lembar(induk, "cahaya") end
+			S.pindai = lembar(induk, "cincin")
+			S.pindaiCahaya = lembar(induk, "cahaya")
+		end
+
+		local aura = {}
+
+		-- (cx, cy) = titik kaki, rx/ry = jari-jari lantai, tinggi = tinggi karakter (pixel)
+		function aura.gambar(cx, cy, rx, ry, tinggi, warna)
+			if not siap then return end
+			if not S then susun() end
+			local t = os.clock()
+			local terang = warna:Lerp(Color3.new(1, 1, 1), 0.6)
+			local denyut = 0.5 + 0.5 * math.sin(t * 2.6)
+
+			atur(S.kolom, cx, cy - tinggi * 0.48, rx * (2.5 + denyut * 0.15), tinggi * 1.45, warna, 0.34 + denyut * 0.08, zB)
+			atur(S.lantai, cx, cy, rx * 2.8, ry * 3.2, warna, 0.6 + denyut * 0.15, zB)
+			atur(S.inti, cx, cy, rx * 1.5, ry * 1.7, terang, 0.45 + denyut * 0.15, zB)
+
+			for i, s in ipairs(S.riak) do -- gelombang yang melebar di lantai
+				local p = (t * 0.55 + i * 0.5) % 1
+				local besar = 0.6 + p * 0.95
+				atur(s, cx, cy, rx * 2.4 * besar, ry * 2.4 * besar, warna, (1 - p) * math.min(1, p * 5) * 0.6, zB)
+			end
+
+			for i, s in ipairs(S.api) do -- kobaran besar di belakang badan
+				local k = (i - 5) / 4 -- -1 .. 1
+				local goyang = math.sin(t * (2.2 + i % 3 * 0.6) + i * 1.7)
+				local h = tinggi * (1.25 - math.abs(k) * 0.4) * (0.9 + 0.14 * math.sin(t * 3.4 + i * 2.3))
+				local x = cx + k * rx * 0.9 + goyang * rx * 0.07
+				local y = cy + ry * 0.25 * (1 - k * k)
+				atur(s, x, y - h / 2, rx * 1.05, h, warna, 0.62 + 0.18 * goyang, zB)
+			end
+
+			atur(S.cincin, cx, cy, rx * 2.45, ry * 2.45, terang, 0.95, zB)
+			atur(S.cincin2, cx, cy, rx * 1.75, ry * 1.75, warna, 0.8, zB)
+			S.sapu.Rotation = (t * 140) % 360
+			S.sapu2.Rotation = (-t * 200) % 360
+
+			for i, s in ipairs(S.lidah) do -- jilatan kecil yang naik keliling kaki
+				local acak = (i * 0.618) % 1
+				local p = (t * (0.7 + acak * 0.55) + acak * 3) % 1
+				local a = i / #S.lidah * math.pi * 2 + t * 0.55
+				local depan = math.sin(a) > 0
+				local muncul = math.sin(p * math.pi)
+				local h = tinggi * (0.16 + 0.2 * acak) * (0.55 + 0.45 * muncul)
+				local x = cx + math.cos(a) * rx * (1 - p * 0.18)
+				local y = cy + math.sin(a) * ry - p * tinggi * 0.2
+				atur(s, x, y - h / 2, rx * (0.34 - p * 0.12), h, i % 3 == 0 and terang or warna,
+					muncul * (depan and 0.62 or 0.85), depan and zD or zB)
+			end
+
+			for i, s in ipairs(S.percik) do -- percikan energi berputar ke atas
+				local acak = (i * 0.754877) % 1
+				local p = (t * (0.28 + acak * 0.3) + acak * 5) % 1
+				local a = i * 2.4 + t * (0.8 + acak) + p * 3
+				local depan = math.sin(a) > 0
+				local jari = rx * (1.08 - p * 0.45)
+				local besar = math.max(2.5, rx * (0.045 + 0.04 * acak))
+				atur(s, cx + math.cos(a) * jari, cy + math.sin(a) * ry * 0.8 - p * tinggi * 1.02,
+					besar, besar * (2.6 + acak * 2), terang, math.sin(p * math.pi) * (depan and 1 or 0.7), depan and zD or zB)
+			end
+		end
+
+		-- cincin pindai; panggil tanpa argumen buat menyembunyikan
+		function aura.pindai(x, y, rx, ry, warna)
+			if not S then return end
+			if not x then
+				S.pindai.o.Visible, S.pindaiCahaya.o.Visible = false, false
+				return
+			end
+			local terang = warna:Lerp(Color3.new(1, 1, 1), 0.6)
+			atur(S.pindai, x, y, rx * 2.45, ry * 2.45, terang, 0.95, zD)
+			atur(S.pindaiCahaya, x, y, rx * 2.3, ry * 2.6, warna, 0.45, zD)
+		end
+
+		return aura
+	end
+
+	return modul
+end)()
+
 ---------------------------------------------------------------- TAB 1: PREVIEW AVATAR
 local panggung = kotak(halaman[1], 16, 0, 240, 292, DALAM, 18)
 panggung.ClipsDescendants = true
 panggung.BackgroundColor3 = PUTIH
 buat("UIGradient", { Rotation = 90, Color = ColorSequence.new(KARTU, DALAM) }, panggung)
 tepi(panggung, TEPI, 1)
-
-local titikCincin = {}
-for i = 1, 20 do
-	titikCincin[i] = kotak(panggung, 0, 0, 5, 5, PUTIH, 3)
-	titikCincin[i].AnchorPoint = Vector2.new(0.5, 0.5)
-	ikutTema(titikCincin[i], "BackgroundColor3")
-end
 
 for i, x in ipairs({ 20, 46, 70, 98, 122, 150, 176, 204, 220 }) do
 	local e = kotak(panggung, x, 270, 4, 4, PUTIH, 2)
@@ -7221,6 +7467,9 @@ do
 	end
 
 end
+
+-- aura di kaki karakter mini (disimpan di tabel Aura biar tidak nambah local)
+Aura.mini = Aura.buat(panggung, 1, 3)
 
 -- titik warna api (nempel di sisi kanan preview)
 local wadahWarna = kotak(panggung, 198, 12, 34, 202, nil, nil, 3)
@@ -10609,38 +10858,32 @@ end
 			local fokusTuju, jarakTuju = Vector3.zero, 14
 			local mulaiPindai, terakhirSeret = 0, 0
 
-			local function bola(ukuran)
-				local p = Instance.new("Part")
-				p.Shape = Enum.PartType.Ball
-				p.Size = Vector3.one * ukuran
-				p.Material = Enum.Material.Neon
-				p.Anchored, p.CanCollide = true, false
-				p.Parent = dunia
-				return p
-			end
 			local lantai = Instance.new("Part")
 			lantai.Shape = Enum.PartType.Cylinder
 			lantai.Anchored = true
 			lantai.Size = Vector3.new(0.15, 4.4, 4.4)
 			lantai.Parent = dunia
-			local cincinLuar, cincinDalam, cincinPindai = {}, {}, {}
-			for i = 1, 36 do cincinLuar[i] = bola(0.13) end
-			for i = 1, 14 do cincinDalam[i] = bola(0.09) end
-			for i = 1, 36 do cincinPindai[i] = bola(0.09) end
+			local auraInspect = Aura.buat(pentas, 1, 3) -- 1 = di belakang model, 3 = di depan
 
 			local function warnaiHolo()
 				lantai.Color = TEMA.tepi
-				lantai.Transparency = 0.35
-				for _, daftarBola in ipairs({ cincinLuar, cincinDalam, cincinPindai }) do
-					for _, b in ipairs(daftarBola) do b.Color = TEMA.aksen end
-				end
+				lantai.Transparency = 1 -- lantainya digantikan aura
 			end
 
-			local function susunCincin(daftarBola, radius, y, geser)
-				for i, b in ipairs(daftarBola) do
-					local a = geser + i / #daftarBola * math.pi * 2
-					b.CFrame = CFrame.new(math.cos(a) * radius, y, math.sin(a) * radius)
-				end
+			-- titik 3D -> pixel di panggung (304 x 372), ikut kamera
+			local function keLayar(titik)
+				local r = kamera.CFrame:PointToObjectSpace(titik)
+				local jauh = math.max(-r.Z, 0.5)
+				local fokus = 186 / math.tan(math.rad(kamera.FieldOfView) / 2)
+				return 152 + r.X / jauh * fokus, 186 - r.Y / jauh * fokus, fokus / jauh
+			end
+
+			-- lingkaran lantai di ketinggian y: pusat + jari-jari di layar
+			local function lingkar(y, radius)
+				local x, py, skala = keLayar(Vector3.new(0, y, 0))
+				local rx = radius * skala
+				local miringnya = math.abs(math.sin(miring))
+				return x, py, rx, math.max(rx * miringnya, rx * 0.14)
 			end
 
 			local function akarBadan(m)
@@ -11316,13 +11559,10 @@ end
 					x.obj.Transparency = tembus
 				end
 
-				susunCincin(cincinLuar, 2.5, bawah, sekarang * 0.5)
-				susunCincin(cincinDalam, 1.85, bawah + 0.1, -sekarang * 0.9)
 				local ulangi = (sekarang - mulaiPindai) % 6
 				-- pindai ulang cuma di tampilan penuh, biar ringnya gak lewat depan kamera pas di-zoom
 				local penuh = fokusMode == "full" and not pilihanItem and zoom >= 0.9
 				local naik = t < 1 and t or (penuh and ulangi > 4.8 and (ulangi - 4.8) / 1.2) or nil
-				susunCincin(cincinPindai, naik and 2.2 or 0, naik and (bawah + tinggi * naik) or -500, sekarang)
 				lantai.CFrame = CFrame.new(0, bawah - 0.12, 0) * CFrame.Angles(0, 0, math.pi / 2)
 
 				if putarOtomatis and not seret and sekarang - terakhirSeret > 2.5 then
@@ -11333,6 +11573,17 @@ end
 				jarakKini = jarakKini + (jarakTuju * zoom - jarakKini) * halusin
 				local arah = (CFrame.Angles(0, sudut, 0) * CFrame.Angles(miring, 0, 0)).LookVector
 				kamera.CFrame = CFrame.lookAt(fokusKini + arah * jarakKini, fokusKini)
+
+				-- aura digambar setelah kamera pindah biar nempel pas di kaki
+				local x, y, rx, ry = lingkar(bawah, 2)
+				local _, atas = keLayar(Vector3.new(0, bawah + tinggi, 0))
+				auraInspect.gambar(x, y, rx, ry, math.max(y - atas, rx), TEMA.aksen)
+				if naik then
+					local px, py, prx, pry = lingkar(bawah + tinggi * naik, 2)
+					auraInspect.pindai(px, py, prx, pry, TEMA.aksen)
+				else
+					auraInspect.pindai()
+				end
 			end)
 
 			sambung(Players.PlayerRemoving, function(p)
@@ -16105,15 +16356,11 @@ end
 kecilkan.Activated:Connect(function() tampil(false) end)
 buka.Activated:Connect(function() tampil(true) end)
 
--- animasi karakter mini + cincin titik di bawahnya
+-- animasi karakter mini + aura
 sambung(RunService.RenderStepped, function(dt)
 	if not panel.Visible or tabAktif ~= 1 then return end
 	gerakMini(dt)
-	local geser = os.clock() * 0.7
-	for i, t in ipairs(titikCincin) do
-		local a = geser + i / #titikCincin * math.pi * 2
-		t.Position = UDim2.fromOffset(120 + math.cos(a) * 80, 228 + math.sin(a) * 20)
-	end
+	Aura.mini.gambar(120, 228, 66, 17, 180, TEMA.aksen)
 end)
 
 ---------------------------------------------------------------- WARNA & TOMBOL
