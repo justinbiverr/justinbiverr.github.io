@@ -14,6 +14,7 @@
 --   header ................. -- header
 --   musik tab Creator ...... URL_MUSIK
 --   Xray, Superfly, Dash ... TAB UNIVERSAL
+--   daftar pemain & inspect  INSPECT KARAKTER  /  DAFTAR (tampilan)
 --   gaya semua tombol ...... local function tombol
 -- Kompatibel dengan semua executor: paste lalu Execute
 -- Execute ulang aman (panel lama otomatis dibuang). Tombol X = matikan total
@@ -10116,8 +10117,8 @@ end
 			info = "Badan kamu diam di tempat, kameranya yang jalan-jalan." },
 		{ kunci = "shader", judul = "Shader", jenis = "VISUAL", ket = "Efek cahaya & warna",
 			info = "Cuma di layar kamu. Cahaya asli game balik kalau dimatikan." },
-		{ kunci = "pemain", judul = "Info Pemain", jenis = "ALAT", ket = "TP, headsit, dll",
-			info = "Studs = jarak dari karakter kamu. Ping orang lain sering gak tersedia.", tanpaSaklar = true },
+		{ kunci = "pemain", judul = "Info Pemain", jenis = "ALAT", ket = "Inspect, TP, dll",
+			info = "Inspect = lihat karakter, ▼ = aksi", tanpaSaklar = true },
 		{ kunci = "rejoin", judul = "Auto Rejoin", jenis = "ALAT", ket = "Masuk lagi otomatis",
 			info = "Kalau koneksi putus, dicoba terus sampai masuk lagi." },
 		{ kunci = "autoexec", judul = "Auto Execute", jenis = "ALAT", ket = "Jalan abis teleport",
@@ -10271,17 +10272,7 @@ end
 	end
 	local susunPemain, stopAksi
 	do
-		local cari = buat("TextBox", { Position = UDim2.fromOffset(16, 0), Size = UDim2.fromOffset(438, 32),
-			BackgroundColor3 = KARTU, BorderSizePixel = 0, Text = "", PlaceholderText = "Cari pemain...",
-			PlaceholderColor3 = REDUP, TextColor3 = TEKS, TextSize = 13, Font = Enum.Font.GothamMedium,
-			ClearTextOnFocus = false }, isi.pemain)
-		bulat(cari, 10)
-		local listPemain = buat("ScrollingFrame", { Position = UDim2.fromOffset(16, 40), Size = UDim2.fromOffset(438, 242),
-			BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 4,
-			ScrollingDirection = Enum.ScrollingDirection.Y, CanvasSize = UDim2.fromOffset(0, 0) }, isi.pemain)
-		ikutTema(listPemain, "ScrollBarImageColor3")
-		local kosong = tulisan(isi.pemain, "Pemain gak ketemu.", 16, 90, 438, 20, 12, REDUP, nil, TENGAH)
-		local baris = {}
+		local Jalur = game:GetService("PathfindingService")
 
 		local function badanPemain(p)
 			local rig = karakterUntuk(p)
@@ -10295,9 +10286,18 @@ end
 			return root and root.Position
 		end
 
+		local function jarakKe(p)
+			if p == player then return 0 end
+			local a, b = posisiBadan(player), posisiBadan(p)
+			return a and b and (b - a).Magnitude
+		end
+
+		---------------------------------------------------------------- AKSI (TP, walk to, headsit)
 		local diikuti, ditumpangi = nil, nil -- target walk to / headsit
 		local dibuatTembus = {} -- part badan sendiri yang tabrakannya dimatikan selama headsit
 		local jedaJalan, posisiLama = 0, nil
+		local rute, titikKe, jedaRute, lagiHitung = nil, 2, 1, false
+		local asalTp, tujuanTp = nil, nil -- posisi sebelum TP, biar bisa balik
 
 		local function badanSendiri()
 			local char = player.Character
@@ -10308,7 +10308,7 @@ end
 
 		local function stopJalan()
 			if not diikuti then return end
-			diikuti = nil
+			diikuti, rute = nil, nil
 			local _, humanoid, root = badanSendiri()
 			if humanoid then humanoid:MoveTo(root.Position) end
 		end
@@ -10343,32 +10343,52 @@ end
 			return char, humanoid, root
 		end
 
-		-- pindah ke belakang pemain yang dipilih (3 studs)
+		local function belumKelihatan(p)
+			notif("Karakter " .. p.DisplayName .. " belum kelihatan")
+		end
+
+		-- pindah ke belakang pemain yang dipilih (3 studs), selalu berdiri tegak
 		local function tpKe(p)
 			local tujuan = badanPemain(p)
-			if not tujuan then notif("Karakter " .. p.DisplayName .. " belum kelihatan") return end
+			if not tujuan then belumKelihatan(p) return end
 			stopAksi()
 			local char, humanoid, saya = siapGerak()
 			if not char then return end
 			stopNonton() -- kamera balik ke badan sendiri
 			humanoid.Sit = false
-			saya.CFrame = tujuan.CFrame * CFrame.new(0, 0, 3)
+			asalTp, tujuanTp = saya.CFrame, p.DisplayName
+			local _, arah = tujuan.CFrame:ToOrientation()
+			local tegak = CFrame.new(tujuan.Position) * CFrame.Angles(0, arah, 0)
+			saya.CFrame = tegak * CFrame.new(0, 0, 3)
 			saya.AssemblyLinearVelocity = Vector3.zero
 			catUniversal()
 			notif("TP ke " .. p.DisplayName)
+		end
+
+		local function balikTp()
+			if not asalTp then return end
+			stopAksi()
+			local char, humanoid, saya = siapGerak()
+			if not char then return end
+			humanoid.Sit = false
+			saya.CFrame = asalTp
+			saya.AssemblyLinearVelocity = Vector3.zero
+			asalTp = nil
+			notif("Balik ke posisi sebelum TP")
 		end
 
 		local function jalanKe(p)
 			local mulai = diikuti ~= p
 			stopAksi()
 			if not mulai then return end -- klik lagi = berhenti
-			if not badanPemain(p) then notif("Karakter " .. p.DisplayName .. " belum kelihatan") return end
+			if not badanPemain(p) then belumKelihatan(p) return end
 			local char, humanoid = siapGerak()
 			if not char then return end
 			stopNonton()
 			catUniversal()
 			humanoid.Sit = false
 			diikuti, jedaJalan, posisiLama = p, 0.2, nil
+			rute, jedaRute = nil, 1
 			notif("Jalan ke " .. p.DisplayName)
 		end
 
@@ -10377,10 +10397,7 @@ end
 			stopAksi()
 			if not mulai then return end
 			local _, rig = badanPemain(p)
-			if not (rig and rig:FindFirstChild("Head")) then
-				notif("Karakter " .. p.DisplayName .. " belum kelihatan")
-				return
-			end
+			if not (rig and rig:FindFirstChild("Head")) then belumKelihatan(p) return end
 			if not siapGerak() then return end
 			stopNonton()
 			catUniversal()
@@ -10388,25 +10405,64 @@ end
 			notif("Headsit di " .. p.DisplayName .. " (loncat buat turun)")
 		end
 
+		local function spectate(p)
+			if ditonton == p then stopNonton() else tonton(p) end
+			catUniversal()
+		end
+
+		-- cari rute muterin tembok; kalau gak ketemu, jalan lurus aja
+		local function hitungRute(dari, ke)
+			if lagiHitung then return end
+			lagiHitung = true
+			local sasaran = diikuti
+			task.spawn(function()
+				local ok, hasil = pcall(function()
+					local path = Jalur:CreatePath({ AgentCanJump = true })
+					path:ComputeAsync(dari, ke)
+					return path.Status == Enum.PathStatus.Success and path:GetWaypoints() or nil
+				end)
+				lagiHitung = false
+				if diikuti == sasaran then rute, titikKe = ok and hasil or nil, 2 end
+			end)
+		end
+
 		sambung(RunService.Heartbeat, function(dt)
 			if not diikuti then return end
 			jedaJalan = jedaJalan + dt
-			if jedaJalan < 0.2 then return end
+			jedaRute = jedaRute + dt
+			if jedaJalan < 0.1 then return end
 			jedaJalan = 0
 			local char, humanoid, root = badanSendiri()
 			if not char or aktif.fly or aktif.balon or aktif.freecam then stopJalan() return end
 			local tujuan = badanPemain(diikuti)
 			if not tujuan then return end -- lagi respawn: tunggu
 			local beda = tujuan.Position - root.Position
-			if Vector3.new(beda.X, 0, beda.Z).Magnitude < 5 and math.abs(beda.Y) < 6 then
+			local datar = Vector3.new(beda.X, 0, beda.Z).Magnitude
+			if datar < 5 and math.abs(beda.Y) < 6 then
 				notif("Sampai di " .. diikuti.DisplayName)
 				stopJalan()
 				return
 			end
-			-- mentok: coba loncat
-			if posisiLama and (root.Position - posisiLama).Magnitude < 0.5 then humanoid.Jump = true end
-			posisiLama = root.Position
-			humanoid:MoveTo(tujuan.Position)
+			if jedaRute >= 1 then
+				jedaRute = 0
+				-- mentok: coba loncat
+				if posisiLama and (root.Position - posisiLama).Magnitude < 1.5 then humanoid.Jump = true end
+				posisiLama = root.Position
+				hitungRute(root.Position, tujuan.Position)
+			end
+			local titik = rute and rute[titikKe]
+			while titik do
+				local d = titik.Position - root.Position
+				if Vector3.new(d.X, 0, d.Z).Magnitude > 3 then break end
+				titikKe = titikKe + 1
+				titik = rute[titikKe]
+			end
+			if titik then
+				if titik.Action == Enum.PathWaypointAction.Jump then humanoid.Jump = true end
+				humanoid:MoveTo(titik.Position)
+			else
+				humanoid:MoveTo(tujuan.Position)
+			end
 		end)
 
 		sambung(RunService.Stepped, function() -- jalan sebelum fisika, jadi posisinya nempel terus
@@ -10442,130 +10498,1110 @@ end
 			if p == ditumpangi then stopHeadsit() end
 		end)
 
-		local function segarkanTombol()
-			for _, b in ipairs(baris) do
-				if b.nonton then
-					for _, t in ipairs({ { b.nonton, "Spectate", ditonton }, { b.jalan, "Walk to", diikuti },
-						{ b.tumpang, "Headsit", ditumpangi } }) do
-						local lagi = t[3] == b.p
+		---------------------------------------------------------------- INSPECT KARAKTER
+		local temanCache = {} -- [UserId] = true / false
+		local function cekTeman(p)
+			if p == player or temanCache[p.UserId] ~= nil then return end
+			temanCache[p.UserId] = false
+			task.spawn(function()
+				local ok, hasil = pcall(function() return player:IsFriendsWith(p.UserId) end)
+				if ok then temanCache[p.UserId] = hasil end
+			end)
+		end
+
+		local bukaInspect = (function()
+			local Toko = game:GetService("MarketplaceService")
+			local HIJAU = rgb(70, 214, 130)
+
+			local incaran = nil -- pemain yang lagi di-inspect
+			local infoAset = {} -- [id] = hasil GetProductInfo (yang gagal dicoba lagi lain kali)
+			local muatan = 0 -- nomor giliran, biar hasil lama gak nimpa yang baru
+
+			-- TextButton biar klik gak tembus ke panel di belakangnya
+			local layar = buat("TextButton", { Name = "Inspect", Size = UDim2.fromScale(1, 1), Text = "",
+				AutoButtonColor = false, BackgroundColor3 = PUTIH, BorderSizePixel = 0, Visible = false, ZIndex = 30 }, panel)
+			bulat(layar, 18)
+			buat("UIGradient", { Rotation = 90, Color = ColorSequence.new(TEMA.atas, LATAR) }, layar)
+			local skalaLapis = buat("UIScale", {}, layar)
+
+			local function kecil(induk, x, y, w, h, teks, warna, ukuran)
+				local b = tombol(induk, x, y, w, h, teks, warna or KARTU, 9)
+				b.TextSize = ukuran or 11
+				return b
+			end
+
+			-------------------------------------------------- header
+			local kepalaLapis = buat("Frame", { Size = UDim2.new(1, 0, 0, 48), BackgroundTransparency = 1,
+				Active = true }, layar)
+			tulisan(kepalaLapis, "INSPECT", 18, 8, 130, 20, 17, TEKS, Enum.Font.Michroma)
+			ikutTema(tulisan(kepalaLapis, "KARAKTER  •  biverrstudio", 18, 29, 200, 12, 9, REDUP,
+				Enum.Font.GothamBold), "TextColor3")
+			local sebelum = kecil(kepalaLapis, 268, 9, 34, 30, "‹", KARTU, 20)
+			local nomorPemain = tulisan(kepalaLapis, "1 / 1", 306, 9, 128, 30, 12, TEKS, Enum.Font.GothamBlack, TENGAH)
+			local sesudah = kecil(kepalaLapis, 438, 9, 34, 30, "›", KARTU, 20)
+			local tutupTombol = kecil(kepalaLapis, 690, 7, 36, 34, "X", rgb(74, 32, 48), 14)
+
+			local geserInput, geserAwal, geserPos
+			kepalaLapis.InputBegan:Connect(function(i)
+				if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+					geserInput, geserAwal, geserPos = i, i.Position, panel.Position
+				end
+			end)
+
+			-------------------------------------------------- panggung 3D
+			local pentas = kotak(layar, 12, 52, 304, 372, PUTIH, 16)
+			pentas.ClipsDescendants = true
+			buat("UIGradient", { Rotation = 90, Color = ColorSequence.new(KARTU, DALAM) }, pentas)
+			tepi(pentas, TEPI, 1)
+
+			local vp = buat("ViewportFrame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
+				Ambient = rgb(190, 190, 200), LightColor = PUTIH, LightDirection = Vector3.new(-1, -2, -1), ZIndex = 2 }, pentas)
+			local dunia = buat("WorldModel", {}, vp)
+			local kamera = buat("Camera", { FieldOfView = 30 }, vp)
+			vp.CurrentCamera = kamera
+
+			local garisHolo = kotak(pentas, 0, 0, 304, 372, nil, nil, 3)
+			garisHolo.Visible = false
+			for y = 0, 370, 6 do
+				local g = kotak(garisHolo, 0, y, 304, 1, PUTIH)
+				g.BackgroundTransparency = 0.9
+				ikutTema(g, "BackgroundColor3")
+			end
+
+			local lapisSeret = buat("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
+				Text = "", AutoButtonColor = false, ZIndex = 4 }, pentas)
+
+			-- siku-siku HUD di 4 pojok
+			for _, s in ipairs({ { 8, 8, 1, 1 }, { 296, 8, -1, 1 }, { 8, 364, 1, -1 }, { 296, 364, -1, -1 } }) do
+				local a = kotak(pentas, s[3] > 0 and s[1] or s[1] - 18, s[4] > 0 and s[2] or s[2] - 2, 18, 2, PUTIH, 1, 5)
+				local b = kotak(pentas, s[3] > 0 and s[1] or s[1] - 2, s[4] > 0 and s[2] or s[2] - 18, 2, 18, PUTIH, 1, 5)
+				ikutTema(a, "BackgroundColor3")
+				ikutTema(b, "BackgroundColor3")
+			end
+
+			local tblLive = kecil(pentas, 18, 16, 72, 24, "● LIVE", DALAM, 10)
+			local tblMode = kecil(pentas, 190, 16, 96, 24, "Mode: Asli", DALAM, 10)
+			local tblDekat = kecil(pentas, 264, 130, 26, 26, "+", DALAM, 16)
+			local tblJauh = kecil(pentas, 264, 160, 26, 26, "−", DALAM, 16)
+			for _, b in ipairs({ tblLive, tblMode, tblDekat, tblJauh }) do b.ZIndex = 6 end
+			local labelFokus = tulisan(pentas, "", 12, 44, 280, 16, 10, REDUP, Enum.Font.GothamBold, TENGAH)
+			labelFokus.ZIndex = 5
+			local pindai = tulisan(pentas, "", 12, 176, 280, 20, 12, TEKS, Enum.Font.Michroma, TENGAH)
+			pindai.ZIndex = 5
+
+			local tblFokus = {}
+			for i, t in ipairs({ { "Full", "full" }, { "Kepala", "kepala" }, { "Badan", "badan" }, { "Kaki", "kaki" },
+				{ "Putar", "putar" } }) do
+				local b = kecil(pentas, 14 + (i - 1) * 56, 334, 52, 24, t[1], DALAM, 10)
+				b.ZIndex = 6
+				tblFokus[t[2]] = b
+			end
+
+			-------------------------------------------------- hologram & model
+			local model, charAsli, akarAsli, sidik = nil, nil, nil, nil
+			local pasanganPart = {} -- { klon, asli }
+			local tampilan = {} -- { obj, induk, asal }  (part + decal)
+			local bawah, tinggi = -3, 6
+			local fokusMode, pilihanItem = "full", nil
+			local live, modeKe, putarOtomatis = true, 1, true
+			local sudut, miring, zoom = 0.35, 0.08, 1
+			local fokusKini, jarakKini = Vector3.zero, 14
+			local fokusTuju, jarakTuju = Vector3.zero, 14
+			local mulaiPindai, terakhirSeret = 0, 0
+
+			local function bola(ukuran)
+				local p = Instance.new("Part")
+				p.Shape = Enum.PartType.Ball
+				p.Size = Vector3.one * ukuran
+				p.Material = Enum.Material.Neon
+				p.Anchored, p.CanCollide = true, false
+				p.Parent = dunia
+				return p
+			end
+			local lantai = Instance.new("Part")
+			lantai.Shape = Enum.PartType.Cylinder
+			lantai.Anchored = true
+			lantai.Size = Vector3.new(0.15, 4.4, 4.4)
+			lantai.Parent = dunia
+			local cincinLuar, cincinDalam, cincinPindai = {}, {}, {}
+			for i = 1, 36 do cincinLuar[i] = bola(0.13) end
+			for i = 1, 14 do cincinDalam[i] = bola(0.09) end
+			for i = 1, 36 do cincinPindai[i] = bola(0.09) end
+
+			local function warnaiHolo()
+				lantai.Color = TEMA.tepi
+				lantai.Transparency = 0.35
+				for _, daftarBola in ipairs({ cincinLuar, cincinDalam, cincinPindai }) do
+					for _, b in ipairs(daftarBola) do b.Color = TEMA.aksen end
+				end
+			end
+
+			local function susunCincin(daftarBola, radius, y, geser)
+				for i, b in ipairs(daftarBola) do
+					local a = geser + i / #daftarBola * math.pi * 2
+					b.CFrame = CFrame.new(math.cos(a) * radius, y, math.sin(a) * radius)
+				end
+			end
+
+			local function akarBadan(m)
+				return m:FindFirstChild("HumanoidRootPart") or m:FindFirstChild("UpperTorso") or m:FindFirstChild("Torso")
+			end
+
+			-- pasangkan part asli dengan kembarannya (urutan anak hasil Clone sama persis)
+			local function pasangkan(a, b)
+				local isiKlon, j = b:GetChildren(), 1
+				for _, anak in ipairs(a:GetChildren()) do
+					if anak.Archivable then
+						local kembar = isiKlon[j]
+						j = j + 1
+						if kembar then
+							if anak:IsA("BasePart") then table.insert(pasanganPart, { kembar, anak }) end
+							pasangkan(anak, kembar)
+						end
+					end
+				end
+			end
+
+			-- kotak pembungkus dari sekumpulan part yang kelihatan
+			local function batas(daftarPart)
+				local mn, mx
+				for _, p in ipairs(daftarPart) do
+					local cf, s = p.CFrame, p.Size / 2
+					local r, u, l = cf.RightVector, cf.UpVector, cf.LookVector
+					local h = Vector3.new(
+						math.abs(r.X) * s.X + math.abs(u.X) * s.Y + math.abs(l.X) * s.Z,
+						math.abs(r.Y) * s.X + math.abs(u.Y) * s.Y + math.abs(l.Y) * s.Z,
+						math.abs(r.Z) * s.X + math.abs(u.Z) * s.Y + math.abs(l.Z) * s.Z)
+					mn = mn and mn:Min(cf.Position - h) or (cf.Position - h)
+					mx = mx and mx:Max(cf.Position + h) or (cf.Position + h)
+				end
+				if mn then return (mn + mx) / 2, mx - mn end
+			end
+
+			local NAMA_BAGIAN = {
+				Head = { "Head" }, Face = { "Head" },
+				Torso = { "Torso", "UpperTorso", "LowerTorso" },
+				LeftArm = { "Left Arm", "LeftUpperArm", "LeftLowerArm", "LeftHand" },
+				RightArm = { "Right Arm", "RightUpperArm", "RightLowerArm", "RightHand" },
+				LeftLeg = { "Left Leg", "LeftUpperLeg", "LeftLowerLeg", "LeftFoot" },
+				RightLeg = { "Right Leg", "RightUpperLeg", "RightLowerLeg", "RightFoot" },
+			}
+			NAMA_BAGIAN.Shirt = { "Torso", "UpperTorso", "LowerTorso", "Left Arm", "LeftUpperArm", "LeftLowerArm",
+				"LeftHand", "Right Arm", "RightUpperArm", "RightLowerArm", "RightHand" }
+			NAMA_BAGIAN.Pants = { "LowerTorso", "Left Leg", "LeftUpperLeg", "LeftLowerLeg", "LeftFoot",
+				"Right Leg", "RightUpperLeg", "RightLowerLeg", "RightFoot" }
+			NAMA_BAGIAN.GraphicTShirt = NAMA_BAGIAN.Torso
+
+			-- part model yang termasuk item terpilih
+			local function partItem(item)
+				local hasil = {}
+				if not (model and item) then return hasil end
+				if item.tipe then
+					for _, v in ipairs(model:GetChildren()) do
+						if v:IsA("Accessory") and v.AccessoryType == item.tipe then
+							for _, d in ipairs(v:GetDescendants()) do
+								if d:IsA("BasePart") then hasil[d] = true end
+							end
+						end
+					end
+				elseif NAMA_BAGIAN[item.kunci] then
+					for _, nama in ipairs(NAMA_BAGIAN[item.kunci]) do
+						local p = model:FindFirstChild(nama)
+						if p then hasil[p] = true end
+					end
+				end
+				return hasil
+			end
+
+			-- kamera diarahkan sesuai tombol fokus / item yang dipilih
+			local function hitungFokus()
+				if not model then return end
+				local semuaPart = {}
+				for _, t in ipairs(tampilan) do
+					if t.obj:IsA("BasePart") and t.asal < 1 then table.insert(semuaPart, t.obj) end
+				end
+				local tengah, ukuran = batas(semuaPart)
+				if not tengah then return end
+				bawah, tinggi = tengah.Y - ukuran.Y / 2, ukuran.Y
+				fokusTuju = tengah
+				jarakTuju = math.max(ukuran.Y * 2.75, math.max(ukuran.X, ukuran.Z) * 2.8)
+				local head = model:FindFirstChild("Head")
+				local dada = model:FindFirstChild("UpperTorso") or model:FindFirstChild("Torso")
+				if pilihanItem then
+					local daftarPart = {}
+					for p in pairs(partItem(pilihanItem)) do table.insert(daftarPart, p) end
+					local c, s = batas(daftarPart)
+					if c then
+						fokusTuju = c
+						jarakTuju = math.clamp(math.max(s.X, s.Y, s.Z) * 3.2, 7, jarakTuju)
+					end
+				elseif fokusMode == "kepala" and head then
+					fokusTuju, jarakTuju = head.Position + Vector3.new(0, 0.2, 0), 7.5
+				elseif fokusMode == "badan" and dada then
+					fokusTuju, jarakTuju = dada.Position - Vector3.new(0, 0.3, 0), 10.5
+				elseif fokusMode == "kaki" then
+					fokusTuju, jarakTuju = Vector3.new(tengah.X, bawah + tinggi * 0.2, tengah.Z), 10
+				end
+			end
+
+			local function catPanggung()
+				for kunci, b in pairs(tblFokus) do
+					local nyala = (kunci == "putar" and putarOtomatis) or (not pilihanItem and kunci == fokusMode)
+					isiChrome(b, nyala, DALAM)
+					b.TextColor3 = nyala and HITAM or TEKS
+				end
+				labelFokus.Text = pilihanItem and ("FOKUS: " .. pilihanItem.label) or ""
+				tblLive.Text = live and "● LIVE" or "II BEKU"
+				tblLive.TextColor3 = live and HIJAU or REDUP
+			end
+
+			local function catMode()
+				local nama = ({ "Asli", "Hologram", "Neon" })[modeKe]
+				tblMode.Text = "Mode: " .. nama
+				garisHolo.Visible = modeKe == 2
+				if modeKe == 1 then
+					vp.ImageColor3, vp.ImageTransparency = PUTIH, 0
+					vp.Ambient, vp.LightColor = rgb(190, 190, 200), PUTIH
+					vp.LightDirection = Vector3.new(-1, -2, -1)
+				elseif modeKe == 2 then
+					vp.ImageColor3, vp.ImageTransparency = TEMA.aksen, 0.22
+					vp.Ambient, vp.LightColor = PUTIH, PUTIH
+					vp.LightDirection = Vector3.new(0, -1, 0)
+				else
+					vp.ImageColor3, vp.ImageTransparency = PUTIH, 0
+					vp.Ambient, vp.LightColor = TEMA.utama, TEMA.aksen
+					vp.LightDirection = Vector3.new(-3, -1, 1)
+				end
+			end
+
+			local function buang()
+				if model then model:Destroy() end
+				model, charAsli, akarAsli, sidik = nil, nil, nil, nil
+				table.clear(pasanganPart)
+				table.clear(tampilan)
+			end
+
+			local function ciri(char)
+				local n, t = 0, 0
+				for _, v in ipairs(char:GetDescendants()) do
+					n = n + 1
+					if v:IsA("BasePart") then t = t + v.Transparency + v.Size.Magnitude end
+				end
+				return n .. ":" .. math.floor(t * 100)
+			end
+
+			local function salinPose()
+				if not (akarAsli and akarAsli.Parent) then return end
+				local balik = akarAsli.CFrame:Inverse()
+				for _, pas in ipairs(pasanganPart) do
+					if pas[2].Parent then pas[1].CFrame = balik * pas[2].CFrame end
+				end
+			end
+
+			local function susunModel(char)
+				buang()
+				local akar = char and akarBadan(char)
+				if not akar then return false end
+				local boleh = char.Archivable
+				char.Archivable = true
+				local m = char:Clone()
+				char.Archivable = boleh
+				if not m then return false end
+				pasangkan(char, m)
+				for _, v in ipairs(m:GetDescendants()) do
+					if v:IsA("LuaSourceContainer") or v:IsA("Sound") or v:IsA("JointInstance")
+						or v:IsA("WeldConstraint") or v:IsA("Constraint") or v:IsA("ForceField") then
+						v:Destroy()
+					elseif v:IsA("Humanoid") then
+						pcall(function()
+							v.RequiresNeck, v.BreakJointsOnDeath = false, false
+							v.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+						end)
+					elseif v:IsA("BasePart") then
+						v.Anchored = true
+					end
+				end
+				model, charAsli, akarAsli = m, char, akar
+				sidik = ciri(char)
+				salinPose()
+				for _, v in ipairs(m:GetDescendants()) do
+					if v:IsA("BasePart") then
+						v.LocalTransparencyModifier = 0
+						table.insert(tampilan, { obj = v, induk = v, asal = v.Transparency })
+					elseif v:IsA("Decal") and v.Parent:IsA("BasePart") then
+						table.insert(tampilan, { obj = v, induk = v.Parent, asal = v.Transparency })
+					end
+				end
+				m.Parent = dunia
+				hitungFokus()
+				return true
+			end
+
+			-------------------------------------------------- kartu identitas
+			local kanan = kotak(layar, 324, 52, 404, 372)
+			local identitas = kotak(kanan, 0, 0, 404, 70, KARTU, 14)
+			tepi(identitas, TEPI, 1)
+			local bingkai = kotak(identitas, 10, 9, 52, 52, PUTIH, 26)
+			chrome(bingkai)
+			local foto = fotoAvatar(bingkai, player.UserId, 24)
+			foto.Position, foto.Size = UDim2.fromOffset(3, 3), UDim2.fromOffset(46, 46)
+			foto.BackgroundColor3, foto.BackgroundTransparency = DALAM, 0
+			local namaBesar = tulisan(identitas, "", 74, 8, 320, 20, 16, TEKS, Enum.Font.GothamBlack)
+			local namaUser = tulisan(identitas, "", 74, 29, 320, 14, 11, REDUP)
+			local lencana = tulisan(identitas, "", 74, 47, 322, 15, 10, TEKS, Enum.Font.GothamBlack)
+			lencana.RichText = true
+			namaBesar.TextTruncate = Enum.TextTruncate.AtEnd
+			namaUser.TextTruncate = Enum.TextTruncate.AtEnd
+			lencana.TextTruncate = Enum.TextTruncate.AtEnd
+
+			local tabProfil = kecil(kanan, 0, 76, 199, 28, "PROFIL", KARTU, 11)
+			local tabOutfit = kecil(kanan, 205, 76, 199, 28, "OUTFIT", KARTU, 11)
+			local function gulung(y, h)
+				local s = buat("ScrollingFrame", { Position = UDim2.fromOffset(0, y), Size = UDim2.fromOffset(404, h),
+					BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 3,
+					ScrollingDirection = Enum.ScrollingDirection.Y, CanvasSize = UDim2.fromOffset(0, 0) }, kanan)
+				ikutTema(s, "ScrollBarImageColor3")
+				return s
+			end
+			local isiProfil = gulung(110, 220)
+			local isiOutfit = kotak(kanan, 0, 110, 404, 220)
+			local ringkas = tulisan(isiOutfit, "", 4, 0, 290, 24, 11, TEKS, Enum.Font.GothamBold)
+			ringkas.TextTruncate = Enum.TextTruncate.AtEnd
+			local salinSemua = kecil(isiOutfit, 298, 0, 100, 24, "Salin semua ID", MATI, 10)
+			local listItem = gulung(138, 192)
+
+			-- kotak angka di tab Profil
+			local petak = {}
+			for i, t in ipairs({ { "umur", "UMUR AKUN" }, { "gabung", "GABUNG ±" }, { "id", "USER ID" },
+				{ "hp", "DARAH" }, { "laju", "KECEPATAN" }, { "loncat", "LOMPAT" },
+				{ "jarak", "JARAK" }, { "tinggi", "TINGGI BADAN" }, { "rig", "TIPE BADAN" },
+				{ "alat", "DIPEGANG" }, { "tim", "TIM" }, { "ping", "PING" } }) do
+				local f = kotak(isiProfil, ((i - 1) % 3) * 134, math.floor((i - 1) / 3) * 55, 130, 50, KARTU, 10)
+				ikutTema(kotak(f, 0, 12, 3, 26, PUTIH, 2, 2), "BackgroundColor3")
+				tulisan(f, t[2], 12, 7, 114, 12, 9, REDUP, Enum.Font.GothamBold)
+				petak[t[1]] = tulisan(f, "-", 12, 23, 114, 20, 13, TEKS, Enum.Font.GothamBlack)
+				petak[t[1]].TextTruncate = Enum.TextTruncate.AtEnd
+			end
+			local kotakSkor = kotak(isiProfil, 0, 220, 398, 44, KARTU, 10)
+			tulisan(kotakSkor, "STATISTIK GAME", 12, 6, 200, 12, 9, REDUP, Enum.Font.GothamBold)
+			local skor = tulisan(kotakSkor, "", 12, 22, 376, 16, 12, TEKS, Enum.Font.GothamBold)
+			skor.TextTruncate = Enum.TextTruncate.AtEnd
+
+			local tabInspect = 1
+			local function bukaTabInspect(n)
+				tabInspect = n
+				isiProfil.Visible = n == 1
+				isiOutfit.Visible, listItem.Visible = n == 2, n == 2
+				for i, b in ipairs({ tabProfil, tabOutfit }) do
+					isiChrome(b, i == n, KARTU)
+					b.TextColor3 = i == n and HITAM or TEKS
+				end
+			end
+			tabProfil.Activated:Connect(function() bukaTabInspect(1) end)
+			tabOutfit.Activated:Connect(function() bukaTabInspect(2) end)
+
+			local function umurTeks(hari)
+				if hari >= 365 then
+					return math.floor(hari / 365) .. " th " .. math.floor(hari % 365 / 30) .. " bln"
+				end
+				return hari .. " hari"
+			end
+
+			local function segarkanProfil()
+				local p = incaran
+				if not p then return end
+				local rig, hum = karakterUntuk(p)
+				local asli = rig and rig:FindFirstChildOfClass("Humanoid")
+				local umur = p.AccountAge
+				petak.umur.Text = umurTeks(umur)
+				petak.gabung.Text = os.date("%d/%m/%Y", os.time() - umur * 86400)
+				petak.id.Text = tostring(p.UserId)
+				petak.hp.Text = asli and (math.floor(asli.Health + 0.5) .. " / " .. math.floor(asli.MaxHealth + 0.5)) or "-"
+				petak.laju.Text = asli and tostring(math.floor(asli.WalkSpeed + 0.5)) or "-"
+				petak.loncat.Text = asli and tostring(math.floor((asli.UseJumpPower and asli.JumpPower
+					or asli.JumpHeight) * 10 + 0.5) / 10) or "-"
+				local jarak = jarakKe(p)
+				petak.jarak.Text = p == player and "Ini kamu" or jarak and (math.floor(jarak + 0.5) .. " studs") or "-"
+				petak.tinggi.Text = model and (string.format("%.1f", tinggi) .. " studs") or "-"
+				petak.rig.Text = hum and hum.RigType.Name or "-"
+				local alat = rig and rig:FindFirstChildOfClass("Tool")
+				petak.alat.Text = alat and alat.Name or "Kosong"
+				petak.tim.Text = p.Team and p.Team.Name or "-"
+				local ping = p:GetAttribute("Ping")
+				if p == player then
+					local ok, v = pcall(function()
+						return game:GetService("Stats").Network.ServerStatsItem["Data Ping"]:GetValue()
+					end)
+					ping = ok and v or nil
+				end
+				petak.ping.Text = type(ping) == "number" and (math.floor(ping + 0.5) .. " ms") or "-"
+
+				local papan = p:FindFirstChild("leaderstats")
+				local daftarSkor = {}
+				for _, v in ipairs(papan and papan:GetChildren() or {}) do
+					local ok, nilai = pcall(function() return v.Value end)
+					if ok then table.insert(daftarSkor, v.Name .. ": " .. tostring(nilai)) end
+				end
+				skor.Text = table.concat(daftarSkor, "   •   ")
+				kotakSkor.Visible = #daftarSkor > 0
+				isiProfil.CanvasSize = UDim2.fromOffset(0, #daftarSkor > 0 and 266 or 218)
+			end
+
+			-------------------------------------------------- outfit
+			local JENIS_AKS = { Hat = "Topi", Hair = "Rambut", Face = "Aksesoris wajah", Neck = "Leher",
+				Shoulder = "Bahu", Front = "Depan", Back = "Punggung", Waist = "Pinggang",
+				TShirt = "Kaos 3D", Shirt = "Baju 3D", Pants = "Celana 3D", Jacket = "Jaket 3D",
+				Sweater = "Sweater 3D", Shorts = "Celana pendek 3D", DressSkirt = "Rok / dress 3D",
+				LeftShoe = "Sepatu kiri", RightShoe = "Sepatu kanan", Eyebrow = "Alis", Eyelash = "Bulu mata" }
+			local BAGIAN = { { "Shirt", "Baju" }, { "Pants", "Celana" }, { "GraphicTShirt", "T-Shirt" },
+				{ "Head", "Kepala" }, { "Face", "Wajah" }, { "Torso", "Badan" }, { "LeftArm", "Tangan kiri" },
+				{ "RightArm", "Tangan kanan" }, { "LeftLeg", "Kaki kiri" }, { "RightLeg", "Kaki kanan" },
+				{ "IdleAnimation", "Animasi diam" }, { "WalkAnimation", "Animasi jalan" },
+				{ "RunAnimation", "Animasi lari" }, { "JumpAnimation", "Animasi lompat" },
+				{ "FallAnimation", "Animasi jatuh" }, { "ClimbAnimation", "Animasi manjat" },
+				{ "SwimAnimation", "Animasi renang" }, { "MoodAnimation", "Ekspresi" } }
+			local semuaItem = {}
+
+			local function ambilDeskripsi(p)
+				local rig = karakterUntuk(p)
+				local hum = rig and rig:FindFirstChildOfClass("Humanoid")
+				local d
+				if hum then pcall(function() d = hum:GetAppliedDescription() end) end
+				if d and (d.Torso ~= 0 or d.Shirt ~= 0 or d.Pants ~= 0 or #d:GetAccessories(true) > 0) then
+					return d
+				end
+				if not pcall(function() d = Players:GetHumanoidDescriptionFromUserId(p.UserId) end) then
+					pcall(function() d = Players:GetHumanoidDescriptionFromUserIdAsync(p.UserId) end)
+				end
+				return d
+			end
+
+			local function daftarDari(d)
+				local hasil, sudah = {}, {}
+				local function tambah(id, label, kunci, tipe)
+					id = tonumber(id)
+					if not id or id <= 0 or sudah[id] then return end
+					sudah[id] = true
+					table.insert(hasil, { id = id, label = label, kunci = kunci, tipe = tipe })
+				end
+				local ok, aks = pcall(function() return d:GetAccessories(true) end)
+				for _, a in ipairs(ok and aks or {}) do
+					local nama = a.AccessoryType.Name
+					tambah(a.AssetId, JENIS_AKS[nama] or nama, "Aksesoris", a.AccessoryType)
+				end
+				for _, b in ipairs(BAGIAN) do
+					local berhasil, id = pcall(function() return d[b[1]] end)
+					if berhasil then tambah(id, b[2], b[1]) end
+				end
+				local adaEmote, emote = pcall(function() return d:GetEmotes() end)
+				for _, ids in pairs(adaEmote and emote or {}) do
+					tambah(ids[1], "Emote", "Emote")
+				end
+				return hasil
+			end
+
+			local function tulisRingkas(selesai)
+				local total, dijual = 0, 0
+				for _, it in ipairs(semuaItem) do
+					local data = infoAset[it.id]
+					if data and data.IsForSale and data.PriceInRobux then
+						total, dijual = total + data.PriceInRobux, dijual + 1
+					end
+				end
+				ringkas.Text = #semuaItem .. " item  •  "
+					.. (selesai and ("nilai ± R$ " .. total .. " (" .. dijual .. " masih dijual)") or "menghitung harga...")
+			end
+
+			local function isiBaris(it)
+				local data = infoAset[it.id]
+				if not data then
+					it.teksNama.Text = it.gagal and ("Item " .. it.id) or "Memuat..."
+					it.teksKet.Text = it.label
+					it.teksHarga.Text = "-"
+					return
+				end
+				it.teksNama.Text = data.Name
+				it.teksKet.Text = it.label .. (data.Creator and data.Creator.Name and ("  •  " .. data.Creator.Name) or "")
+				it.teksHarga.Text = data.IsPublicDomain and "Gratis"
+					or (data.IsForSale and data.PriceInRobux) and ("R$ " .. data.PriceInRobux)
+					or "Off sale"
+			end
+
+			local function catItem()
+				for _, it in ipairs(semuaItem) do
+					it.garis.Color = pilihanItem == it and TEMA.aksen or TEPI
+					it.garis.Thickness = pilihanItem == it and 2 or 1
+				end
+				catPanggung()
+			end
+
+			local function susunOutfit(p)
+				muatan = muatan + 1
+				local giliran = muatan
+				for _, v in ipairs(listItem:GetChildren()) do v:Destroy() end
+				table.clear(semuaItem)
+				listItem.CanvasSize, listItem.CanvasPosition = UDim2.fromOffset(0, 0), Vector2.new(0, 0)
+				ringkas.Text = "Membaca outfit..."
+				task.spawn(function()
+					local d = ambilDeskripsi(p)
+					if giliran ~= muatan or not layar.Parent then return end
+					if not d then ringkas.Text = "Outfit gak bisa dibaca di game ini" return end
+					semuaItem = daftarDari(d)
+					for i, it in ipairs(semuaItem) do
+						local f = tombol(listItem, 2, (i - 1) * 56, 396, 52, "", KARTU, 10)
+						it.garis = tepi(f, TEPI, 1)
+						local gambar = kotak(f, 6, 5, 42, 42, DALAM, 8, 2)
+						buat("ImageLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 3,
+							Image = "rbxthumb://type=Asset&id=" .. it.id .. "&w=150&h=150" }, gambar)
+						it.teksNama = tulisan(f, "", 56, 8, 222, 18, 12, TEKS, Enum.Font.GothamBlack)
+						it.teksKet = tulisan(f, "", 56, 28, 222, 15, 10, REDUP)
+						it.teksHarga = tulisan(f, "", 280, 8, 62, 36, 11, TEKS, Enum.Font.GothamBold, TENGAH)
+						it.teksNama.TextTruncate = Enum.TextTruncate.AtEnd
+						it.teksKet.TextTruncate = Enum.TextTruncate.AtEnd
+						local salinItem = kecil(f, 346, 12, 42, 28, "ID", MATI, 10)
+						salinItem.ZIndex = 3
+						salinItem.Activated:Connect(function() salinKe(tostring(it.id), "ID item " .. it.id) end)
+						f.Activated:Connect(function()
+							if it.tipe == nil and not NAMA_BAGIAN[it.kunci] then
+								notif("Item ini gak punya bentuk 3D")
+								return
+							end
+							pilihanItem = pilihanItem ~= it and it or nil
+							hitungFokus()
+							catItem()
+						end)
+						isiBaris(it)
+					end
+					listItem.CanvasSize = UDim2.fromOffset(0, #semuaItem * 56)
+					tulisRingkas(false)
+					for _, it in ipairs(semuaItem) do
+						if infoAset[it.id] == nil then
+							local ok, data = pcall(function() return Toko:GetProductInfo(it.id) end)
+							if giliran ~= muatan or not layar.Parent then return end
+							if ok then infoAset[it.id] = data else it.gagal = true end
+						end
+						isiBaris(it)
+					end
+					tulisRingkas(true)
+				end)
+			end
+
+			salinSemua.Activated:Connect(function()
+				local ids = {}
+				for _, it in ipairs(semuaItem) do table.insert(ids, tostring(it.id)) end
+				if #ids == 0 then notif("Belum ada item") return end
+				salinKe(table.concat(ids, ", "), #ids .. " ID item")
+			end)
+
+			-------------------------------------------------- tombol aksi bawah
+			local barisOrang = kotak(kanan, 0, 338, 404, 34)
+			local barisDiri = kotak(kanan, 0, 338, 404, 34)
+			local function deret(induk, daftarNama)
+				local hasil = {}
+				local lebar = math.floor((404 - (#daftarNama - 1) * 4) / #daftarNama)
+				for i, nama in ipairs(daftarNama) do
+					hasil[i] = kecil(induk, (i - 1) * (lebar + 4), 0, lebar, 34, nama, KARTU, 10)
+				end
+				return hasil
+			end
+			local orangB = deret(barisOrang, { "TP", "Spectate", "Walk to", "Headsit", "Tiru baju", "Link profil" })
+			local diriB = deret(barisDiri, { "Salin ID", "Salin nama", "Link profil" })
+
+			local tiruDari, bajuSebelum = nil, nil
+
+			local function segarkanAksi()
+				local p = incaran
+				if not p then return end
+				for i, t in ipairs({ { "Spectate", ditonton }, { "Walk to", diikuti }, { "Headsit", ditumpangi } }) do
+					local lagi = t[2] == p
+					orangB[i + 1].Text = lagi and "Stop" or t[1]
+					orangB[i + 1].TextColor3 = lagi and TEMA.aksen or TEKS
+				end
+				orangB[5].Text = tiruDari == p.UserId and "Lepas baju" or "Tiru baju"
+			end
+
+			local function linkProfil()
+				local id = incaran.UserId
+				salinKe("https://www.roblox.com/users/" .. id .. "/profile", "Link profil")
+			end
+
+			local function tampilkan(p)
+				incaran = p
+				pilihanItem, fokusMode, zoom = nil, "full", 1
+				sudut, miring = 0.35, 0.08
+				terakhirSeret = os.clock() -- tahan sebentar menghadap depan, baru muter
+				cekTeman(p)
+				foto.Image = "rbxthumb://type=AvatarHeadShot&id=" .. p.UserId .. "&w=150&h=150"
+				namaBesar.Text = p.DisplayName
+				namaUser.Text = "@" .. p.Name .. "   •   ID " .. p.UserId
+				barisOrang.Visible, barisDiri.Visible = p ~= player, p == player
+				local rig = karakterUntuk(p)
+				if susunModel(rig) then
+					fokusKini, jarakKini = fokusTuju, jarakTuju * 1.35
+					mulaiPindai = os.clock()
+					pindai.Text = ""
+				else
+					pindai.Text = "KARAKTER BELUM KELIHATAN"
+				end
+				local urut = pemainLain()
+				table.insert(urut, 1, player)
+				nomorPemain.Text = "PEMAIN " .. (table.find(urut, p) or 1) .. " / " .. #urut
+				susunOutfit(p)
+				segarkanProfil()
+				segarkanAksi()
+				catPanggung()
+			end
+
+			local function tulisLencana()
+				local p = incaran
+				if not p then return end
+				local t = {}
+				local function cip(teks, warna)
+					table.insert(t, '<font color="#' .. warna:ToHex() .. '">' .. teks .. "</font>")
+				end
+				if p == player then cip("● KAMU", TEMA.aksen) end
+				if temanCache[p.UserId] then cip("● TEMAN", HIJAU) end
+				if p.HasVerifiedBadge then cip("✔ VERIFIED", rgb(80, 170, 255)) end
+				if p.MembershipType == Enum.MembershipType.Premium then cip("◆ PREMIUM", rgb(255, 208, 100)) end
+				if #t == 0 then cip("PEMAIN", TEMA.redup) end
+				lencana.Text = table.concat(t, "    ")
+			end
+
+			local function tutup()
+				if not layar.Visible then return end
+				layar.Visible = false
+				incaran = nil
+				muatan = muatan + 1
+				buang()
+				halaman[tabAktif].Visible = true
+			end
+
+			local function geserPemain(arah)
+				local urut = pemainLain()
+				table.insert(urut, 1, player)
+				local i = table.find(urut, incaran) or 1
+				tampilkan(urut[(i - 1 + arah) % #urut + 1])
+				tulisLencana()
+			end
+
+			tutupTombol.Activated:Connect(tutup)
+			sebelum.Activated:Connect(function() geserPemain(-1) end)
+			sesudah.Activated:Connect(function() geserPemain(1) end)
+
+			-- aksi gerak: layar inspect ditutup dulu biar hasilnya kelihatan
+			for i, fungsi in ipairs({ tpKe, spectate, jalanKe, headsit }) do
+				orangB[i].Activated:Connect(function()
+					local p = incaran
+					if not p then return end
+					tutup()
+					fungsi(p)
+				end)
+			end
+			orangB[5].Activated:Connect(function()
+				local p = incaran
+				if not p then return end
+				if tiruDari == p.UserId then
+					diri.baju, tiruDari = bajuSebelum, nil
+					notif("Baju kamu balik kayak tadi")
+				else
+					local rig = karakterUntuk(p)
+					local baju = {}
+					for kelas, prop in pairs({ Shirt = "ShirtTemplate", Pants = "PantsTemplate", ShirtGraphic = "Graphic" }) do
+						local obj = rig and rig:FindFirstChildOfClass(kelas)
+						if obj and obj[prop] ~= "" then
+							baju[kelas] = { template = obj[prop], nama = "punya " .. p.DisplayName }
+						end
+					end
+					if next(baju) == nil then notif("Dia gak pakai baju klasik") return end
+					if not tiruDari then bajuSebelum = diri.baju end
+					diri.baju, tiruDari = baju, p.UserId
+					notif("Baju ditiru (cuma di layar kamu)")
+				end
+				catUI()
+				segarkanAksi()
+			end)
+			orangB[6].Activated:Connect(linkProfil)
+			diriB[1].Activated:Connect(function() salinKe(tostring(incaran.UserId), "ID " .. incaran.UserId) end)
+			diriB[2].Activated:Connect(function() salinKe(incaran.Name, "@" .. incaran.Name) end)
+			diriB[3].Activated:Connect(linkProfil)
+
+			-------------------------------------------------- kontrol panggung
+			for kunci, b in pairs(tblFokus) do
+				b.Activated:Connect(function()
+					if kunci == "putar" then
+						putarOtomatis = not putarOtomatis
+						terakhirSeret = 0
+					else
+						fokusMode, pilihanItem, zoom = kunci, nil, 1
+						hitungFokus()
+					end
+					catItem()
+				end)
+			end
+			tblLive.Activated:Connect(function()
+				live = not live
+				catPanggung()
+			end)
+			tblMode.Activated:Connect(function()
+				modeKe = modeKe % 3 + 1
+				catMode()
+			end)
+			local function aturZoom(kali) zoom = math.clamp(zoom * kali, 0.45, 1.8) end
+			tblDekat.Activated:Connect(function() aturZoom(0.83) end)
+			tblJauh.Activated:Connect(function() aturZoom(1.2) end)
+
+			local seret, x0, y0, sudut0, miring0
+			lapisSeret.InputBegan:Connect(function(i)
+				if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+					seret, x0, y0, sudut0, miring0 = i, i.Position.X, i.Position.Y, sudut, miring
+				end
+			end)
+			lapisSeret.InputChanged:Connect(function(i)
+				if i.UserInputType == Enum.UserInputType.MouseWheel then aturZoom(i.Position.Z > 0 and 0.88 or 1.14) end
+			end)
+			sambung(UIS.InputChanged, function(i)
+				local mouse = i.UserInputType == Enum.UserInputType.MouseMovement
+				if seret and (i == seret or (mouse and seret.UserInputType == Enum.UserInputType.MouseButton1)) then
+					sudut = sudut0 - (i.Position.X - x0) * 0.012
+					miring = math.clamp(miring0 + (i.Position.Y - y0) * 0.006, -0.35, 0.8)
+					terakhirSeret = os.clock()
+				end
+				if geserInput and (i == geserInput or (mouse and geserInput.UserInputType == Enum.UserInputType.MouseButton1)) then
+					local d = i.Position - geserAwal
+					panel.Position = UDim2.new(geserPos.X.Scale, geserPos.X.Offset + d.X,
+						geserPos.Y.Scale, geserPos.Y.Offset + d.Y)
+				end
+			end)
+			sambung(UIS.InputEnded, function(i)
+				local mouse = i.UserInputType == Enum.UserInputType.MouseButton1
+				if seret and (i == seret or mouse) then seret = nil end
+				if geserInput and (i == geserInput or mouse) then geserInput = nil end
+			end)
+
+			local jedaData, jedaModel = 0, 0
+			sambung(RunService.RenderStepped, function(dt)
+				if not (layar.Visible and panel.Visible and incaran) then return end
+				local sekarang = os.clock()
+
+				jedaModel = jedaModel + dt
+				if jedaModel >= 0.5 then -- respawn / ganti outfit: model disusun ulang
+					jedaModel = 0
+					local rig = karakterUntuk(incaran)
+					-- pas BEKU posenya ditahan, disusun ulang cuma kalau respawn
+					if rig and (rig ~= charAsli or (live and ciri(rig) ~= sidik)) then
+						if susunModel(rig) then pindai.Text = "" end
+					end
+				end
+				jedaData = jedaData + dt
+				if jedaData >= 0.5 then
+					jedaData = 0
+					segarkanProfil()
+					segarkanAksi()
+					tulisLencana()
+				end
+
+				if live then salinPose() end
+
+				-- efek pindai: badan "dibangun" dari bawah ke atas
+				local t = math.clamp((sekarang - mulaiPindai) / 1.1, 0, 1)
+				local garisY = bawah + tinggi * t * 1.05
+				local dipilihPart = pilihanItem and partItem(pilihanItem)
+				for _, x in ipairs(tampilan) do
+					local tembus = x.asal
+					if t < 1 and x.induk.Position.Y > garisY then
+						tembus = 1
+					elseif dipilihPart and not dipilihPart[x.induk] then
+						tembus = math.max(x.asal, 0.86)
+					end
+					x.obj.Transparency = tembus
+				end
+
+				susunCincin(cincinLuar, 2.5, bawah, sekarang * 0.5)
+				susunCincin(cincinDalam, 1.85, bawah + 0.1, -sekarang * 0.9)
+				local ulangi = (sekarang - mulaiPindai) % 6
+				-- pindai ulang cuma di tampilan penuh, biar ringnya gak lewat depan kamera pas di-zoom
+				local penuh = fokusMode == "full" and not pilihanItem and zoom >= 0.9
+				local naik = t < 1 and t or (penuh and ulangi > 4.8 and (ulangi - 4.8) / 1.2) or nil
+				susunCincin(cincinPindai, naik and 2.2 or 0, naik and (bawah + tinggi * naik) or -500, sekarang)
+				lantai.CFrame = CFrame.new(0, bawah - 0.12, 0) * CFrame.Angles(0, 0, math.pi / 2)
+
+				if putarOtomatis and not seret and sekarang - terakhirSeret > 2.5 then
+					sudut = sudut + dt * 0.45
+				end
+				local halusin = 1 - math.exp(-dt * 8)
+				fokusKini = fokusKini:Lerp(fokusTuju, halusin)
+				jarakKini = jarakKini + (jarakTuju * zoom - jarakKini) * halusin
+				local arah = (CFrame.Angles(0, sudut, 0) * CFrame.Angles(miring, 0, 0)).LookVector
+				kamera.CFrame = CFrame.lookAt(fokusKini + arah * jarakKini, fokusKini)
+			end)
+
+			sambung(Players.PlayerRemoving, function(p)
+				if p == incaran then
+					notif(p.DisplayName .. " keluar dari server")
+					tutup()
+				end
+			end)
+
+			return function(p)
+				halaman[tabAktif].Visible = false
+				layar.Visible = true
+				skalaLapis.Scale = 0.92
+				halus(skalaLapis, { Scale = 1 }, 0.35, Enum.EasingStyle.Back)
+				warnaiHolo()
+				catMode()
+				bukaTabInspect(tabInspect)
+				tampilkan(p)
+				tulisLencana()
+			end
+		end)()
+
+		---------------------------------------------------------------- DAFTAR (tampilan)
+		local TEMAN = rgb(70, 214, 130)
+		local URUT = { "Terdekat", "Nama", "Teman" }
+		local urutKe = 1
+		local baris = {} -- [Player] = kartu
+		local terbuka = nil -- kartu yang lagi dibuka aksinya
+
+		local cari = buat("TextBox", { Position = UDim2.fromOffset(16, 0), Size = UDim2.fromOffset(304, 30),
+			BackgroundColor3 = KARTU, BorderSizePixel = 0, Text = "", PlaceholderText = "Cari nama / username...",
+			PlaceholderColor3 = REDUP, TextColor3 = TEKS, TextSize = 12, Font = Enum.Font.GothamMedium,
+			ClearTextOnFocus = false }, isi.pemain)
+		bulat(cari, 10)
+		tepi(cari, TEPI, 1)
+		local tblUrut = tombol(isi.pemain, 328, 0, 126, 30, "", KARTU, 10)
+		tblUrut.TextSize = 11
+		local listPemain = buat("ScrollingFrame", { Position = UDim2.fromOffset(16, 38), Size = UDim2.fromOffset(438, 250),
+			BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 3,
+			ScrollingDirection = Enum.ScrollingDirection.Y, CanvasSize = UDim2.fromOffset(0, 0) }, isi.pemain)
+		ikutTema(listPemain, "ScrollBarImageColor3")
+		local kosong = tulisan(isi.pemain, "Pemain gak ketemu.", 16, 150, 438, 20, 12, REDUP, nil, TENGAH)
+
+		-- bar status di bawah: aksi yang lagi jalan + tombol stop / balik
+		local barAksi = kotak(isi.pemain, 16, 254, 438, 36, KARTU, 10, 4)
+		local garisBar = tepi(barAksi, TEPI, 1)
+		local teksAksi = tulisan(barAksi, "", 14, 0, 300, 36, 11, TEKS, Enum.Font.GothamBold)
+		teksAksi.TextTruncate = Enum.TextTruncate.AtEnd
+		local tblStop = tombol(barAksi, 344, 4, 88, 28, "Stop", MATI, 8)
+		tblStop.TextSize = 11
+		barAksi.Visible = false
+
+		local function susunTata()
+			local kata = string.lower(cari.Text)
+			local y, n = 0, 0
+			local urut = {}
+			for p, b in pairs(baris) do
+				b.kotak.Visible = string.find(string.lower(p.DisplayName .. " " .. p.Name), kata, 1, true) ~= nil
+				if b.kotak.Visible then table.insert(urut, b) end
+			end
+			table.sort(urut, function(a, b)
+				if (a.p == player) ~= (b.p == player) then return a.p == player end
+				if a.urut ~= b.urut then return a.urut < b.urut end
+				return string.lower(a.p.DisplayName) < string.lower(b.p.DisplayName)
+			end)
+			for _, b in ipairs(urut) do
+				local tinggiKartu = 64
+				if terbuka == b then tinggiKartu = b.p == player and 100 or 134 end
+				halus(b.kotak, { Position = UDim2.fromOffset(2, y), Size = UDim2.fromOffset(428, tinggiKartu) }, 0.22)
+				b.panah.Text = terbuka == b and "▲" or "▼"
+				y = y + tinggiKartu + 6
+				n = n + 1
+			end
+			kosong.Visible = n == 0
+			listPemain.CanvasSize = UDim2.fromOffset(0, y)
+		end
+
+		-- urutan cuma dihitung ulang kalau perlu, biar tombol gak loncat-loncat pas mau dipencet
+		local function hitungUrutan()
+			for p, b in pairs(baris) do
+				if URUT[urutKe] == "Terdekat" then
+					b.urut = jarakKe(p) or math.huge
+				elseif URUT[urutKe] == "Teman" then
+					b.urut = temanCache[p.UserId] and 0 or 1
+				else
+					b.urut = 0
+				end
+			end
+			tblUrut.Text = "Urut: " .. URUT[urutKe]
+			susunTata()
+		end
+
+		local function segarkanAngka()
+			local jumlah = 0
+			for p, b in pairs(baris) do
+				jumlah = jumlah + 1
+				local bagian = {}
+				local function cip(teks, warna)
+					table.insert(bagian, '<font color="#' .. warna:ToHex() .. '">' .. teks .. "</font>")
+				end
+				if p == ditumpangi then cip("● HEADSIT", TEMA.aksen)
+				elseif p == diikuti then cip("● DIIKUTI", TEMA.aksen)
+				elseif p == ditonton then cip("● DITONTON", TEMA.aksen) end
+				local jarak = jarakKe(p)
+				if p == player then
+					cip("● KAMU", TEMA.aksen)
+				else
+					cip(jarak and (math.floor(jarak + 0.5) .. " studs") or "belum muncul", TEKS)
+				end
+				if temanCache[p.UserId] then cip("TEMAN", TEMAN) end
+				if p.MembershipType == Enum.MembershipType.Premium then cip("PREMIUM", rgb(255, 208, 100)) end
+				if p.Team then cip(p.Team.Name, p.TeamColor.Color) end
+				b.meta.Text = table.concat(bagian, "  •  ")
+				b.cincin.Color = p == player and TEMA.aksen or temanCache[p.UserId] and TEMAN or TEPI
+
+				local rig = karakterUntuk(p)
+				local hum = rig and rig:FindFirstChildOfClass("Humanoid")
+				local porsi = hum and hum.MaxHealth > 0 and math.clamp(hum.Health / hum.MaxHealth, 0, 1) or 0
+				b.darah.Size = UDim2.fromOffset(math.floor(44 * porsi), 3)
+				b.darah.BackgroundColor3 = porsi > 0.5 and TEMAN or porsi > 0.25 and rgb(255, 196, 70) or rgb(255, 80, 90)
+
+				for _, t in ipairs({ { b.nonton, "Spectate", ditonton }, { b.jalan, "Walk to", diikuti },
+					{ b.tumpang, "Headsit", ditumpangi } }) do
+					if t[1] then
+						local lagi = t[3] == p
 						t[1].Text = lagi and "Stop" or t[2]
 						t[1].TextColor3 = lagi and TEMA.aksen or TEKS
 					end
 				end
 			end
+			if dipilih == "pemain" then info.Text = jumlah .. " pemain di server  •  Inspect = lihat karakter, ▼ = aksi" end
+
+			local aksiNama = ditumpangi and ("Headsit di " .. ditumpangi.DisplayName)
+				or diikuti and ("Jalan ke " .. diikuti.DisplayName)
+				or ditonton and ("Nonton " .. ditonton.DisplayName)
+			local orangnya = ditumpangi or diikuti or ditonton
+			if aksiNama then
+				local jarak = jarakKe(orangnya)
+				teksAksi.Text = aksiNama .. (jarak and ("  •  " .. math.floor(jarak + 0.5) .. " studs") or "")
+				tblStop.Text = "Stop"
+			elseif asalTp then
+				teksAksi.Text = "Barusan TP ke " .. tujuanTp
+				tblStop.Text = "Balik"
+			end
+			local tampak = aksiNama ~= nil or asalTp ~= nil
+			barAksi.Visible = tampak
+			garisBar.Color = tampak and TEMA.aksen or TEPI
+			listPemain.Size = UDim2.fromOffset(438, tampak and 210 or 250)
 		end
 
-		-- Roblox cuma ngasih ping milik sendiri. Ping orang lain cuma ada kalau game-nya yang nyediain
-		local function pingMs(p)
-			if p == player then
-				local ok, v = pcall(function()
-					return game:GetService("Stats").Network.ServerStatsItem["Data Ping"]:GetValue()
+		tblStop.Activated:Connect(function()
+			if ditumpangi or diikuti or ditonton then
+				stopAksi()
+				stopNonton()
+				catUniversal()
+			else
+				balikTp()
+			end
+			segarkanAngka()
+		end)
+
+		local function buatKartu(p)
+			local f = kotak(listPemain, 2, 0, 428, 64, KARTU, 12)
+			f.ClipsDescendants = true
+			local b = { p = p, kotak = f, urut = 0 }
+			local alas = buat("TextButton", { Size = UDim2.fromOffset(428, 64), BackgroundTransparency = 1,
+				Text = "", AutoButtonColor = false, ZIndex = 1 }, f)
+
+			local lingkar = kotak(f, 10, 8, 44, 44, DALAM, 22)
+			b.cincin = tepi(lingkar, TEPI, 2)
+			fotoAvatar(lingkar, p.UserId, 22)
+			local jalurDarah = kotak(f, 10, 56, 44, 3, MATI, 2, 2)
+			b.darah = kotak(jalurDarah, 0, 0, 44, 3, TEMAN, 2, 3)
+
+			local nama = tulisan(f, p.DisplayName .. (p.HasVerifiedBadge and "  ✔" or ""),
+				66, 7, 208, 18, 13, TEKS, Enum.Font.GothamBlack)
+			nama.TextTruncate = Enum.TextTruncate.AtEnd
+			tulisan(f, "@" .. p.Name, 66, 25, 208, 15, 10, REDUP).TextTruncate = Enum.TextTruncate.AtEnd
+			b.meta = tulisan(f, "", 66, 43, 208, 15, 10, TEKS, Enum.Font.GothamBold)
+			b.meta.RichText = true
+			b.meta.TextTruncate = Enum.TextTruncate.AtEnd
+
+			local tblInspect = tombol(f, 280, 17, 96, 30, "Inspect", MATI, 9)
+			tblInspect.TextSize = 12
+			tblInspect.TextColor3 = HITAM
+			chrome(tblInspect)
+			tblInspect.Activated:Connect(function() bukaInspect(p) end)
+			b.panah = tombol(f, 382, 17, 38, 30, "▼", MATI, 9)
+			b.panah.TextSize = 11
+
+			local function bukaTutup()
+				terbuka = terbuka ~= b and b or nil
+				susunTata()
+			end
+			alas.Activated:Connect(bukaTutup)
+			b.panah.Activated:Connect(bukaTutup)
+
+			local function aksi(kolom, barisKe, teks, fungsi)
+				local t = tombol(f, 8 + (kolom - 1) * 139, 66 + (barisKe - 1) * 34, 134, 28, teks, MATI, 8)
+				t.TextSize = 11
+				t.Activated:Connect(function()
+					fungsi()
+					segarkanAngka()
 				end)
-				return ok and math.floor(v + 0.5) or nil
+				return t
 			end
-			local v = p:GetAttribute("Ping")
-			if type(v) ~= "number" then
-				local papan = p:FindFirstChild("leaderstats")
-				local nilai = papan and papan:FindFirstChild("Ping")
-				v = nilai and tonumber(nilai.Value)
+			local function salinId() salinKe(tostring(p.UserId), "ID " .. p.UserId) end
+			local function salinNama() salinKe(p.Name, "@" .. p.Name) end
+			if p == player then
+				aksi(1, 1, "Salin ID", salinId)
+				aksi(2, 1, "Salin nama", salinNama)
+				aksi(3, 1, "Link profil", function()
+					salinKe("https://www.roblox.com/users/" .. p.UserId .. "/profile", "Link profil")
+				end)
+			else
+				aksi(1, 1, "TP", function() tpKe(p) end)
+				b.nonton = aksi(2, 1, "Spectate", function() spectate(p) end)
+				b.jalan = aksi(3, 1, "Walk to", function() jalanKe(p) end)
+				b.tumpang = aksi(1, 2, "Headsit", function() headsit(p) end)
+				aksi(2, 2, "Salin ID", salinId)
+				aksi(3, 2, "Salin nama", salinNama)
 			end
-			return type(v) == "number" and math.floor(v + 0.5) or nil
-		end
-
-		local function segarkanAngka()
-			segarkanTombol()
-			local pusat = posisiBadan(player)
-			for _, b in ipairs(baris) do
-				local ping = pingMs(b.p)
-				local posisi = posisiBadan(b.p)
-				local jarak = "-"
-				if b.p == player then
-					jarak = "0"
-				elseif pusat and posisi then
-					jarak = tostring(math.floor((posisi - pusat).Magnitude + 0.5))
-				end
-				b.info.Text = "Ping " .. (ping and (ping .. " ms") or "-") .. "   •   " .. jarak .. " studs"
-			end
-		end
-
-		local function saring()
-			local kata = string.lower(cari.Text)
-			local n = 0
-			for _, b in ipairs(baris) do
-				local cocok = string.find(string.lower(b.p.DisplayName .. " " .. b.p.Name), kata, 1, true) ~= nil
-				b.kotak.Visible = cocok
-				if cocok then
-					b.kotak.Position = UDim2.fromOffset(2, n * 72)
-					n = n + 1
-				end
-			end
-			kosong.Visible = n == 0
-			listPemain.CanvasSize = UDim2.fromOffset(0, n * 72)
-			listPemain.CanvasPosition = Vector2.new(0, 0)
+			return b
 		end
 
 		susunPemain = function()
-			for _, v in ipairs(listPemain:GetChildren()) do v:Destroy() end
-			table.clear(baris)
-			local semuaPemain = pemainLain()
-			table.insert(semuaPemain, 1, player)
-			for _, p in ipairs(semuaPemain) do
-				local f = kotak(listPemain, 2, 0, 430, 66, KARTU, 12)
-				fotoAvatar(kotak(f, 8, 15, 36, 36, DALAM, 18), p.UserId, 18)
-				local nama = tulisan(f, p == player and (p.DisplayName .. " (Kamu)") or p.DisplayName,
-					52, 8, 154, 18, 12, TEKS, Enum.Font.GothamBlack)
-				nama.TextTruncate = Enum.TextTruncate.AtEnd
-				tulisan(f, "@" .. p.Name, 52, 26, 154, 16, 10, REDUP).TextTruncate = Enum.TextTruncate.AtEnd
-				local info = tulisan(f, "", 52, 43, 156, 15, 10, PUTIH, Enum.Font.GothamBold)
-				info.TextTruncate = Enum.TextTruncate.AtEnd
-				ikutTema(info, "TextColor3")
-
-				local function aksi(kolom, y, teks) -- kolom 1..3
-					local b = tombol(f, 212 + (kolom - 1) * 74, y, 68, 28, teks, MATI, 9)
-					b.TextSize = 10
-					return b
+			local ada = { [player] = true }
+			for _, p in ipairs(pemainLain()) do ada[p] = true end
+			for p, b in pairs(baris) do
+				if not ada[p] then
+					if terbuka == b then terbuka = nil end
+					-- logo chrome tombol Inspect ikut dibuang dari daftar tema
+					for i = #daftarChrome, 1, -1 do
+						if daftarChrome[i]:IsDescendantOf(b.kotak) then table.remove(daftarChrome, i) end
+					end
+					b.kotak:Destroy()
+					baris[p] = nil
 				end
-				local diri = p == player
-				local salinId = aksi(diri and 2 or 1, diri and 19 or 3, "Salin ID")
-				local salinNama = aksi(diri and 3 or 1, diri and 19 or 35, "Salin nama")
-				salinId.Activated:Connect(function() salinKe(tostring(p.UserId), "ID " .. p.UserId) end)
-				salinNama.Activated:Connect(function() salinKe(p.Name, "@" .. p.Name) end)
-				local nonton, jalan, tumpang
-				if not diri then
-					aksi(2, 3, "TP").Activated:Connect(function()
-						tpKe(p)
-						segarkanTombol()
-					end)
-					jalan = aksi(2, 35, "Walk to")
-					jalan.Activated:Connect(function()
-						jalanKe(p)
-						segarkanTombol()
-					end)
-					nonton = aksi(3, 3, "Spectate")
-					nonton.Activated:Connect(function()
-						if ditonton == p then stopNonton() else tonton(p) end
-						catUniversal()
-						segarkanTombol()
-					end)
-					tumpang = aksi(3, 35, "Headsit")
-					tumpang.Activated:Connect(function()
-						headsit(p)
-						segarkanTombol()
-					end)
-				end
-				table.insert(baris, { p = p, kotak = f, info = info, nonton = nonton, jalan = jalan, tumpang = tumpang })
 			end
-			saring()
+			for p in pairs(ada) do
+				if not baris[p] then
+					baris[p] = buatKartu(p)
+					cekTeman(p)
+				end
+			end
+			hitungUrutan()
 			segarkanAngka()
 		end
 
-		sambung(cari:GetPropertyChangedSignal("Text"), saring)
+		tblUrut.Activated:Connect(function()
+			urutKe = urutKe % #URUT + 1
+			hitungUrutan()
+		end)
+		sambung(cari:GetPropertyChangedSignal("Text"), function()
+			susunTata()
+			listPemain.CanvasPosition = Vector2.new(0, 0)
+		end)
 
-		local jeda = 0
-		sambung(RunService.Heartbeat, function(dt) -- angka ping & studs jalan terus selagi halamannya dibuka
-			if not (isi.pemain.Visible and hal.Visible) then return end
+		local jeda, tampakLama = 0, false
+		sambung(RunService.Heartbeat, function(dt) -- angka jalan terus selagi halamannya dibuka
+			local tampak = isi.pemain.Visible and hal.Visible and panel.Visible
+			if tampak and not tampakLama then
+				hitungUrutan()
+				jeda = 1
+			end
+			tampakLama = tampak
+			if not tampak then return end
 			jeda = jeda + dt
-			if jeda >= 0.5 then
+			if jeda >= 0.4 then
 				jeda = 0
 				segarkanAngka()
 			end
