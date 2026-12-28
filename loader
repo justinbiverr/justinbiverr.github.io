@@ -13281,6 +13281,176 @@ end
 			end
 		end
 
+		---------------------------------------------- JOGET BARENG TEMEN (kembaran, cuma di layar sendiri)
+		local Teman = { pilih = {}, MAKS = 3 }
+		-- posisi temen dari kita: { ke samping, ke belakang } dalam stud
+		Teman.FORMASI = {
+			{ { 3.6, 0 } },
+			{ { 3.6, 1.5 }, { -3.6, 1.5 } },
+			{ { 3.6, 0 }, { -2.6, 3 }, { 6.2, 3 } },
+		}
+
+		function Teman.jumlah()
+			local n = 0
+			for _, p in ipairs(Players:GetPlayers()) do
+				if Teman.pilih[p.UserId] then n = n + 1 end
+			end
+			return n
+		end
+
+		-- sembunyikan temen asli, nilai lamanya dicatat biar bisa dibalikin
+		function Teman.ubah(s, o, sifat, nilai)
+			table.insert(s.asli, { o, sifat, o[sifat] })
+			o[sifat] = nilai
+		end
+
+		function Teman.pasang(s, root, humanoid, track)
+			local daftar = {}
+			for _, p in ipairs(Players:GetPlayers()) do
+				if Teman.pilih[p.UserId] and #daftar < Teman.MAKS then
+					local c = p.Character
+					local h = c and c:FindFirstChildOfClass("Humanoid")
+					local r = c and c:FindFirstChild("HumanoidRootPart")
+					if h and r and h.RigType == Enum.HumanoidRigType.R15 then
+						table.insert(daftar, { c = c, h = h, r = r })
+					else
+						notif(p.DisplayName .. " gak bisa diajak (R6 / kejauhan)")
+					end
+				end
+			end
+			local formasi = Teman.FORMASI[#daftar]
+			if not formasi then return end -- solo
+
+			local skala = math.clamp(root.Size.Y / 2, 0.7, 3)
+			local lantai = root.Position.Y - humanoid.HipHeight - root.Size.Y / 2
+			local kiri, kanan, belakang = 0, 0, 0
+			for i, t in ipairs(daftar) do
+				pcall(function()
+					local bolehDulu = t.c.Archivable
+					t.c.Archivable = true
+					local kembar = t.c:Clone()
+					t.c.Archivable = bolehDulu
+					local akar = kembar:FindFirstChild("HumanoidRootPart")
+					for _, d in ipairs(kembar:GetDescendants()) do
+						if d:IsA("LuaSourceContainer") or d:IsA("Sound") or d:IsA("Tool") then
+							d:Destroy()
+						elseif d:IsA("BasePart") then
+							d.Anchored = d == akar
+							d.CanCollide, d.CanTouch, d.CanQuery, d.Massless = false, false, false, true
+						end
+					end
+					local hk = kembar:FindFirstChildOfClass("Humanoid")
+					hk.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+
+					local x, z = formasi[i][1] * skala, formasi[i][2] * skala
+					local letak = Vector3.new(root.Position.X, lantai + t.h.HipHeight + t.r.Size.Y / 2, root.Position.Z)
+						+ s.kanan * x - s.depan * z
+					kembar.PrimaryPart = akar
+					kembar:PivotTo(CFrame.lookAt(letak, letak + s.depan))
+					kembar.Name = "BY1_Kembar"
+					kembar.Parent = workspace
+					table.insert(s.teman, { model = kembar })
+
+					local animator = hk:FindFirstChildOfClass("Animator") or buat("Animator", {}, hk)
+					local tk = animator:LoadAnimation(track.Animation)
+					tk.Priority = Enum.AnimationPriority.Action4
+					tk.Looped = true
+					s.teman[#s.teman].track = tk
+
+					for _, d in ipairs(t.c:GetDescendants()) do
+						if d:IsA("BasePart") or d:IsA("Decal") then
+							Teman.ubah(s, d, "Transparency", 1)
+						elseif d:IsA("BillboardGui") then
+							Teman.ubah(s, d, "Enabled", false)
+						end
+					end
+					Teman.ubah(s, t.h, "DisplayDistanceType", Enum.HumanoidDisplayDistanceType.None)
+					kiri, kanan, belakang = math.min(kiri, x), math.max(kanan, x), math.max(belakang, z)
+				end)
+			end
+			if #s.teman == 0 then notif("Temen gagal dimuat") return end
+			-- kamera ngebidik tengah rombongan, dan tahu selebar apa rombongannya
+			s.geserGrup = s.kanan * ((kiri + kanan) / 2) - s.depan * (belakang / 2)
+			s.lebar = kanan - kiri + 3.5 * skala
+			s.pusat = s.pusat + s.geserGrup
+		end
+
+		-- samakan joget kembaran dengan joget kita
+		function Teman.sinkron(s, track)
+			if not track.IsPlaying then return end
+			for _, m in ipairs(s.teman) do
+				local t = m.track
+				if t then
+					if not t.IsPlaying then t:Play(0.3) end
+					if math.abs(t.TimePosition - track.TimePosition) > 0.06 then t.TimePosition = track.TimePosition end
+					t:AdjustSpeed(track.Speed)
+				end
+			end
+		end
+
+		function Teman.bersihkan(s)
+			for _, m in ipairs(s.teman) do m.model:Destroy() end
+			for _, a in ipairs(s.asli) do
+				pcall(function() a[1][a[2]] = a[3] end)
+			end
+			s.teman, s.asli = {}, {}
+		end
+
+		function Teman.pasangUI(hal)
+			local buka = tombol(hal, 312, 240, 142, 32, "", KARTU, 11)
+			buka.TextSize = 11
+			local function segar()
+				local n = Teman.jumlah()
+				buka.Text = n == 0 and "Temen: solo" or ("Temen: ber-" .. (math.min(n, Teman.MAKS) + 1))
+			end
+			segar()
+
+			local lapis = buat("TextButton", { Size = UDim2.fromOffset(470, 294), Text = "", AutoButtonColor = false,
+				BackgroundColor3 = rgb(22, 19, 36), BorderSizePixel = 0, ZIndex = 10, Visible = false }, hal)
+			tulisan(lapis, "AJAK TEMEN (maks. 3)", 16, 10, 300, 18, 12, PUTIH, Enum.Font.GothamBlack)
+			tulisan(lapis, "Kembaran temen cuma keliatan di layar lu.", 16, 30, 438, 14, 10, REDUP)
+			local gulir = buat("ScrollingFrame", { Position = UDim2.fromOffset(16, 52), Size = UDim2.fromOffset(438, 190),
+				BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 3, ZIndex = 2 }, lapis)
+			local selesai = tombol(lapis, 16, 252, 438, 32, "Selesai", KARTU, 11)
+
+			local function isiDaftar()
+				for _, o in ipairs(gulir:GetChildren()) do o:Destroy() end
+				local n = 0
+				for _, p in ipairs(Players:GetPlayers()) do
+					if p ~= player then
+						local baris = tombol(gulir, 8, n * 36 + 2, 416, 32, p.DisplayName .. "  (@" .. p.Name .. ")", KARTU, 10)
+						baris.TextSize = 11
+						local function cat()
+							local ya = Teman.pilih[p.UserId] == true
+							isiChrome(baris, ya, KARTU)
+							baris.TextColor3 = ya and HITAM or TEKS
+						end
+						cat()
+						baris.Activated:Connect(function()
+							if Teman.pilih[p.UserId] then
+								Teman.pilih[p.UserId] = nil
+							elseif Teman.jumlah() < Teman.MAKS then
+								Teman.pilih[p.UserId] = true
+							else
+								notif("Maksimal 3 temen (jadi ber-4)")
+							end
+							cat()
+							segar()
+						end)
+						n = n + 1
+					end
+				end
+				if n == 0 then tulisan(gulir, "Belum ada player lain di server ini.", 8, 8, 416, 18, 11, REDUP) end
+				gulir.CanvasSize = UDim2.fromOffset(0, n * 36 + 4)
+			end
+			buka.Activated:Connect(function()
+				isiDaftar()
+				segar()
+				lapis.Visible = true
+			end)
+			selesai.Activated:Connect(function() lapis.Visible = false end)
+		end
+
 		---------------------------------------------- STOP
 		local segarkanKartu
 
@@ -13306,6 +13476,7 @@ end
 					s.humanoid.DisplayDistanceType = s.nama
 				end
 				s.layar:Destroy()
+				Teman.bersihkan(s)
 				for _, g in ipairs(s.disembunyikan) do
 					if g.Parent then g.Enabled = true end
 				end
@@ -13331,9 +13502,11 @@ end
 				rapat = 1, aspek = ASPEK[rasio] or kamera.ViewportSize.X / kamera.ViewportSize.Y, bobotKepala = modeKamera == "kepala" and 1 or 0,
 				bobotBody = modeKamera == "body" and 1 or 0,
 				tunggu = mundur and 3 or 0.35, mulai = false,
+				teman = {}, asli = {}, geserGrup = Vector3.new(), lebar = nil,
 			}
 			jalan = s
 			aktif.trending = true
+			Teman.pasang(s, root, humanoid, track)
 
 			-- layar bersih buat rekam
 			if bersih then
@@ -13492,6 +13665,8 @@ end
 					end
 				end
 
+				Teman.sinkron(s, track)
+
 				local langkah = math.min(dt, 0.1)
 				local function redam(laju) return 1 - math.exp(-langkah * laju) end
 				-- sebelum lagu mulai, kamera udah meluncur (ujung jalur nyambung ke awal)
@@ -13509,18 +13684,29 @@ end
 				-- di 9:16 kameranya mundur dikit biar tangan gak kepotong
 				local mundurin = 1 + 0.12 * (1 - mulus((s.aspek - 9 / 16) / (16 / 9 - 9 / 16)))
 
-				s.pusat = s.pusat:Lerp(root.Position, redam(6))
+				s.pusat = s.pusat:Lerp(root.Position + s.geserGrup, redam(6))
 				local sudut = math.rad(k.a)
 				local arah = s.depan * math.cos(sudut) + s.kanan * math.sin(sudut)
 				local sasaran = s.pusat + Vector3.new(0, k.l * skalaBadan, 0)
-				local posisi = s.pusat + arah * (k.r * mundurin * skalaBadan) + Vector3.new(0, k.h * skalaBadan, 0)
+				local function jarakMuat(fov) -- jarak minimal biar semua temen masuk bingkai (solo = 0)
+					if not s.lebar then return 0 end
+					return s.lebar / 2 / (math.tan(math.rad(fov) / 2) * s.aspek)
+				end
+				local posisi = s.pusat + arah * math.max(k.r * mundurin * skalaBadan, jarakMuat(k.f))
+					+ Vector3.new(0, k.h * skalaBadan, 0)
 				local zoom = k.f
 
 				-- mode ikut kepala / body: nempel ketat biar kamera ikut ngebounce sama jogetnya
 				local function ikuti(nama, cadangan)
 					local bagian = char:FindFirstChild(nama) or char:FindFirstChild(cadangan) or root
+					local titik, n = bagian.Position, 1
+					for _, m in ipairs(s.teman) do -- rame-rame: ikuti rata-ratanya
+						local b = m.model:FindFirstChild(nama) or m.model:FindFirstChild(cadangan)
+						if b then titik, n = titik + b.Position, n + 1 end
+					end
+					titik = titik / n
 					-- angka 28 = seberapa nempel. gedein = makin ngebounce, kecilin = makin kalem
-					s[nama] = (s[nama] or bagian.Position):Lerp(bagian.Position, redam(28))
+					s[nama] = (s[nama] or titik):Lerp(titik, redam(28))
 					return s[nama]
 				end
 				local kepala, badanAtas = ikuti("Head", "HumanoidRootPart"), ikuti("UpperTorso", "Torso")
@@ -13540,20 +13726,22 @@ end
 					local lihat = titik + Vector3.new(0, turun * skalaBadan, 0)
 					local putarnya = math.rad(goyang * 7)
 					local ke = s.depan * math.cos(putarnya) + s.kanan * math.sin(putarnya)
-					local dari = lihat + ke * (jauh * mundurin * skalaBadan) + Vector3.new(0, naik * skalaBadan, 0)
+					local dari = lihat + ke * math.max(jauh * mundurin * skalaBadan, jarakMuat(zoomnya))
+						+ Vector3.new(0, naik * skalaBadan, 0)
 					sasaran = sasaran:Lerp(lihat, w)
 					posisi = posisi:Lerp(dari, w)
 					zoom = lerp(zoom, zoomnya, w)
 				end
 				-- urutan: bobot, titik, geser lihat, JARAK (gedein = makin jauh), tinggi kamera, zoom
-				campur(s.bobotKepala, kepala, -0.8, 8.5, 0.2, 42)
-				campur(s.bobotBody, badanAtas, -0.8, 12, 0.5, 42)
+				campur(s.bobotKepala, kepala, -0.8, 11, 0.2, 42)
+				campur(s.bobotBody, badanAtas, -0.8, 12, 3, 42)
 
 				-- jangan nembus tembok / atap
 				local buangan = {}
 				for _, p in ipairs(Players:GetPlayers()) do
 					if p.Character then table.insert(buangan, p.Character) end
 				end
+				for _, m in ipairs(s.teman) do table.insert(buangan, m.model) end
 				saring.FilterDescendantsInstances = buangan
 				local jarak = posisi - sasaran
 				local kena = workspace:Raycast(sasaran, jarak, saring)
@@ -13766,12 +13954,12 @@ end
 		saklarKecil(312, 200, 142, function() return ulangi end, function() return "Loop" end,
 			function() ulangi = not ulangi end)
 
-		saklarKecil(16, 240, 216, function() return false end,
-			function() return mulaiDiDrop and "Dance mulai: pas drop" or "Dance mulai: awal lagu" end,
+		saklarKecil(16, 240, 142, function() return false end,
+			function() return mulaiDiDrop and "Mulai: pas drop" or "Mulai: awal lagu" end,
 			function() mulaiDiDrop = not mulaiDiDrop end)
-		local kurang = tombol(hal2, 238, 240, 56, 32, "−0.1", KARTU, 11)
-		local nilai = tulisan(hal2, "0.0 dtk", 298, 240, 96, 32, 12, TEKS, Enum.Font.GothamBlack, TENGAH)
-		local tambah = tombol(hal2, 398, 240, 56, 32, "+0.1", KARTU, 11)
+		local kurang = tombol(hal2, 164, 240, 44, 32, "−0.1", KARTU, 11)
+		local nilai = tulisan(hal2, "0.0 dtk", 210, 240, 52, 32, 12, TEKS, Enum.Font.GothamBlack, TENGAH)
+		local tambah = tombol(hal2, 264, 240, 42, 32, "+0.1", KARTU, 11)
 		kurang.TextSize, tambah.TextSize = 12, 12
 		local function ubahGeser(d)
 			geser = math.floor((geser + d) * 10 + 0.5) / 10
@@ -13779,6 +13967,8 @@ end
 		end
 		kurang.Activated:Connect(function() ubahGeser(-0.1) end)
 		tambah.Activated:Connect(function() ubahGeser(0.1) end)
+
+		Teman.pasangUI(hal2)
 
 		tulisan(hal2, "Stop: ketuk layar → STOP (atau jalan / lompat). Tombol H = bar.", 16, 276, 438, 16, 10, REDUP)
 
