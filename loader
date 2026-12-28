@@ -7274,6 +7274,20 @@ local Aura = (function()
 			end
 		end
 
+		function aura.sembunyi()
+			if not S then return end
+			for _, v in pairs(S) do
+				if type(v) == "table" then
+					if v.o then v.o.Visible = false
+					else
+						for _, x in ipairs(v) do
+							if x.o then x.o.Visible = false end
+						end
+					end
+				end
+			end
+		end
+
 		-- cincin pindai; panggil tanpa argumen buat menyembunyikan
 		function aura.pindai(x, y, rx, ry, warna)
 			if not S then return end
@@ -7472,11 +7486,11 @@ end
 Aura.mini = Aura.buat(panggung, 1, 3)
 
 -- titik warna api (nempel di sisi kanan preview)
-local wadahWarna = kotak(panggung, 198, 12, 34, 202, nil, nil, 3)
+local wadahWarna = kotak(panggung, 198, 12, 34, 202, nil, nil, 4)
 local cincin = {}
 
 -- slider ukuran api (nempel di bawah preview)
-local pilUkuran = kotak(panggung, 10, 240, 220, 44, KARTU, 22, 3)
+local pilUkuran = kotak(panggung, 10, 240, 220, 44, KARTU, 22, 4)
 tulisan(pilUkuran, "Ukuran", 14, 0, 50, 44, 12, TEKS, Enum.Font.GothamBold)
 local area = buat("TextButton", { Position = UDim2.fromOffset(72, 0), Size = UDim2.fromOffset(98, 44),
 	BackgroundTransparency = 1, Text = "", AutoButtonColor = false, ZIndex = 2 }, pilUkuran)
@@ -16157,6 +16171,8 @@ do
 	vp.CurrentCamera = kamera
 
 	local model, charLama, capLama
+	local akarAsli, pasanganPart, apiMata = nil, {}, {}
+	local dasar, pusat, ukurBadan = -3, Vector3.zero, Vector3.new(4, 5.5, 1)
 	local sudut, dekat, tunggu = 0, false, 0
 
 	-- avatar siapa yang lagi diatur
@@ -16202,11 +16218,38 @@ do
 		local root = model and akarBadan(model)
 		if not root then return end
 		local head = model:FindFirstChild("Head")
-		local cf, ukuran = model:GetBoundingBox()
-		local fokus, jarak = cf.Position, ukuran.Y * 2.1
+		local fokus, jarak = pusat, ukurBadan.Y * 2.1
 		if dekat and head then fokus, jarak = head.Position + Vector3.new(0, 0.3, 0), 9 end
 		local arah = (root.CFrame.Rotation * CFrame.Angles(0, sudut, 0)).LookVector
 		kamera.CFrame = CFrame.lookAt(fokus + arah * jarak, fokus)
+	end
+
+	-- pasangkan part asli dengan kembarannya (urutan anak hasil Clone sama persis)
+	local function pasangkan(a, b)
+		local isiKlon, j = b:GetChildren(), 1
+		for _, anak in ipairs(a:GetChildren()) do
+			if anak.Archivable then
+				local kembar = isiKlon[j]
+				j = j + 1
+				if kembar then
+					if anak:IsA("BasePart") then table.insert(pasanganPart, { kembar, anak }) end
+					pasangkan(anak, kembar)
+				end
+			end
+		end
+	end
+
+	-- tiru pose karakter asli (badan tetap di tengah panggung)
+	local function salinPose()
+		if not (akarAsli and akarAsli.Parent) then return end
+		local balik = akarAsli.CFrame:Inverse()
+		for _, pas in ipairs(pasanganPart) do
+			if pas[2].Parent then pas[1].CFrame = balik * pas[2].CFrame end
+		end
+		local head = model and model:FindFirstChild("Head")
+		if head then
+			for _, a in ipairs(apiMata) do a[1].CFrame = head.CFrame * a[2] end
+		end
 	end
 
 	local function susun(char)
@@ -16215,14 +16258,33 @@ do
 		local m = char:Clone()
 		char.Archivable = boleh
 		if not m then return end
+		table.clear(pasanganPart)
+		table.clear(apiMata)
+		pasangkan(char, m)
+		-- sendi dibuang: tiap part digerakkan langsung ngikutin aslinya
 		for _, v in ipairs(m:GetDescendants()) do
-			if v:IsA("LuaSourceContainer") or v:IsA("Sound") then v:Destroy() end
+			if v:IsA("LuaSourceContainer") or v:IsA("Sound") or v:IsA("JointInstance")
+				or v:IsA("WeldConstraint") or v:IsA("Constraint") or v:IsA("ForceField") then
+				v:Destroy()
+			elseif v:IsA("Humanoid") then
+				pcall(function()
+					v.RequiresNeck, v.BreakJointsOnDeath = false, false
+					v.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+				end)
+			elseif v:IsA("BasePart") then
+				v.Anchored = true
+				v.LocalTransparencyModifier = 0
+			end
 		end
-		local root = akarBadan(m)
-		if root then root.Anchored = true end
 		dunia:ClearAllChildren()
 		m.Parent = dunia
-		model = m
+		model, akarAsli = m, akarBadan(char)
+		salinPose()
+
+		local hum = char:FindFirstChildOfClass("Humanoid")
+		dasar = (hum and hum.RigType == Enum.HumanoidRigType.R15) and -(hum.HipHeight + akarAsli.Size.Y / 2) or -3
+		local cf, ukuran = m:GetBoundingBox()
+		pusat, ukurBadan = cf.Position, ukuran
 
 		-- partikel api gak tampil di ViewportFrame, jadi diganti titik menyala
 		local head, cfg = m:FindFirstChild("Head"), cfgEdit()
@@ -16236,8 +16298,10 @@ do
 				api.Material = Enum.Material.Neon
 				api.Color = WARNA[cfg.warna][2]
 				api.Anchored = true
-				api.CFrame = head.CFrame * CFrame.new(posLeher + Vector3.new(x, 0.469, -0.227))
+				local geser = CFrame.new(posLeher + Vector3.new(x, 0.469, -0.227))
+				api.CFrame = head.CFrame * geser
 				api.Parent = m
+				table.insert(apiMata, { api, geser })
 			end
 		end
 		arahkan()
@@ -16253,6 +16317,7 @@ do
 		if not char or not akarBadan(char) then
 			dunia:ClearAllChildren()
 			model, charLama = nil, nil
+			Aura.mini.sembunyi()
 			return
 		end
 		local baru = cap(char)
@@ -16260,6 +16325,21 @@ do
 			charLama, capLama = char, baru
 			susun(char)
 		end
+	end)
+
+	-- LIVE: pose ditiru tiap frame, aura ditempel di kaki sesuai kamera
+	sambung(RunService.RenderStepped, function()
+		if not (panel.Visible and tabAktif == 1 and model) then
+			return
+		end
+		salinPose()
+
+		local fokus = 116 / math.tan(math.rad(kamera.FieldOfView) / 2)
+		local r = kamera.CFrame:PointToObjectSpace(Vector3.new(0, dasar, 0))
+		local skala = fokus / math.max(-r.Z, 0.5)
+		local x, y = 100 + r.X * skala, 120 - r.Y * skala
+		local rx = 2 * skala
+		Aura.mini.gambar(x, y, rx, rx * 0.25, ukurBadan.Y * skala, TEMA.aksen)
 	end)
 
 	-- geser kiri kanan buat muter avatar
@@ -16285,7 +16365,7 @@ do
 
 	-- di atas tombol zoom: hapus rambut & aksesoris kepala bawaan
 	local polos = tombol(panggung, 8, 182, 86, 24, "Kepala polos", KARTU, 10)
-	polos.TextSize, polos.ZIndex = 11, 3
+	polos.TextSize, polos.ZIndex = 11, 4
 	catPolos = function()
 		local nyala = cfgEdit().polos
 		polos.Text = nyala and "Polos: ON" or "Kepala polos"
@@ -16302,7 +16382,7 @@ do
 	catPolos()
 
 	local lihat = tombol(panggung, 8, 210, 86, 24, "Zoom kepala", KARTU, 10)
-	lihat.TextSize, lihat.ZIndex = 11, 3
+	lihat.TextSize, lihat.ZIndex = 11, 4
 	lihat.Activated:Connect(function()
 		dekat = not dekat
 		lihat.Text = dekat and "Lihat badan" or "Zoom kepala"
@@ -16356,11 +16436,10 @@ end
 kecilkan.Activated:Connect(function() tampil(false) end)
 buka.Activated:Connect(function() tampil(true) end)
 
--- animasi karakter mini + aura
+-- animasi karakter mini
 sambung(RunService.RenderStepped, function(dt)
 	if not panel.Visible or tabAktif ~= 1 then return end
 	gerakMini(dt)
-	Aura.mini.gambar(120, 228, 66, 17, 180, TEMA.aksen)
 end)
 
 ---------------------------------------------------------------- WARNA & TOMBOL
