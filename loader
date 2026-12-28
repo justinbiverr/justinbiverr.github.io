@@ -10220,6 +10220,118 @@ end
 		task.delay(0.5, function() a:Destroy() end)
 	end
 
+	------------------------------------------------ SUARA DASH (dibuat sendiri, disimpan jadi WAV)
+	local suaraDash = (function()
+		local RATE = 22050
+		local acak = Random.new(7)
+
+		local function wav(durasi, fungsi)
+			local n = math.floor(RATE * durasi)
+			local data, puncak = {}, 0.001
+			for i = 0, n - 1 do
+				data[i + 1] = fungsi(i / RATE, i / n)
+				puncak = math.max(puncak, math.abs(data[i + 1]))
+			end
+			local b = buffer.create(44 + n * 2)
+			buffer.writestring(b, 0, "RIFF")
+			buffer.writeu32(b, 4, 36 + n * 2)
+			buffer.writestring(b, 8, "WAVEfmt ")
+			buffer.writeu32(b, 16, 16)
+			buffer.writeu16(b, 20, 1) -- PCM
+			buffer.writeu16(b, 22, 1) -- mono
+			buffer.writeu32(b, 24, RATE)
+			buffer.writeu32(b, 28, RATE * 2)
+			buffer.writeu16(b, 32, 2)
+			buffer.writeu16(b, 34, 16)
+			buffer.writestring(b, 36, "data")
+			buffer.writeu32(b, 40, n * 2)
+			for i = 1, n do
+				local pudar = math.min(1, i / 60, (n - i) / 400) -- biar tidak "tek"
+				buffer.writei16(b, 42 + i * 2, math.floor(data[i] / puncak * 30000 * pudar))
+			end
+			return buffer.tostring(b)
+		end
+
+		-- saringan noise: yang lewat cuma sekitar frekuensi f
+		local function saring()
+			local rendah, tengah = 0, 0
+			return function(x, f, q)
+				local k = 2 * math.sin(math.pi * math.min(f, 5000) / RATE)
+				rendah = rendah + k * tengah
+				tengah = tengah + k * (x - rendah - q * tengah)
+				return tengah
+			end
+		end
+
+		local BUNYI = {
+			angin = function() -- "wuussh"
+				local a, b = saring(), saring()
+				return wav(0.5, function(_, p)
+					local x = acak:NextNumber(-1, 1)
+					local naik = math.sin(math.min(p * 1.6, 1) * math.pi * 0.8)
+					local isi = a(x, 350 + 2600 * naik, 0.35) + b(x, 180 + 600 * naik, 0.6) * 0.8
+					return isi * math.min(p * 9, 1) * (1 - p) ^ 1.6
+				end)
+			end,
+			kilat = function() -- "zzrrt"
+				local a, fase, tahan = saring(), 0, 0
+				return wav(0.36, function(t, p)
+					fase = (fase + (1500 * (1 - p) ^ 2 + 90) / RATE) % 1
+					if acak:NextNumber() < 0.012 then tahan = acak:NextNumber(0.2, 1) end
+					local setrum = a(acak:NextNumber(-1, 1), 3200, 0.5) * tahan
+					local gigi = (fase * 2 - 1) * (0.6 + 0.4 * math.sin(t * 380))
+					return (gigi * 0.55 + setrum * 0.8) * (1 - p) ^ 1.3
+				end)
+			end,
+			warp = function() -- dentuman + desingan teleport
+				local fase, bawah = 0, 0
+				return wav(0.55, function(t, p)
+					local f = 220 + 1500 * math.sin(math.min(p * 1.4, 1) * math.pi) ^ 2
+					fase = fase + f / RATE
+					bawah = bawah + (130 * math.exp(-t * 9) + 35) / RATE
+					local desing = math.sin(fase * 2 * math.pi + math.sin(fase * 0.5 * math.pi) * 2)
+					local dentum = math.sin(bawah * 2 * math.pi) * math.exp(-t * 8)
+					return desing * 0.45 * math.sin(p * math.pi) ^ 0.7 + dentum
+				end)
+			end,
+		}
+
+		local S = { jenis = "angin", volume = 0.7 }
+		local asset = {}
+
+		local function ambilAsset(jenis)
+			if asset[jenis] == nil then
+				local ambil = getcustomasset or getsynasset
+				local ok, hasil = pcall(function()
+					local file = "BY1_dash_" .. jenis .. ".wav"
+					writefile(file, BUNYI[jenis]())
+					return ambil(file)
+				end)
+				asset[jenis] = ok and hasil or false
+				if not ok then warn("[Panel by #1] suara dash:", hasil) end
+			end
+			return asset[jenis]
+		end
+
+		function S.mainkan()
+			if S.jenis == "mati" then return end
+			local id = ambilAsset(S.jenis)
+			local o = Instance.new("Sound")
+			o.Name = "BY1_SuaraDash"
+			o.SoundId = id or "rbxasset://sounds/action_falling.mp3" -- executor tanpa getcustomasset
+			o.Volume = S.volume
+			o.PlaybackSpeed = (id and 1 or 2) * (0.95 + math.random() * 0.1)
+			o.Parent = game:GetService("SoundService")
+			o:Play()
+			if not id then
+				task.delay(0.35, function() halus(o, { Volume = 0 }, 0.15) end)
+			end
+			task.delay(1.2, function() o:Destroy() end)
+		end
+
+		return S
+	end)()
+
 	local function dash()
 		if not aktif.dash or aktif.freecam or not dashSiap then return end
 		local char, humanoid, root = karakterSiap()
@@ -10239,6 +10351,7 @@ end
 		if track then track:Play(0.05, 1, 1.4) end
 
 		percikan(root)
+		suaraDash.mainkan()
 		local kamera = workspace.CurrentCamera
 		if not aktif.fly then
 			local fov = kamera.FieldOfView
@@ -10630,7 +10743,20 @@ end
 	function() return lajuDash end, function(v) lajuDash = v end)
 	pilihan(isi.dash, 72, "Bayangan badan", { { "Nyala", true }, { "Mati", false } },
 	function() return bayangDash end, function(v) bayangDash = v end)
-	tulisan(isi.dash, "Nyalain dulu, terus PC: tekan X. HP: tombol DASH di kanan layar.", 16, 148, 438, 18, 11, REDUP)
+	pilihan(isi.dash, 144, "Suara (cuma kamu yang dengar)",
+		{ { "Angin", "angin" }, { "Kilat", "kilat" }, { "Warp", "warp" }, { "Mati", "mati" } },
+	function() return suaraDash.jenis end,
+	function(v)
+		suaraDash.jenis = v
+		suaraDash.mainkan() -- langsung dicoba
+	end)
+	pilihan(isi.dash, 212, "Volume", { { "Pelan", 0.35 }, { "Sedang", 0.7 }, { "Keras", 1.4 } },
+	function() return suaraDash.volume end,
+	function(v)
+		suaraDash.volume = v
+		suaraDash.mainkan()
+	end)
+	tulisan(isi.dash, "PC: tekan X. HP: tombol DASH di kanan layar.", 16, 276, 438, 16, 11, REDUP)
 
 	pilihan(isi.balon, 0, "Arah", { { "Naik pelan", 4 }, { "Diam", 0 }, { "Turun pelan", -3 } },
 	function() return lajuBalon end,
@@ -12285,12 +12411,63 @@ end
 		local lajuOrbit, jarakOrbit, tinggiOrbit = 0.5, 12, 3
 		local orbit = {}
 
+		local modeOrbit = "klasik"
+		-- tiap mode: mengembalikan sudut, jari-jari, tinggi, fov, miring kamera, titik lihat (Y)
+		-- w = waktu (ikut Kecepatan), R = Jarak, H = Tinggi, depan = arah hadap karakter
+		local function rumusOrbit(mode, w, R, H, depan)
+			if mode == "vertigo" then -- dolly zoom: badan tetap, latar "melar"
+				local fov = 60 + 30 * math.sin(w * 1.6)
+				local k = math.tan(math.rad(35)) / math.tan(math.rad(fov / 2))
+				return depan + w * 0.45, R * k, H * k * 0.6, fov, 0, 0
+			elseif mode == "bullet" then -- nyapu cepat lalu nyaris beku
+				local c = w / 1.3
+				local n, f = math.floor(c), c % 1
+				local u = math.min(f / 0.35, 1)
+				local e = u * u * (3 - 2 * u)
+				local hentak = math.sin(u * math.pi)
+				return depan + (n + e * 0.9 + f * 0.1) * math.rad(135), R * (0.65 + 0.55 * hentak),
+					H * 0.5 + math.sin(c * 2.1) * 1.5, 55 + 28 * hentak, 0.16 * hentak, 0
+			elseif mode == "drone" then -- drone FPV: naik turun, miring di tikungan
+				local a = w * 1.5
+				return a, R * (1 + 0.32 * math.sin(a * 2.3)), H + 1 + 3 * math.sin(a * 1.7), 85,
+					0.32 * math.cos(a * 1.7), math.sin(a * 3.1) * 0.4
+			elseif mode == "pendulum" then -- ayunan di depan muka
+				local ayun = math.sin(w * 1.8)
+				return depan + ayun * math.rad(80), R * 0.85, H * 0.4 + ayun * ayun * 4.5, 65,
+					-ayun * 0.22, 0
+			elseif mode == "tornado" then -- spiral dari kaki ke atas, lalu turun lagi
+				local p = 0.5 - 0.5 * math.cos(w * 0.9)
+				return w * 2.6, R * (0.45 + 0.85 * p), -2 + p * (H + 10), 78 - 18 * p,
+					0.2 * math.sin(w * 0.9), -1 + p
+			end
+			return w, R, H, nil, 0, 0 -- klasik
+		end
+
+		-- video klip: potongan kamera { sudut dari depan, x jarak, tinggi, fov, miring, lihatY }
+		local SHOT = {
+			{ 0.35, 0.45, 1, 45, 0, 1 }, -- close up
+			{ -0.6, 0.7, -3, 82, -0.08, 0.5 }, -- low angle
+			{ 1.57, 0.95, 0, 50, 0, 0 }, -- samping
+			{ 0.2, 0.18, 14, 68, 0, -1 }, -- dari atas
+			{ 2.7, 1.5, 4, 40, 0, 0 }, -- jauh dari belakang
+			{ -1.1, 0.6, 0.5, 65, 0.32, 0.5 }, -- miring
+		}
+		local function rumusKlip(w, R, H, depan)
+			local c = w / 1.2
+			local n, f = math.floor(c), c % 1
+			local s = SHOT[n % #SHOT + 1]
+			local maju = n % 2 == 0 and 1 or -1
+			return depan + s[1] + maju * (f - 0.5) * 0.35, math.max(1.5, R * s[2] * (1.06 - f * 0.12)),
+				s[3] + (H - 3) * 0.3, s[4], s[5] + (s[2] < 0.2 and f * 0.6 or 0), s[6]
+		end
+
 		local function stopOrbit()
 			if not aktif.orbit then return end
 			aktif.orbit = false
 			RunService:UnbindFromRenderStep("BY1_Orbit")
 			local kamera = workspace.CurrentCamera
 			kamera.CameraType = orbit.tipe
+			kamera.FieldOfView = orbit.fov
 			local _, humanoid = karakterSiap()
 			if humanoid then kamera.CameraSubject = humanoid end
 		end
@@ -12298,7 +12475,8 @@ end
 		local function mulaiOrbit()
 			if not karakterSiap() then notif("Karakter belum siap") return end
 			local kamera = workspace.CurrentCamera
-			orbit.tipe, orbit.sudut = kamera.CameraType, 0
+			orbit.tipe, orbit.fov = kamera.CameraType, kamera.FieldOfView
+			orbit.waktu, orbit.depan, orbit.shot = 0, nil, nil
 			kamera.CameraType = Enum.CameraType.Scriptable
 			aktif.orbit = true
 			RunService:BindToRenderStep("BY1_Orbit", Enum.RenderPriority.Camera.Value + 3, function(dt)
@@ -12308,11 +12486,28 @@ end
 					catUniversal()
 					return
 				end
-				orbit.sudut = orbit.sudut + dt * lajuOrbit
+				orbit.waktu = orbit.waktu + dt * lajuOrbit
+				local lihat = root.CFrame.LookVector
+				local hadap = math.atan2(lihat.Z, lihat.X)
+				-- arah depan diikuti pelan biar kamera tidak nyentak waktu karakter belok
+				local beda = orbit.depan and (hadap - orbit.depan + math.pi) % (2 * math.pi) - math.pi or 0
+				orbit.depan = orbit.depan and orbit.depan + beda * (1 - math.exp(-dt * 3)) or hadap
+
+				local a, r, y, fov, miring, lihatY
+				if modeOrbit == "klip" then
+					local shot = math.floor(orbit.waktu / 1.2)
+					if shot ~= orbit.shot then orbit.shot, orbit.arahShot = shot, hadap end
+					a, r, y, fov, miring, lihatY = rumusKlip(orbit.waktu, jarakOrbit, tinggiOrbit, orbit.arahShot)
+				else
+					a, r, y, fov, miring, lihatY = rumusOrbit(modeOrbit, orbit.waktu, jarakOrbit, tinggiOrbit,
+						orbit.depan)
+				end
+
 				local pusat = root.Position + Vector3.new(0, 1.5, 0)
-				local geser = Vector3.new(math.cos(orbit.sudut) * jarakOrbit, tinggiOrbit,
-					math.sin(orbit.sudut) * jarakOrbit)
-				kamera.CFrame = CFrame.lookAt(pusat + geser, pusat)
+				local posisi = pusat + Vector3.new(math.cos(a) * r, y, math.sin(a) * r)
+				kamera.FieldOfView = fov or orbit.fov
+				kamera.CFrame = CFrame.lookAt(posisi, pusat + Vector3.new(0, lihatY, 0))
+					* CFrame.Angles(0, 0, miring)
 			end)
 		end
 
@@ -12483,11 +12678,32 @@ end
 			if aktif.fpsboost then setBoost(true) end
 		end)
 
-		pilihan(isi.orbit, 0, "Kecepatan", { { "Pelan", 0.25 }, { "Sedang", 0.5 }, { "Cepat", 1.2 } },
+		local KET_MODE = {
+			klasik = "Muter biasa mengelilingi kamu.",
+			vertigo = "Dolly zoom ala film: latarnya melar.",
+			bullet = "Nyapu cepat lalu slow motion kamera.",
+			drone = "Drone FPV: naik turun dan miring.",
+			pendulum = "Berayun kiri kanan di depan kamu.",
+			tornado = "Spiral dari kaki sampai ke atas.",
+			klip = "Ganti angle otomatis kayak video klip.",
+		}
+		local function ambilMode() return modeOrbit end
+		local function pakaiMode(v)
+			modeOrbit = v
+			orbit.waktu, orbit.shot = 0, nil
+			for _, f in ipairs(FITUR) do
+				if f.kunci == "orbit" then f.info = KET_MODE[v] end
+			end
+		end
+		pilihan(isi.orbit, 0, "Mode kamera", { { "Klasik", "klasik" }, { "Vertigo", "vertigo" },
+			{ "Bullet Time", "bullet" }, { "Drone FPV", "drone" } }, ambilMode, pakaiMode)
+		pilihan(isi.orbit, 40, "", { { "Pendulum", "pendulum" }, { "Tornado", "tornado" },
+			{ "Video Klip", "klip" } }, ambilMode, pakaiMode)
+		pilihan(isi.orbit, 104, "Kecepatan", { { "Pelan", 0.25 }, { "Sedang", 0.5 }, { "Cepat", 1.2 } },
 		function() return lajuOrbit end, function(v) lajuOrbit = v end)
-		pilihan(isi.orbit, 72, "Jarak", { { "Dekat", 7 }, { "Sedang", 12 }, { "Jauh", 22 } },
+		pilihan(isi.orbit, 168, "Jarak", { { "Dekat", 7 }, { "Sedang", 12 }, { "Jauh", 22 } },
 		function() return jarakOrbit end, function(v) jarakOrbit = v end)
-		pilihan(isi.orbit, 144, "Tinggi", { { "Rendah", 0 }, { "Sedang", 3 }, { "Atas", 9 } },
+		pilihan(isi.orbit, 232, "Tinggi", { { "Rendah", 0 }, { "Sedang", 3 }, { "Atas", 9 } },
 		function() return tinggiOrbit end, function(v) tinggiOrbit = v end)
 
 		aksiBesar(isi.serverhop, 0, "Pindah ke server lain", function() pindah("acak") end)
