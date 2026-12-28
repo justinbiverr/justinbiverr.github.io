@@ -13140,6 +13140,571 @@ end
 		end
 	end)()
 
+	------------------------------------------------ DANCE TRENDING (joget TikTok + kamera sinematik)
+	;(function()
+		local SoundService = game:GetService("SoundService")
+		local StarterGui = game:GetService("StarterGui")
+		local CYAN, PINK = rgb(37, 244, 238), rgb(254, 44, 85)
+
+		-- TAMBAH TREND BARU: salin satu blok { ... } di bawah, ganti isinya
+		local DAFTAR_TREND = {
+			{
+				judul = "NON MI INNAMORERÒ",
+				artis = "Pucho  •  dance by Ody",
+				emote = 112262217276868, -- ID emote di katalog
+				file = "BY1_trend_nonmi.mp3", -- nama file di folder workspace executor
+				link = "https://raw.githubusercontent.com/fathirraihan0-debug/biverr-musik/main/BY1_trend_nonmi.mp3",
+				idSuara = 0, -- isi kalau punya ID audio Roblox (dipakai duluan)
+				durasi = 24.3, -- panjang lagu (detik)
+				ketukan = 0.534, -- jarak antar beat (112 BPM)
+				drop = 4.64, -- detik reff masuk = kamera sampai di karakter
+				-- INTRO: orbit tinggi & jauh, lalu nukik ke karakter
+				intro = { putar = 170, jarak = { 24, 21 }, tinggi = { 17, 15 }, fov = 52, lamaTurun = 1.7 },
+				-- SHOT setelah drop, dihitung per beat.
+				-- a = sudut (0 = depan muka), r = jarak, h = tinggi, l = titik yang dilihat, f = zoom, m = miring
+				-- angka kembar { awal, akhir } = kamera bergerak selama shot itu
+				shot = {
+					{ b = 0, a = { 0, -7 }, r = { 8.6, 7.4 }, h = { 1.0, 0.8 }, l = { 0.2, 0.4 }, f = { 42, 42 }, m = { 0, 0 } },
+					{ b = 8, a = { -30, -12 }, r = { 8.4, 7.8 }, h = { -1.7, -1.3 }, l = { 0.5, 0.5 }, f = { 50, 48 }, m = { -5, -2 } },
+					{ b = 12, a = { 42, 18 }, r = { 9.2, 8.4 }, h = { 2.4, 1.4 }, l = { 0.3, 0.3 }, f = { 42, 42 }, m = { 0, 0 } },
+					{ b = 16, a = { 12, -8 }, r = { 5.4, 4.8 }, h = { 1.7, 1.6 }, l = { 1.3, 1.3 }, f = { 40, 38 }, m = { 0, 0 } },
+					{ b = 22, a = { -55, 50 }, r = { 10, 9.4 }, h = { 3.2, 1.0 }, l = { 0.1, 0.3 }, f = { 46, 44 }, m = { 0, 0 } },
+					{ b = 27, a = { 18, 6 }, r = { 6.8, 6.0 }, h = { -0.6, -0.3 }, l = { 0.8, 0.9 }, f = { 44, 42 }, m = { 5, 2 } },
+					-- outro: naik lagi ke posisi awal (biar loop-nya nyambung mulus)
+					{ b = 30, a = { 0, 170 }, r = { 7.6, 24 }, h = { 1.0, 17 }, l = { 0.3, -0.5 }, f = { 42, 52 }, m = { 0, 0 }, outro = true },
+				},
+			},
+		}
+
+		-- pilihan pemain
+		local bersih, ulangi, halusShot, mundur = true, false, true, false
+		local mulaiDiDrop, geser = true, 0
+
+		local jalan = nil -- sesi yang lagi main
+		local nomor, memuat = 0, false
+		local kartuTrend = {}
+
+		---------------------------------------------- HITUNGAN KAMERA
+		local function lerp(a, b, t) return a + (b - a) * t end
+		local function mulus(t)
+			t = math.clamp(t, 0, 1)
+			return t * t * (3 - 2 * t)
+		end
+		local function kubik(t)
+			t = math.clamp(t, 0, 1)
+			if t < 0.5 then return 4 * t * t * t end
+			return 1 - (-2 * t + 2) ^ 3 / 2
+		end
+
+		local KUNCI = { "a", "r", "h", "l", "f", "m" }
+		local function isiShot(s, p)
+			local k = {}
+			for _, n in ipairs(KUNCI) do k[n] = lerp(s[n][1], s[n][2], p) end
+			return k
+		end
+
+		-- posisi kamera di detik ke-t dari lagu
+		local function kameraDi(tr, t)
+			local shot, intro = tr.shot, tr.intro
+			if t < tr.drop then
+				local x = math.clamp(t / tr.drop, 0, 1)
+				local turun = kubik((t - (tr.drop - intro.lamaTurun)) / intro.lamaTurun)
+				local tuju = isiShot(shot[1], 0)
+				return {
+					a = tuju.a + intro.putar * (1 - math.sin(x * math.pi / 2)), -- mengerem pas sampai depan
+					r = lerp(lerp(intro.jarak[1], intro.jarak[2], x), tuju.r, turun),
+					h = lerp(lerp(intro.tinggi[1], intro.tinggi[2], x), tuju.h, turun),
+					l = lerp(-0.5, tuju.l, turun),
+					f = lerp(intro.fov, tuju.f, turun),
+					m = 0,
+				}, 0
+			end
+			local beat = (t - tr.drop) / tr.ketukan
+			local akhirLagu = (tr.durasi - tr.drop) / tr.ketukan
+			local i = 1
+			for n = 2, #shot do
+				if beat >= shot[n].b then i = n end
+			end
+			local s = shot[i]
+			local akhir = shot[i + 1] and shot[i + 1].b or akhirLagu
+			local p = (beat - s.b) / math.max(akhir - s.b, 0.01)
+			local k = isiShot(s, s.outro and mulus(p) or mulus(p) * 0.35 + math.clamp(p, 0, 1) * 0.65)
+			-- pindah shot: meluncur (Halus) atau langsung potong
+			if i > 1 and (halusShot or s.outro) then
+				local u = (beat - s.b) * tr.ketukan / 0.55
+				if u < 1 then
+					local lalu = isiShot(shot[i - 1], 1)
+					local e = kubik(u)
+					for _, n in ipairs(KUNCI) do k[n] = lerp(lalu[n], k[n], e) end
+				end
+			end
+			if not s.outro then -- denyut zoom ngikutin beat
+				local kuat = math.floor(beat) % 4 == 0 and 2 or 0.9
+				k.f = k.f - kuat * math.exp(-(beat % 1) * 5)
+			end
+			return k, i
+		end
+
+		---------------------------------------------- MUAT LAGU & DANCE
+		local function muatLagu(tr)
+			if tr.idSuara > 0 then return url(tr.idSuara) end
+			local ambil = getcustomasset or getsynasset
+			assert(ambil and writefile and isfile, "executor tidak bisa memuat audio")
+			if not isfile(tr.file) then
+				assert(tr.link ~= "", "link lagu kosong")
+				local data = game:HttpGet(tr.link)
+				assert(string.sub(data, 1, 3) == "ID3" or string.byte(data, 1) == 255, "link bukan file mp3")
+				writefile(tr.file, data)
+			end
+			return ambil(tr.file)
+		end
+
+		local function muatDance(humanoid, id)
+			local ok, obj = pcall(function() return game:GetObjects(url(id))[1] end)
+			if ok and obj then
+				local anim = obj:IsA("Animation") and obj or obj:FindFirstChildWhichIsA("Animation", true)
+				local animator = humanoid:FindFirstChildOfClass("Animator")
+				if anim and animator then
+					local berhasil, t = pcall(function() return animator:LoadAnimation(anim) end)
+					if berhasil then
+						t.Priority = Enum.AnimationPriority.Action4
+						t.Looped = true
+						return t
+					end
+				end
+			end
+			local berhasil, main, t = pcall(function() -- cara cadangan
+				humanoid:FindFirstChildOfClass("HumanoidDescription"):AddEmote("BY1T_" .. id, id)
+				return humanoid:PlayEmoteAndGetAnimTrackById(id)
+			end)
+			if berhasil and main and t then
+				t:Stop(0)
+				return t
+			end
+		end
+
+		---------------------------------------------- STOP
+		local segarkanKartu
+
+		local function stopTrend()
+			nomor = nomor + 1
+			memuat = false
+			local s = jalan
+			jalan = nil
+			aktif.trending = false
+			if s then
+				RunService:UnbindFromRenderStep("BY1_Trend")
+				for _, c in ipairs(s.sambungan) do c:Disconnect() end
+				pcall(function() s.track:Stop(0.25) end)
+				if s.lagu then s.lagu:Destroy() end
+				local kamera = workspace.CurrentCamera
+				kamera.CameraType = s.tipe
+				kamera.FieldOfView = s.fov
+				if s.humanoid.Parent then
+					kamera.CameraSubject = s.humanoid
+					s.humanoid.DisplayDistanceType = s.nama
+				end
+				s.layar:Destroy()
+				for _, g in ipairs(s.disembunyikan) do
+					if g.Parent then g.Enabled = true end
+				end
+				for _, jenis in ipairs(s.core) do
+					pcall(function() StarterGui:SetCoreGuiEnabled(jenis, true) end)
+				end
+				gui.Enabled = true
+			end
+			if segarkanKartu then segarkanKartu() end
+		end
+
+		---------------------------------------------- PLAY
+		local function jalankan(tr, char, humanoid, root, track, lagu)
+			local kamera = workspace.CurrentCamera
+			local induk = player:FindFirstChildOfClass("PlayerGui")
+			local depan = root.CFrame.LookVector * Vector3.new(1, 0, 1)
+			depan = depan.Magnitude > 0.01 and depan.Unit or Vector3.new(0, 0, -1)
+			local s = {
+				tr = tr, humanoid = humanoid, track = track, lagu = lagu,
+				tipe = kamera.CameraType, fov = kamera.FieldOfView, nama = humanoid.DisplayDistanceType,
+				sambungan = {}, disembunyikan = {}, core = {},
+				jam = 0, pusat = root.Position, depan = depan, kanan = depan:Cross(Vector3.yAxis),
+				rasio = 1, shot = 0, koreksi = 0,
+				tunggu = mundur and 3 or 0.35, mulai = false,
+			}
+			jalan = s
+			aktif.trending = true
+
+			-- layar bersih buat rekam
+			if bersih then
+				for _, g in ipairs(induk:GetChildren()) do
+					if g:IsA("ScreenGui") and g ~= gui and g.Enabled then
+						g.Enabled = false
+						table.insert(s.disembunyikan, g)
+					end
+				end
+				for _, nama in ipairs({ "PlayerList", "Health", "Backpack", "Chat", "EmotesMenu" }) do
+					pcall(function()
+						local jenis = Enum.CoreGuiType[nama]
+						if StarterGui:GetCoreGuiEnabled(jenis) then
+							StarterGui:SetCoreGuiEnabled(jenis, false)
+							table.insert(s.core, jenis)
+						end
+					end)
+				end
+				humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+			end
+			gui.Enabled = false
+			kamera.CameraType = Enum.CameraType.Scriptable
+
+			s.layar = buat("ScreenGui", { Name = "BY1_Trend", ResetOnSpawn = false, DisplayOrder = 60,
+				IgnoreGuiInset = true, ZIndexBehavior = Enum.ZIndexBehavior.Sibling }, induk)
+			local gelap = buat("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0),
+				BorderSizePixel = 0, ZIndex = 1 }, s.layar)
+			halus(gelap, { BackgroundTransparency = 1 }, 0.9, Enum.EasingStyle.Sine)
+			local kilat = buat("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1),
+				BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 1 }, s.layar)
+			local angka = buat("TextLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "",
+				TextColor3 = PUTIH, TextSize = 100, Font = Enum.Font.GothamBlack, TextStrokeTransparency = 0.5,
+				ZIndex = 3 }, s.layar)
+
+			-- bar kecil "lagi diputar"
+			local bar = kotak(s.layar, 0, 0, 320, 56, rgb(14, 13, 22), 28, 4)
+			bar.AnchorPoint = Vector2.new(0.5, 1)
+			bar.Position = UDim2.new(0.5, 0, 1, -34)
+			bar.BackgroundTransparency = 0.15
+			tepi(bar, CYAN, 1.5, 0.4)
+			buat("UIScale", { Scale = math.clamp((kamera.ViewportSize.X - 20) / 320, 0.6, 1) }, bar)
+			local piring = kotak(bar, 8, 8, 40, 40, rgb(30, 28, 44), 20, 2)
+			local not_ = tulisan(piring, "♪", 0, 0, 40, 40, 20, PINK, Enum.Font.GothamBlack, TENGAH)
+			tulisan(bar, tr.judul, 58, 9, 184, 18, 12, PUTIH, Enum.Font.GothamBlack).TextTruncate = Enum.TextTruncate.AtEnd
+			local fase = tulisan(bar, "", 58, 27, 184, 14, 10, CYAN, Enum.Font.GothamBold)
+			local rel = kotak(bar, 58, 45, 176, 3, rgb(60, 58, 80), 2, 2)
+			local maju = kotak(rel, 0, 0, 0, 3, PINK, 2, 3)
+			local stop = tombol(bar, 250, 11, 60, 34, "STOP", PINK, 17)
+			stop.TextSize = 11
+			stop.Activated:Connect(stopTrend)
+
+			local sisaBar = 2.8
+			local function tampilBar(ya)
+				sisaBar = ya and 3 or 0
+				bar.Visible = ya
+			end
+			table.insert(s.sambungan, UIS.InputBegan:Connect(function(i, dipakai)
+				if dipakai then return end
+				if i.KeyCode == Enum.KeyCode.H then
+					tampilBar(not bar.Visible)
+				elseif i.UserInputType == Enum.UserInputType.Touch
+					or i.UserInputType == Enum.UserInputType.MouseButton1 then
+					tampilBar(true)
+				end
+			end))
+
+			local saring = RaycastParams.new()
+			saring.FilterType = Enum.RaycastFilterType.Exclude
+
+			local skalaBadan = math.clamp(root.Size.Y / 2, 0.7, 3)
+			local umur = 0
+
+			RunService:BindToRenderStep("BY1_Trend", Enum.RenderPriority.Camera.Value + 4, function(dt)
+				if jalan ~= s then return end
+				if not root.Parent or humanoid.Health <= 0 then stopTrend() catUniversal() return end
+				umur = umur + dt
+				if umur > 0.5 and (humanoid.MoveDirection.Magnitude > 0.1 or humanoid.Jump) then
+					stopTrend() -- jalan / lompat = berhenti
+					catUniversal()
+					return
+				end
+
+				-- hitung mundur, lalu lagu & dance mulai barengan
+				if s.tunggu > 0 then
+					s.tunggu = s.tunggu - dt
+					angka.Text = (mundur and s.tunggu > 0) and tostring(math.ceil(s.tunggu)) or ""
+				elseif not s.mulai then
+					s.mulai = true
+					angka.Text = ""
+					if lagu then lagu:Play() end
+					track:Play(0.3)
+				end
+
+				if s.mulai then
+					s.jam = s.jam + dt
+					if lagu and lagu.IsPlaying then
+						local beda = lagu.TimePosition - s.jam
+						if math.abs(beda) > 0.3 then s.jam = lagu.TimePosition else s.jam = s.jam + beda * 0.05 end
+					end
+					if s.jam >= tr.durasi then
+						if not ulangi then stopTrend() catUniversal() return end
+						s.jam, s.shot = 0, 0
+						if lagu then
+							lagu.TimePosition = 0
+							lagu:Play()
+						end
+					end
+					-- samakan posisi dance dengan lagu
+					s.koreksi = s.koreksi - dt
+					local panjang = track.Length
+					if panjang > 0 and s.koreksi <= 0 then
+						local tuju = (s.jam - (mulaiDiDrop and tr.drop or 0) + geser) % panjang
+						local beda = (tuju - track.TimePosition + panjang / 2) % panjang - panjang / 2
+						if math.abs(beda) > 0.15 then
+							track.TimePosition = tuju
+							s.koreksi = 0.3
+						end
+					end
+				end
+
+				local k, shotKe = kameraDi(tr, s.jam)
+				if shotKe ~= s.shot then
+					if shotKe == 1 and s.jam >= tr.drop then -- kilatan pas drop
+						kilat.BackgroundTransparency = 0.35
+						halus(kilat, { BackgroundTransparency = 1 }, 0.45, Enum.EasingStyle.Sine)
+					end
+					s.shot = shotKe
+				end
+
+				s.pusat = s.pusat:Lerp(root.Position, 1 - math.exp(-dt * 6))
+				local sudut = math.rad(k.a)
+				local arah = s.depan * math.cos(sudut) + s.kanan * math.sin(sudut)
+				local sasaran = s.pusat + Vector3.new(0, k.l * skalaBadan, 0)
+				local posisi = s.pusat + arah * (k.r * skalaBadan) + Vector3.new(0, k.h * skalaBadan, 0)
+
+				-- jangan nembus tembok / atap
+				local buangan = {}
+				for _, p in ipairs(Players:GetPlayers()) do
+					if p.Character then table.insert(buangan, p.Character) end
+				end
+				saring.FilterDescendantsInstances = buangan
+				local jarak = posisi - sasaran
+				local kena = workspace:Raycast(sasaran, jarak, saring)
+				local rasio = 1
+				if kena and kena.Instance.CanCollide and kena.Instance.Transparency < 0.5 then
+					rasio = math.max((kena.Position - sasaran).Magnitude - 0.6, 2) / jarak.Magnitude
+				end
+				s.rasio = lerp(s.rasio, rasio, 1 - math.exp(-dt * (rasio < s.rasio and 18 or 3)))
+				posisi = sasaran + jarak * math.min(s.rasio, 1)
+
+				kamera.CameraType = Enum.CameraType.Scriptable
+				kamera.FieldOfView = k.f
+				kamera.CFrame = CFrame.lookAt(posisi, sasaran) * CFrame.Angles(0, 0, math.rad(k.m))
+
+				-- tampilan bar
+				maju.Size = UDim2.fromScale(math.clamp(s.jam / tr.durasi, 0, 1), 1)
+				not_.Rotation = math.sin(s.jam / tr.ketukan * math.pi) * 14
+				fase.Text = s.jam < tr.drop - tr.intro.lamaTurun and "Orbit atas..."
+					or s.jam < tr.drop and "Turun ke kamu..." or "Sinematik ngikutin beat"
+				if bersih and bar.Visible then
+					sisaBar = sisaBar - dt
+					if sisaBar <= 0 then bar.Visible = false end
+				end
+			end)
+		end
+
+		local function mulaiTrend(tr)
+			if memuat or jalan then stopTrend() return end
+			local char, humanoid, root = karakterSiap()
+			if not char then notif("Karakter belum siap") return end
+			if humanoid.RigType ~= Enum.HumanoidRigType.R15 then notif("Dance cuma bisa di R15") return end
+			-- matikan yang rebutan kamera / gerakan
+			for _, k in ipairs({ "freecam", "orbit", "spectate", "fly", "balon" }) do
+				if aktif[k] then setFitur[k](false) end
+			end
+			catUniversal()
+			bersihEmote()
+			nomor = nomor + 1
+			local giliran = nomor
+			memuat = true
+			segarkanKartu()
+			task.spawn(function()
+				local track = muatDance(humanoid, tr.emote)
+				if giliran ~= nomor then return end
+				if not track then
+					memuat = false
+					segarkanKartu()
+					notif("Dance gagal dimuat")
+					return
+				end
+				local lagu
+				local ok, hasil = pcall(muatLagu, tr)
+				if giliran ~= nomor then return end
+				if ok then
+					lagu = buat("Sound", { Name = "BY1_LaguTrend", SoundId = hasil, Volume = 0.8 }, SoundService)
+					local batas = os.clock() + 6
+					while not lagu.IsLoaded and os.clock() < batas do task.wait() end
+					if giliran ~= nomor then lagu:Destroy() return end
+				else
+					warn("[Panel by #1] lagu trend:", hasil)
+					notif("Lagu belum ada, taruh " .. tr.file .. " di folder workspace")
+					task.wait(1.4)
+					if giliran ~= nomor then return end
+				end
+				memuat = false
+				if not humanoid.Parent or humanoid.Health <= 0 then
+					if lagu then lagu:Destroy() end
+					segarkanKartu()
+					return
+				end
+				jalankan(tr, char, humanoid, root, track, lagu)
+				segarkanKartu()
+				reaksi(true)
+			end)
+		end
+
+		---------------------------------------------- TAMPILAN
+		table.insert(FITUR, { kunci = "trending", judul = "Dance Trending", jenis = "TREND", ket = "Joget viral TikTok",
+			info = "Pencet trend-nya, lagu + dance + kamera jalan sendiri.", tanpaSaklar = true })
+		local f = FITUR[#FITUR]
+		local kartu = tombol(listFitur, 6, 2 + (#FITUR - 1) * 66, 220, 60, "", KARTU, 14)
+		local garis = tepi(kartu, TEPI, 2)
+		tulisan(kartu, f.judul, 12, 9, 148, 20, 14, TEKS, Enum.Font.GothamBlack)
+		local lencana = kotak(kartu, 12, 35, 50, 16, MATI, 8, 2)
+		tulisan(lencana, f.jenis, 0, 0, 50, 16, 9, TEKS, Enum.Font.GothamBlack, TENGAH)
+		tulisan(kartu, f.ket, 69, 35, 148, 16, 10, REDUP)
+		local baru = kotak(kartu, 170, 11, 40, 17, PINK, 8, 2)
+		tulisan(baru, "BARU", 0, 0, 40, 17, 9, PUTIH, Enum.Font.GothamBlack, TENGAH)
+		kartu.Activated:Connect(function()
+			dipilih = f.kunci
+			catUniversal()
+		end)
+		table.insert(kartuU, { f = f, garis = garis })
+		local hal2 = kotak(kanan, 0, 62, 470, 294)
+		isi.trending = hal2
+		listFitur.CanvasSize = UDim2.fromOffset(0, #FITUR * 66)
+
+		local daftar = buat("ScrollingFrame", { Position = UDim2.fromOffset(0, 0), Size = UDim2.fromOffset(470, 144),
+			BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 3,
+			ScrollingDirection = Enum.ScrollingDirection.Y, CanvasSize = UDim2.fromOffset(0, #DAFTAR_TREND * 144) }, hal2)
+		ikutTema(daftar, "ScrollBarImageColor3")
+
+		for i, tr in ipairs(DAFTAR_TREND) do
+			local c = tombol(daftar, 16, 4 + (i - 1) * 144, 438, 134, "", rgb(22, 19, 36), 18)
+			local grad = c:FindFirstChildOfClass("UIGradient")
+			grad.Rotation = 20
+			grad.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, rgb(190, 255, 252)),
+				ColorSequenceKeypoint.new(0.45, PUTIH), ColorSequenceKeypoint.new(1, rgb(255, 170, 200)) })
+			local bingkai = tepi(c, PUTIH, 2)
+			local gBingkai = buat("UIGradient", { Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, CYAN),
+				ColorSequenceKeypoint.new(0.5, rgb(90, 60, 160)), ColorSequenceKeypoint.new(1, PINK) }) }, bingkai)
+			putar(gBingkai, 4)
+
+			-- cover ala TikTok (bayangan cyan & pink)
+			kotak(c, 11, 17, 96, 96, CYAN, 16, 2)
+			kotak(c, 19, 23, 96, 96, PINK, 16, 2)
+			local cover = kotak(c, 15, 20, 96, 96, rgb(32, 28, 50), 16, 3)
+			buat("ImageLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 3,
+				Image = "rbxthumb://type=Asset&id=" .. tr.emote .. "&w=150&h=150" }, cover)
+
+			local pil = kotak(c, 128, 12, 98, 18, PINK, 9, 2)
+			tulisan(pil, "TRENDING #" .. i, 0, 0, 98, 18, 9, PUTIH, Enum.Font.GothamBlack, TENGAH)
+			local j = tulisan(c, tr.judul, 128, 36, 234, 22, 17, PUTIH, Enum.Font.GothamBlack)
+			j.TextTruncate = Enum.TextTruncate.AtEnd
+			tulisan(c, tr.artis, 128, 59, 234, 16, 11, rgb(190, 188, 215))
+			local status = tulisan(c, "", 128, 79, 234, 14, 10, CYAN, Enum.Font.GothamBold)
+
+			local batang = {}
+			for n = 1, 30 do
+				local b = kotak(c, 128 + (n - 1) * 10, 118, 6, 6, CYAN:Lerp(PINK, (n - 1) / 29), 3, 2)
+				b.AnchorPoint = Vector2.new(0, 1)
+				batang[n] = b
+			end
+
+			local play = tombol(c, 372, 30, 52, 52, "▶", PUTIH, 26)
+			play.TextColor3 = HITAM
+			play.TextSize = 20
+
+			local function tekan()
+				dipilih = "trending"
+				mulaiTrend(tr)
+			end
+			c.Activated:Connect(tekan)
+			play.Activated:Connect(tekan)
+			table.insert(kartuTrend, { play = play, status = status, batang = batang })
+		end
+
+		segarkanKartu = function()
+			for _, k in ipairs(kartuTrend) do
+				k.play.Text = (memuat or jalan) and "■" or "▶"
+				k.status.Text = memuat and "Memuat dance & lagu..." or "Orbit atas → nukik pas drop → cut per beat"
+			end
+		end
+		segarkanKartu()
+
+		local waktuBatang = 0
+		sambung(RunService.Heartbeat, function(dt) -- equalizer di kartu
+			if not (hal2.Visible and panel.Visible and gui.Enabled) then return end
+			waktuBatang = waktuBatang + dt
+			for _, k in ipairs(kartuTrend) do
+				for n, b in ipairs(k.batang) do
+					local v = math.abs(math.sin(waktuBatang * 5.9 + n * 0.55) * math.sin(waktuBatang * 2.3 + n * 1.3))
+					b.Size = UDim2.fromOffset(6, 3 + v * 17)
+				end
+			end
+		end)
+
+		-- saklar kecil
+		local function saklarKecil(x, y, w, ambil, teks, ubah)
+			local b = tombol(hal2, x, y, w, 34, "", KARTU, 11)
+			b.TextSize = 11
+			local function cat()
+				b.Text = teks()
+				isiChrome(b, ambil(), KARTU)
+				b.TextColor3 = ambil() and HITAM or TEKS
+			end
+			b.Activated:Connect(function()
+				ubah()
+				cat()
+			end)
+			cat()
+			table.insert(saatGantiTema, cat)
+			return cat
+		end
+
+		tulisan(hal2, "PENGATURAN REKAM", 16, 148, 250, 14, 10, REDUP, Enum.Font.GothamBlack)
+		saklarKecil(16, 166, 105, function() return bersih end, function() return "Layar bersih" end,
+			function() bersih = not bersih end)
+		saklarKecil(127, 166, 105, function() return mundur end, function() return "Hitung 3..2..1" end,
+			function() mundur = not mundur end)
+		saklarKecil(238, 166, 105, function() return ulangi end, function() return "Loop" end,
+			function() ulangi = not ulangi end)
+		saklarKecil(349, 166, 105, function() return halusShot end,
+			function() return halusShot and "Transisi halus" or "Cut beat" end,
+			function() halusShot = not halusShot end)
+
+		tulisan(hal2, "PASKAN DANCE DENGAN LAGU", 16, 208, 250, 14, 10, REDUP, Enum.Font.GothamBlack)
+		saklarKecil(16, 226, 216, function() return false end,
+			function() return mulaiDiDrop and "Dance mulai: pas drop" or "Dance mulai: awal lagu" end,
+			function() mulaiDiDrop = not mulaiDiDrop end)
+		local kurang = tombol(hal2, 238, 226, 56, 34, "−0.1", KARTU, 11)
+		local nilai = tulisan(hal2, "0.0 dtk", 298, 226, 96, 34, 12, TEKS, Enum.Font.GothamBlack, TENGAH)
+		local tambah = tombol(hal2, 398, 226, 56, 34, "+0.1", KARTU, 11)
+		kurang.TextSize, tambah.TextSize = 12, 12
+		local function ubahGeser(d)
+			geser = math.floor((geser + d) * 10 + 0.5) / 10
+			nilai.Text = string.format("%+.1f dtk", geser)
+		end
+		kurang.Activated:Connect(function() ubahGeser(-0.1) end)
+		tambah.Activated:Connect(function() ubahGeser(0.1) end)
+
+		tulisan(hal2, "Stop: ketuk layar → STOP (atau jalan / lompat). Tombol H = bar.", 16, 270, 438, 16, 10, REDUP)
+
+		---------------------------------------------- SAMBUNG KE PANEL
+		aktif.trending = false
+		setFitur.trending = function(nyala)
+			if not nyala then stopTrend() end
+		end
+		for _, k in ipairs({ "freecam", "orbit", "spectate", "fly", "balon" }) do
+			table.insert(BENTROK[k], "trending")
+		end
+		sambung(player.CharacterAdded, function()
+			stopTrend()
+			catUniversal()
+		end)
+		local bersihLama = env.BY1_BersihTambahan
+		env.BY1_BersihTambahan = function()
+			stopTrend()
+			if bersihLama then bersihLama() end
+			env.BY1_BersihTambahan = nil
+		end
+	end)()
+
 	------------------------------------------------ TROLL (BIVERR)
 	;(function()
 		aktif.troll, aktif.creepy, aktif.anchor, aktif.freeze, aktif.giant = false, false, false, false, false
@@ -13501,13 +14066,13 @@ end
 		isi.troll = kotak(kanan, 0, 62, 470, 294)
 		listFitur.CanvasSize = UDim2.fromOffset(0, #FITUR * 66)
 
-		-- URUTAN KARTU: Info Pemain, Shader, lalu VISUAL, SERVER, sisanya.
+		-- URUTAN KARTU: Info Pemain, Dance Trending, Shader, lalu VISUAL, SERVER, sisanya.
 		-- Di dalam satu kelompok urutannya sama kayak daftar aslinya
-		local KHUSUS, JENIS = { pemain = 1, shader = 2 }, { VISUAL = 3, SERVER = 4 }
+		local KHUSUS, JENIS = { pemain = 1, trending = 2, shader = 3 }, { VISUAL = 4, SERVER = 5 }
 		local nomor = 0
-		for peringkat = 1, 5 do
+		for peringkat = 1, 6 do
 			for _, k in ipairs(kartuU) do
-				if (KHUSUS[k.f.kunci] or JENIS[k.f.jenis] or 5) == peringkat then
+				if (KHUSUS[k.f.kunci] or JENIS[k.f.jenis] or 6) == peringkat then
 					k.garis.Parent.Position = UDim2.fromOffset(6 + 110, 2 + nomor * 66 + 30) -- titik tengah kartu
 					nomor = nomor + 1
 				end
