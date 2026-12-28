@@ -12408,60 +12408,300 @@ end
 		end)
 
 		------------------------------------------------ ORBIT CAM (muterin karakter sendiri)
+		local orbitCam = (function()
 		local lajuOrbit, jarakOrbit, tinggiOrbit = 0.5, 12, 3
-		local orbit = {}
-
 		local modeOrbit = "klasik"
-		-- tiap mode: mengembalikan sudut, jari-jari, tinggi, fov, miring kamera, titik lihat (Y)
-		-- w = waktu (ikut Kecepatan), R = Jarak, H = Tinggi, depan = arah hadap karakter
-		local function rumusOrbit(mode, w, R, H, depan)
-			if mode == "vertigo" then -- dolly zoom: badan tetap, latar "melar"
+		local orbit = {}
+		local studio -- HUD Mode Studio
+		local segarkanUI = function() end
+
+		-- tiap mode mengembalikan: sudut, jari-jari, tinggi, fov, miring kamera, titik lihat (Y)
+		-- w = waktu (ikut Kecepatan), R = Jarak, H = Tinggi, depan = arah hadap, laju = kecepatan jalan karakter
+		local function halusin(u) u = math.clamp(u, 0, 1) return u * u * (3 - 2 * u) end
+		local function dariArah(depan, maju, samping) -- posisi relatif arah hadap -> sudut & jari-jari
+			return depan + math.atan2(samping, maju), math.sqrt(maju * maju + samping * samping)
+		end
+		local SHOT = { -- video klip: { sudut dari depan, x jarak, tinggi, fov, miring, lihatY }
+			{ 0.35, 0.45, 1, 45, 0, 1 }, { -0.6, 0.7, -3, 82, -0.08, 0.5 }, { 1.57, 0.95, 0, 50, 0, 0 },
+			{ 0.2, 0.18, 14, 68, 0, -1 }, { 2.7, 1.5, 4, 40, 0, 0 }, { -1.1, 0.6, 0.5, 65, 0.32, 0.5 },
+		}
+
+		local RUMUS = {
+			klasik = function(w, R, H) return w, R, H, nil, 0, 0 end,
+			vertigo = function(w, R, H, depan) -- dolly zoom
 				local fov = 60 + 30 * math.sin(w * 1.6)
 				local k = math.tan(math.rad(35)) / math.tan(math.rad(fov / 2))
 				return depan + w * 0.45, R * k, H * k * 0.6, fov, 0, 0
-			elseif mode == "bullet" then -- nyapu cepat lalu nyaris beku
+			end,
+			bullet = function(w, R, H, depan)
 				local c = w / 1.3
 				local n, f = math.floor(c), c % 1
 				local u = math.min(f / 0.35, 1)
-				local e = u * u * (3 - 2 * u)
 				local hentak = math.sin(u * math.pi)
-				return depan + (n + e * 0.9 + f * 0.1) * math.rad(135), R * (0.65 + 0.55 * hentak),
+				return depan + (n + halusin(u) * 0.9 + f * 0.1) * math.rad(135), R * (0.65 + 0.55 * hentak),
 					H * 0.5 + math.sin(c * 2.1) * 1.5, 55 + 28 * hentak, 0.16 * hentak, 0
-			elseif mode == "drone" then -- drone FPV: naik turun, miring di tikungan
+			end,
+			pendulum = function(w, R, H, depan)
+				local ayun = math.sin(w * 1.8)
+				return depan + ayun * math.rad(80), R * 0.85, H * 0.4 + ayun * ayun * 4.5, 65, -ayun * 0.22, 0
+			end,
+			tornado = function(w, R, H)
+				local p = 0.5 - 0.5 * math.cos(w * 0.9)
+				return w * 2.6, R * (0.45 + 0.85 * p), -2 + p * (H + 10), 78 - 18 * p, 0.2 * math.sin(w * 0.9), -1 + p
+			end,
+			klip = function(w, R, H, depan)
+				local c = w / 1.2
+				local n, f = math.floor(c), c % 1
+				local s = SHOT[n % #SHOT + 1]
+				local maju = n % 2 == 0 and 1 or -1
+				return depan + s[1] + maju * (f - 0.5) * 0.35, math.max(1.5, R * s[2] * (1.06 - f * 0.12)),
+					s[3] + (H - 3) * 0.3, s[4], s[5] + (s[2] < 0.2 and f * 0.6 or 0), s[6]
+			end,
+			crane = function(w, R, H, depan) -- lengan crane: dari lantai naik menyapu
+				local p = 0.5 - 0.5 * math.cos(w * 0.9)
+				return depan + (p - 0.5) * 1.5, R * (0.7 + 0.5 * p), -2 + p * (H + 11), 55, 0, -1 + p * 1.5
+			end,
+			planet = function(w, R, _, depan) -- planet mini: dari atas, lensa lebar, berputar
+				return depan, 1.2, R * 1.1 + math.sin(w * 1.3) * 1.5, 105, w * 0.9, -1.5
+			end,
+			tele = function(w, R, H, depan) -- lensa panjang meluncur ke samping
+				local a, r = dariArah(depan, R * 2.3, math.sin(w * 1.1) * R * 1.1)
+				return a, r, H * 0.5 + math.cos(w * 1.1) * 0.8, 30, 0, 0.3
+			end,
+			infinity = function(w, R, H, depan) -- jalur angka delapan di depan muka
+				local s = w * 1.7
+				local a, r = dariArah(depan, R * (0.85 + 0.12 * math.cos(2 * s)), R * 0.85 * math.sin(s))
+				return a, r, H * 0.6 + 2.6 * math.sin(2 * s), 64, -0.12 * math.cos(s), 0.2
+			end,
+			dokumenter = function(w, R, H, depan) -- kamera dipegang tangan
+				local function n(k, cepat) return math.noise(w * cepat, k * 7.31, 0.5) end
+				return depan + 0.35 + n(1, 1.1) * 0.35, R * 0.65 + n(2, 0.8) * 1.5, H * 0.4 + n(3, 1.7) * 1.1,
+					50 + n(4, 0.6) * 9, n(5, 1.4) * 0.09, 0.8 + n(6, 2.1) * 0.6
+			end,
+
+			-------- drone FPV
+			freestyle = function(w, R, H)
 				local a = w * 1.5
 				return a, R * (1 + 0.32 * math.sin(a * 2.3)), H + 1 + 3 * math.sin(a * 1.7), 85,
 					0.32 * math.cos(a * 1.7), math.sin(a * 3.1) * 0.4
-			elseif mode == "pendulum" then -- ayunan di depan muka
-				local ayun = math.sin(w * 1.8)
-				return depan + ayun * math.rad(80), R * 0.85, H * 0.4 + ayun * ayun * 4.5, 65,
-					-ayun * 0.22, 0
-			elseif mode == "tornado" then -- spiral dari kaki ke atas, lalu turun lagi
-				local p = 0.5 - 0.5 * math.cos(w * 0.9)
-				return w * 2.6, R * (0.45 + 0.85 * p), -2 + p * (H + 10), 78 - 18 * p,
-					0.2 * math.sin(w * 0.9), -1 + p
-			end
-			return w, R, H, nil, 0, 0 -- klasik
-		end
-
-		-- video klip: potongan kamera { sudut dari depan, x jarak, tinggi, fov, miring, lihatY }
-		local SHOT = {
-			{ 0.35, 0.45, 1, 45, 0, 1 }, -- close up
-			{ -0.6, 0.7, -3, 82, -0.08, 0.5 }, -- low angle
-			{ 1.57, 0.95, 0, 50, 0, 0 }, -- samping
-			{ 0.2, 0.18, 14, 68, 0, -1 }, -- dari atas
-			{ 2.7, 1.5, 4, 40, 0, 0 }, -- jauh dari belakang
-			{ -1.1, 0.6, 0.5, 65, 0.32, 0.5 }, -- miring
+			end,
+			powerloop = function(w, R, H, depan) -- terbang lewat atas kepala, lalu memutar balik
+				local c = (w / 2.6) % 1
+				local maju, samping, y
+				if c < 0.55 then
+					local t = halusin(c / 0.55) * math.pi
+					maju, samping, y = R * math.cos(t), 2.5 * math.sin(t), R * 0.95 * math.sin(t)
+				else
+					local t = math.pi + halusin((c - 0.55) / 0.45) * math.pi
+					maju, samping, y = R * math.cos(t), R * math.sin(t), 0
+				end
+				local a, r = dariArah(depan, maju, samping)
+				return a, r, y + H * 0.35, 90, 0.25 * math.sin(c * math.pi * 2), 0
+			end,
+			dive = function(w, R, H, depan) -- menukik dari tinggi lalu naik lagi
+				local c = (w / 2.4) % 1
+				local p = ((1 + math.cos(c * math.pi * 2)) / 2) ^ 2.2
+				local jatuh = math.max(0, math.sin(c * math.pi * 2))
+				return depan + c * math.pi * 2, R * (0.55 + 0.35 * p), -1.5 + (H + 17) * p, 74 + 24 * jatuh,
+					0.28 * math.sin(c * math.pi * 2), 0
+			end,
+			barrel = function(w, R, H) -- muter sambil guling 360
+				local c = (w / 1.8) % 1
+				return w * 1.2, R * (0.85 + 0.15 * math.sin(w * 2)), H * 0.6 + math.sin(w * 2.4) * 1.4, 88,
+					halusin(c / 0.45) * math.pi * 2, 0
+			end,
+			proximity = function(w, R, H) -- nyerempet badan
+				local dekat = 0.5 + 0.5 * math.cos(w * 2.2)
+				return w * 1.4 + 0.5 * math.sin(w * 2.2), math.max(2.8, R * (0.28 + 0.72 * dekat)),
+					0.5 + H * 0.2 + 1.8 * math.sin(w * 3.3), 95, 0.38 * math.sin(w * 2.2), 0.4
+			end,
+			chase = function(w, R, H, depan, laju) -- ngejar dari belakang, cocok sambil jalan
+				return depan + math.pi + 0.45 * math.sin(w * 1.6), R * 0.7, H * 0.5 + 1.2 + 0.6 * math.sin(w * 3),
+					78 + math.min(laju or 0, 40) * 0.55, 0.13 * math.cos(w * 1.6), 0.6
+			end,
 		}
-		local function rumusKlip(w, R, H, depan)
-			local c = w / 1.2
-			local n, f = math.floor(c), c % 1
-			local s = SHOT[n % #SHOT + 1]
-			local maju = n % 2 == 0 and 1 or -1
-			return depan + s[1] + maju * (f - 0.5) * 0.35, math.max(1.5, R * s[2] * (1.06 - f * 0.12)),
-				s[3] + (H - 3) * 0.3, s[4], s[5] + (s[2] < 0.2 and f * 0.6 or 0), s[6]
+
+		local DAFTAR_MODE = { -- { kunci, nama, keterangan }
+			{ "Sinema", {
+				{ "klasik", "Klasik", "Muter biasa mengelilingi kamu." },
+				{ "vertigo", "Vertigo", "Dolly zoom ala film: latarnya melar." },
+				{ "bullet", "Bullet Time", "Nyapu cepat lalu slow motion." },
+				{ "pendulum", "Pendulum", "Berayun kiri kanan di depan kamu." },
+				{ "tornado", "Tornado", "Spiral dari kaki sampai ke atas." },
+				{ "klip", "Video Klip", "Ganti angle otomatis kayak MV." },
+				{ "crane", "Crane", "Naik menyapu dari lantai ke atas." },
+				{ "planet", "Planet Mini", "Dari atas, lensa lebar, berputar." },
+				{ "tele", "Tele Slide", "Lensa panjang meluncur ke samping." },
+				{ "infinity", "Infinity", "Jalur angka delapan di depan kamu." },
+				{ "dokumenter", "Dokumenter", "Goyang halus kayak dipegang tangan." },
+			} },
+			{ "Drone FPV", {
+				{ "freestyle", "Freestyle", "Naik turun dan miring bebas." },
+				{ "powerloop", "Power Loop", "Lewat atas kepala lalu balik." },
+				{ "dive", "Dive Bomb", "Menukik dari tinggi, naik lagi." },
+				{ "barrel", "Barrel Roll", "Muter sambil guling 360 derajat." },
+				{ "proximity", "Proximity", "Terbang nyerempet badan kamu." },
+				{ "chase", "Chase", "Ngejar dari belakang, cocok sambil lari." },
+			} },
+		}
+
+		local INFO = {} -- [kunci] = { nama, ket, kategori }
+		local SEMUA = {}
+		for k, grup in ipairs(DAFTAR_MODE) do
+			for _, m in ipairs(grup[2]) do
+				INFO[m[1]] = { nama = m[2], ket = m[3], kategori = k }
+				table.insert(SEMUA, m[1])
+			end
 		end
 
+		local function pakaiMode(kunci)
+			modeOrbit = kunci
+			orbit.waktu, orbit.shot, orbit.ganti, orbit.beku = 0, nil, 0, false
+			for _, f in ipairs(FITUR) do
+				if f.kunci == "orbit" then f.info = INFO[kunci].ket end
+			end
+			segarkanUI()
+			if studio then studio.segarkan() end
+		end
+
+		---------------- MODE STUDIO (foto / video)
+		local function tutupStudio()
+			local s = studio
+			if not s then return end
+			studio = nil
+			for _, k in ipairs(s.koneksi) do k:Disconnect() end
+			s.layar:Destroy()
+			gui.Enabled = true
+			for _, g in ipairs(s.disembunyikan) do
+				if g.Parent then g.Enabled = true end
+			end
+			for _, jenis in ipairs(s.core) do
+				pcall(function() game:GetService("StarterGui"):SetCoreGuiEnabled(jenis, true) end)
+			end
+		end
+
+		local function bukaStudio()
+			if studio then return end
+			local s = { koneksi = {}, disembunyikan = {}, core = {} }
+			local induk = player:FindFirstChildOfClass("PlayerGui")
+			-- sembunyikan UI game & Roblox, yang disembunyikan dicatat biar bisa dibalikin
+			for _, g in ipairs(induk:GetChildren()) do
+				if g:IsA("ScreenGui") and g ~= gui and g.Enabled and g.Name ~= "TouchGui" then -- joystick HP dibiarkan
+					g.Enabled = false
+					table.insert(s.disembunyikan, g)
+				end
+			end
+			for _, nama in ipairs({ "PlayerList", "Health", "Backpack", "Chat", "EmotesMenu" }) do
+				pcall(function()
+					local sg, jenis = game:GetService("StarterGui"), Enum.CoreGuiType[nama]
+					if sg:GetCoreGuiEnabled(jenis) then
+						sg:SetCoreGuiEnabled(jenis, false)
+						table.insert(s.core, jenis)
+					end
+				end)
+			end
+			gui.Enabled = false
+			s.layar = buat("ScreenGui", { Name = "BY1_Studio", ResetOnSpawn = false, DisplayOrder = 60,
+				IgnoreGuiInset = true, ZIndexBehavior = Enum.ZIndexBehavior.Sibling }, induk)
+
+			local atas = buat("Frame", { Size = UDim2.new(1, 0, 0, 0), BackgroundColor3 = Color3.new(0, 0, 0),
+				BorderSizePixel = 0 }, s.layar)
+			local bawah = buat("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1),
+				Size = UDim2.new(1, 0, 0, 0), BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0 }, s.layar)
+			local pakaiBar = false
+
+			local bar = kotak(s.layar, 0, 0, 452, 60, DALAM, 20, 3)
+			bar.AnchorPoint = Vector2.new(0.5, 1)
+			bar.Position = UDim2.new(0.5, 0, 1, -40)
+			bar.BackgroundTransparency = 0.1
+			tepi(bar, TEMA.aksen, 1.5, 0.35)
+			local skala = buat("UIScale", {}, bar)
+			local lebarLayar = workspace.CurrentCamera.ViewportSize.X
+			skala.Scale = math.clamp((lebarLayar - 20) / 452, 0.6, 1)
+
+			local sebelum = tombol(bar, 8, 10, 36, 40, "‹", KARTU, 12)
+			local sesudah = tombol(bar, 176, 10, 36, 40, "›", KARTU, 12)
+			sebelum.TextSize, sesudah.TextSize = 22, 22
+			local nama = tulisan(bar, "", 46, 12, 128, 20, 13, TEKS, Enum.Font.GothamBlack, TENGAH)
+			local grup = tulisan(bar, "", 46, 33, 128, 12, 9, TEMA.aksen, Enum.Font.GothamBold, TENGAH)
+			local function geser(arah)
+				local i = table.find(SEMUA, modeOrbit) or 1
+				pakaiMode(SEMUA[(i - 1 + arah) % #SEMUA + 1])
+			end
+			sebelum.Activated:Connect(function() geser(-1) end)
+			sesudah.Activated:Connect(function() geser(1) end)
+
+			local function kecil(x, w, isi, warna)
+				local b = tombol(bar, x, 10, w, 40, isi, warna or KARTU, 12)
+				b.TextSize = 11
+				return b
+			end
+			local beku = kecil(220, 62, "Freeze")
+			local sinema = kecil(286, 50, "Bar")
+			local bersih = kecil(340, 62, "Bersih")
+			local keluar = kecil(408, 36, "X", rgb(74, 32, 48))
+
+			local petunjuk = buat("TextLabel", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 40),
+				Size = UDim2.fromOffset(340, 30), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.35,
+				TextColor3 = PUTIH, TextSize = 12, Font = Enum.Font.GothamBold, BorderSizePixel = 0,
+				Text = "Ketuk 2x (atau tombol H) buat munculin lagi", Visible = false, ZIndex = 4 }, s.layar)
+			bulat(petunjuk, 10)
+
+			local nomorPetunjuk = 0
+			local function tampilBar(ya)
+				bar.Visible = ya
+				nomorPetunjuk = nomorPetunjuk + 1
+				local nomor = nomorPetunjuk
+				petunjuk.Visible = not ya
+				task.delay(1.6, function()
+					if nomor == nomorPetunjuk then petunjuk.Visible = false end
+				end)
+			end
+
+			function s.segarkan()
+				nama.Text = INFO[modeOrbit].nama
+				grup.Text = string.upper(DAFTAR_MODE[INFO[modeOrbit].kategori][1])
+				beku.Text = orbit.beku and "Lanjut" or "Freeze"
+				beku.TextColor3 = orbit.beku and TEMA.aksen or TEKS
+				sinema.TextColor3 = pakaiBar and TEMA.aksen or TEKS
+			end
+			beku.Activated:Connect(function()
+				orbit.beku = not orbit.beku
+				s.segarkan()
+			end)
+			sinema.Activated:Connect(function()
+				pakaiBar = not pakaiBar
+				local tinggi = UDim2.new(1, 0, pakaiBar and 0.11 or 0, 0)
+				halus(atas, { Size = tinggi }, 0.5)
+				halus(bawah, { Size = tinggi }, 0.5)
+				s.segarkan()
+			end)
+			bersih.Activated:Connect(function() tampilBar(false) end)
+			keluar.Activated:Connect(tutupStudio)
+
+			-- UIS tidak menahan sentuhan, jadi karakter tetap bisa digerakkan selagi layar bersih
+			local ketukTerakhir, posTerakhir = 0, nil
+			table.insert(s.koneksi, UIS.InputBegan:Connect(function(i, dipakai)
+				if dipakai then return end
+				if i.KeyCode == Enum.KeyCode.H then
+					tampilBar(not bar.Visible)
+				elseif not bar.Visible and (i.UserInputType == Enum.UserInputType.Touch
+					or i.UserInputType == Enum.UserInputType.MouseButton1) then
+					local kini = os.clock()
+					if kini - ketukTerakhir < 0.35 and (i.Position - posTerakhir).Magnitude < 60 then
+						tampilBar(true)
+					end
+					ketukTerakhir, posTerakhir = kini, i.Position
+				end
+			end))
+
+			studio = s
+			s.segarkan()
+		end
+
+		---------------- KAMERA
 		local function stopOrbit()
+			tutupStudio()
 			if not aktif.orbit then return end
 			aktif.orbit = false
 			RunService:UnbindFromRenderStep("BY1_Orbit")
@@ -12472,11 +12712,14 @@ end
 			if humanoid then kamera.CameraSubject = humanoid end
 		end
 
+		local function beda(a, b) return (a - b + math.pi) % (2 * math.pi) - math.pi end
+
 		local function mulaiOrbit()
 			if not karakterSiap() then notif("Karakter belum siap") return end
 			local kamera = workspace.CurrentCamera
 			orbit.tipe, orbit.fov = kamera.CameraType, kamera.FieldOfView
-			orbit.waktu, orbit.depan, orbit.shot = 0, nil, nil
+			orbit.waktu, orbit.ganti, orbit.beku = 0, 0, false
+			orbit.depan, orbit.shot, orbit.kini = nil, nil, nil
 			kamera.CameraType = Enum.CameraType.Scriptable
 			aktif.orbit = true
 			RunService:BindToRenderStep("BY1_Orbit", Enum.RenderPriority.Camera.Value + 3, function(dt)
@@ -12486,30 +12729,194 @@ end
 					catUniversal()
 					return
 				end
+				if orbit.beku then return end -- freeze buat foto
 				orbit.waktu = orbit.waktu + dt * lajuOrbit
+				orbit.ganti = orbit.ganti + dt
 				local lihat = root.CFrame.LookVector
 				local hadap = math.atan2(lihat.Z, lihat.X)
-				-- arah depan diikuti pelan biar kamera tidak nyentak waktu karakter belok
-				local beda = orbit.depan and (hadap - orbit.depan + math.pi) % (2 * math.pi) - math.pi or 0
-				orbit.depan = orbit.depan and orbit.depan + beda * (1 - math.exp(-dt * 3)) or hadap
+				local belok = orbit.depan and beda(hadap, orbit.depan) or 0
+				orbit.depan = orbit.depan and orbit.depan + belok * (1 - math.exp(-dt * 3)) or hadap
+				local v = root.AssemblyLinearVelocity
+				local laju = Vector3.new(v.X, 0, v.Z).Magnitude
 
-				local a, r, y, fov, miring, lihatY
+				local depan, potong = orbit.depan, false
 				if modeOrbit == "klip" then
 					local shot = math.floor(orbit.waktu / 1.2)
-					if shot ~= orbit.shot then orbit.shot, orbit.arahShot = shot, hadap end
-					a, r, y, fov, miring, lihatY = rumusKlip(orbit.waktu, jarakOrbit, tinggiOrbit, orbit.arahShot)
+					if shot ~= orbit.shot then orbit.shot, orbit.arahShot, potong = shot, hadap, true end
+					depan = orbit.arahShot
+				end
+				local a, r, y, fov, miring, lihatY = RUMUS[modeOrbit](orbit.waktu, jarakOrbit, tinggiOrbit, depan, laju)
+				fov = fov or orbit.fov
+				if modeOrbit == "chase" then miring = miring + math.clamp(belok * 0.4, -0.3, 0.3) end
+
+				-- peredam: gerakan & perpindahan antar mode meluncur, kecuali potongan video klip
+				local s = orbit.kini
+				if not s or potong then
+					s = { a = a, r = r, y = y, fov = fov, miring = miring, lihatY = lihatY }
+					orbit.kini = s
 				else
-					a, r, y, fov, miring, lihatY = rumusOrbit(modeOrbit, orbit.waktu, jarakOrbit, tinggiOrbit,
-						orbit.depan)
+					local k = 1 - math.exp(-dt * (2.5 + 11 * math.min(orbit.ganti / 1.2, 1)))
+					s.a = s.a + beda(a, s.a) * k
+					s.miring = s.miring + beda(miring, s.miring) * k
+					s.r, s.y = s.r + (r - s.r) * k, s.y + (y - s.y) * k
+					s.fov, s.lihatY = s.fov + (fov - s.fov) * k, s.lihatY + (lihatY - s.lihatY) * k
 				end
 
 				local pusat = root.Position + Vector3.new(0, 1.5, 0)
-				local posisi = pusat + Vector3.new(math.cos(a) * r, y, math.sin(a) * r)
-				kamera.FieldOfView = fov or orbit.fov
-				kamera.CFrame = CFrame.lookAt(posisi, pusat + Vector3.new(0, lihatY, 0))
-					* CFrame.Angles(0, 0, miring)
+				local posisi = pusat + Vector3.new(math.cos(s.a) * s.r, s.y, math.sin(s.a) * s.r)
+				kamera.FieldOfView = s.fov
+				kamera.CFrame = CFrame.lookAt(posisi, pusat + Vector3.new(0, s.lihatY, 0))
+					* CFrame.Angles(0, 0, s.miring)
 			end)
 		end
+
+		---------------- TAMPILAN DI PANEL
+		local function pasangUI(wadah)
+			local kategori = INFO[modeOrbit].kategori
+			local tabKat, grid, kartuMode = {}, {}, {}
+
+			-- ikon tiap kartu = gambar jalur kameranya sendiri
+			local function jalur(kunci)
+				local titik, x0, x1, y0, y1 = {}, 1e9, -1e9, 1e9, -1e9
+				local panjang = ({ klip = 7.1, powerloop = 2.6, dive = 2.4, bullet = 3.9, dokumenter = 5 })[kunci] or 6.28
+				for i = 0, 22 do
+					local w = panjang * i / 22
+					local a, r, y = RUMUS[kunci](w, 12, 3, 0, 0)
+					local px, py = math.cos(a) * r, math.sin(a) * r * 0.55 - y * 0.75
+					if kunci == "planet" then px, py = math.cos(w) * (3 + i * 0.3), math.sin(w) * (3 + i * 0.3) end
+					titik[#titik + 1] = { px, py }
+					x0, x1, y0, y1 = math.min(x0, px), math.max(x1, px), math.min(y0, py), math.max(y1, py)
+				end
+				local k = 24 / math.max(x1 - x0, y1 - y0, 1)
+				for _, p in ipairs(titik) do
+					p[1], p[2] = 18 + (p[1] - (x0 + x1) / 2) * k, 21 + (p[2] - (y0 + y1) / 2) * k
+				end
+				return titik
+			end
+
+			for k, g in ipairs(DAFTAR_MODE) do
+				local t = tombol(wadah, 16 + (k - 1) * 222, 0, 216, 28, g[1] .. "  •  " .. #g[2], KARTU, 14)
+				t.TextSize = 11
+				tabKat[k] = t
+				t.Activated:Connect(function()
+					kategori = k
+					segarkanUI()
+				end)
+				grid[k] = kotak(wadah, 16, 34, 438, 128)
+				for i, m in ipairs(g[2]) do
+					local b = tombol(grid[k], ((i - 1) % 4) * 111, math.floor((i - 1) / 4) * 44, 105, 40, "", KARTU, 11)
+					local garis = tepi(b, TEPI, 1)
+					local titik = jalur(m[1])
+					local ruas = {}
+					for n = 1, #titik - 1 do
+						local p, q = titik[n], titik[n + 1]
+						local dx, dy = q[1] - p[1], q[2] - p[2]
+						local f = kotak(b, 0, 0, math.sqrt(dx * dx + dy * dy) + 1, 1.5, TEMA.aksen, 1, 3)
+						f.AnchorPoint = Vector2.new(0.5, 0.5)
+						f.Position = UDim2.fromOffset((p[1] + q[1]) / 2, (p[2] + q[2]) / 2 - 1)
+						f.Rotation = math.deg(math.atan2(dy, dx))
+						f.BackgroundTransparency = 0.45 - 0.45 * n / #titik -- ekornya memudar
+						ruas[n] = f
+					end
+					local label = tulisan(b, m[2], 36, 0, 66, 40, 10, TEKS, Enum.Font.GothamBlack)
+					label.TextWrapped = true
+					local kepala = kotak(b, 0, 0, 5, 5, PUTIH, 3, 4)
+					kepala.AnchorPoint = Vector2.new(0.5, 0.5)
+					kepala.Visible = false
+					kartuMode[m[1]] = { b = b, garis = garis, ruas = ruas, label = label, kepala = kepala, titik = titik }
+					b.Activated:Connect(function()
+						pakaiMode(m[1])
+						catUniversal()
+						notif("Orbit: " .. m[2])
+					end)
+				end
+			end
+
+			local function slider(x, judul, mn, mx, ambil, pakai, format)
+				local k = kotak(wadah, x, 168, 142, 48, KARTU, 12)
+				tulisan(k, judul, 10, 5, 70, 16, 10, REDUP, Enum.Font.GothamBold)
+				local angka = tulisan(k, "", 72, 5, 60, 16, 11, TEKS, Enum.Font.GothamBlack, Enum.TextXAlignment.Right)
+				local area = buat("TextButton", { Position = UDim2.fromOffset(10, 22), Size = UDim2.fromOffset(122, 24),
+					BackgroundTransparency = 1, Text = "", AutoButtonColor = false, ZIndex = 3 }, k)
+				local rel = kotak(area, 0, 10, 122, 4, MATI, 2)
+				local isiRel = kotak(rel, 0, 0, 0, 4, PUTIH, 2)
+				ikutTema(isiRel, "BackgroundColor3")
+				local knob = kotak(rel, 0, 0, 12, 12, PUTIH, 6, 3)
+				knob.AnchorPoint = Vector2.new(0.5, 0.5)
+				local function cat()
+					local p = math.clamp((ambil() - mn) / (mx - mn), 0, 1)
+					isiRel.Size = UDim2.new(p, 0, 1, 0)
+					knob.Position = UDim2.new(p, 0, 0.5, 0)
+					angka.Text = string.format(format, ambil())
+				end
+				local pegang
+				local function dari(i)
+					pakai(mn + math.clamp((i.Position.X - rel.AbsolutePosition.X) / rel.AbsoluteSize.X, 0, 1) * (mx - mn))
+					cat()
+				end
+				area.InputBegan:Connect(function(i)
+					if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+						pegang = i
+						dari(i)
+					end
+				end)
+				sambung(UIS.InputChanged, function(i)
+					if pegang and (i == pegang or (pegang.UserInputType == Enum.UserInputType.MouseButton1
+						and i.UserInputType == Enum.UserInputType.MouseMovement)) then
+						dari(i)
+					end
+				end)
+				sambung(UIS.InputEnded, function(i)
+					if pegang and (i == pegang or i.UserInputType == Enum.UserInputType.MouseButton1) then pegang = nil end
+				end)
+				cat()
+			end
+			slider(16, "Kecepatan", 0.1, 1.6, function() return lajuOrbit end, function(v) lajuOrbit = v end, "%.2fx")
+			slider(164, "Jarak", 6, 28, function() return jarakOrbit end, function(v) jarakOrbit = v end, "%.0f")
+			slider(312, "Tinggi", -1, 12, function() return tinggiOrbit end, function(v) tinggiOrbit = v end, "%.1f")
+
+			local rekam = tombol(wadah, 16, 224, 438, 44, "", PUTIH, 14)
+			chrome(rekam)
+			local merah = kotak(rekam, 108, 16, 12, 12, rgb(235, 50, 75), 6, 3)
+			ulang(merah, 0.9, { BackgroundTransparency = 0.7 }, true)
+			tulisan(rekam, "MODE STUDIO  •  FOTO & VIDEO", 130, 0, 260, 44, 13, HITAM, Enum.Font.GothamBlack)
+			rekam.Activated:Connect(function()
+				if not aktif.orbit then alih("orbit") end
+				if aktif.orbit then bukaStudio() end
+			end)
+			tulisan(wadah, "Rekam / screenshot pakai fitur HP atau PC kamu.", 16, 274, 438, 14, 10, REDUP, nil, TENGAH)
+
+			segarkanUI = function()
+				for k, t in ipairs(tabKat) do
+					isiChrome(t, k == kategori, KARTU)
+					t.TextColor3 = k == kategori and HITAM or TEKS
+					grid[k].Visible = k == kategori
+				end
+				for kunci, c in pairs(kartuMode) do
+					local pilih = kunci == modeOrbit
+					c.garis.Color = pilih and TEMA.aksen or TEPI
+					c.garis.Thickness = pilih and 2 or 1
+					c.label.TextColor3 = pilih and TEMA.aksen or TEKS
+					c.kepala.Visible = pilih
+					for _, f in ipairs(c.ruas) do f.BackgroundColor3 = TEMA.aksen end
+				end
+			end
+			table.insert(saatGantiTema, segarkanUI)
+			segarkanUI()
+
+			sambung(RunService.RenderStepped, function() -- titik terang menyusuri jalur mode terpilih
+				if not (panel.Visible and wadah.Visible) then return end
+				local c = kartuMode[modeOrbit]
+				local p = (os.clock() * 0.45 % 1) * (#c.titik - 1)
+				local n = math.floor(p) + 1
+				local a, b, f = c.titik[n], c.titik[n + 1], p % 1
+				c.kepala.Position = UDim2.fromOffset(a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f - 1)
+			end)
+		end
+
+		return { mulai = mulaiOrbit, stop = stopOrbit, pasangUI = pasangUI }
+		end)()
+		local mulaiOrbit, stopOrbit = orbitCam.mulai, orbitCam.stop
 
 		-- respawn & spectate ikut mematikan orbit
 		local stopFreecam = stopBebas
@@ -12678,33 +13085,7 @@ end
 			if aktif.fpsboost then setBoost(true) end
 		end)
 
-		local KET_MODE = {
-			klasik = "Muter biasa mengelilingi kamu.",
-			vertigo = "Dolly zoom ala film: latarnya melar.",
-			bullet = "Nyapu cepat lalu slow motion kamera.",
-			drone = "Drone FPV: naik turun dan miring.",
-			pendulum = "Berayun kiri kanan di depan kamu.",
-			tornado = "Spiral dari kaki sampai ke atas.",
-			klip = "Ganti angle otomatis kayak video klip.",
-		}
-		local function ambilMode() return modeOrbit end
-		local function pakaiMode(v)
-			modeOrbit = v
-			orbit.waktu, orbit.shot = 0, nil
-			for _, f in ipairs(FITUR) do
-				if f.kunci == "orbit" then f.info = KET_MODE[v] end
-			end
-		end
-		pilihan(isi.orbit, 0, "Mode kamera", { { "Klasik", "klasik" }, { "Vertigo", "vertigo" },
-			{ "Bullet Time", "bullet" }, { "Drone FPV", "drone" } }, ambilMode, pakaiMode)
-		pilihan(isi.orbit, 40, "", { { "Pendulum", "pendulum" }, { "Tornado", "tornado" },
-			{ "Video Klip", "klip" } }, ambilMode, pakaiMode)
-		pilihan(isi.orbit, 104, "Kecepatan", { { "Pelan", 0.25 }, { "Sedang", 0.5 }, { "Cepat", 1.2 } },
-		function() return lajuOrbit end, function(v) lajuOrbit = v end)
-		pilihan(isi.orbit, 168, "Jarak", { { "Dekat", 7 }, { "Sedang", 12 }, { "Jauh", 22 } },
-		function() return jarakOrbit end, function(v) jarakOrbit = v end)
-		pilihan(isi.orbit, 232, "Tinggi", { { "Rendah", 0 }, { "Sedang", 3 }, { "Atas", 9 } },
-		function() return tinggiOrbit end, function(v) tinggiOrbit = v end)
+		orbitCam.pasangUI(isi.orbit)
 
 		aksiBesar(isi.serverhop, 0, "Pindah ke server lain", function() pindah("acak") end)
 		aksiBesar(isi.serverhop, 52, "Pindah ke server terbanyak", function() pindah("ramai") end)
