@@ -9386,7 +9386,8 @@ end
 
 	------------------------------------------------ XRAY
 	local tembus = 0.7
-	local asliXray = setmetatable({}, { __mode = "k" }) -- [part] = nilai awal
+	-- tabel biasa (BUKAN weak): kalau weak, sebagian part "kelupaan" dan tetap transparan waktu OFF
+	local asliXray = {} -- [part / decal] = true
 	local putaranXray = 0
 
 	local function bagianKarakter(v)
@@ -9400,10 +9401,20 @@ end
 	end
 
 	local function kenaXray(v)
-		if not v:IsA("BasePart") or v:IsA("Terrain") or v.Transparency >= 1 then return end
+		if v:IsA("BasePart") then
+			if v:IsA("Terrain") or v.Transparency >= 1 then return end
+		elseif not v:IsA("Decal") then -- Decal termasuk Texture: gambar di tembok ikut tembus
+			return
+		end
 		if v:IsDescendantOf(workspace.CurrentCamera) or bagianKarakter(v) then return end
-		if asliXray[v] == nil then asliXray[v] = v.LocalTransparencyModifier end
+		asliXray[v] = true
 		v.LocalTransparencyModifier = tembus
+	end
+
+	-- 0 = keadaan normal Roblox
+	local function pulihkanXray(v)
+		v.LocalTransparencyModifier = 0
+		asliXray[v] = nil
 	end
 
 	local function setXray(nyala)
@@ -9419,13 +9430,18 @@ end
 				end
 			end)
 		else
-			for part, nilai in pairs(asliXray) do part.LocalTransparencyModifier = nilai end
-			table.clear(asliXray)
+			for v in pairs(asliXray) do pulihkanXray(v) end
 		end
 	end
 
 	sambung(workspace.DescendantAdded, function(v)
 		if not aktif.xray then return end
+		if v:IsA("Humanoid") and v.Parent then -- Humanoid telat masuk: badannya dibalikin
+			for _, anak in ipairs(v.Parent:GetDescendants()) do
+				if asliXray[anak] then pulihkanXray(anak) end
+			end
+			return
+		end
 		task.delay(0.2, function() -- tunggu Humanoid-nya masuk dulu
 			if aktif.xray and v.Parent then kenaXray(v) end
 		end)
@@ -9739,9 +9755,12 @@ end
 		return hasil
 	end
 
+	local catHud = function() end -- diisi di bawah
+
 	local function stopNonton()
 		if not ditonton then return end
 		ditonton, aktif.spectate = nil, false
+		catHud()
 		local s = subjek(player)
 		if s then workspace.CurrentCamera.CameraSubject = s end
 	end
@@ -9749,6 +9768,7 @@ end
 	local function tonton(p)
 		if stopBebas then stopBebas() end
 		ditonton, aktif.spectate = p, true
+		catHud()
 		notif("Nonton " .. p.DisplayName)
 		catUniversal()
 	end
@@ -9759,6 +9779,77 @@ end
 		local i = table.find(daftarPemain, ditonton) or (arah > 0 and 0 or 1)
 		tonton(daftarPemain[(i - 1 + arah) % #daftarPemain + 1])
 	end
+
+	-- HUD di layar: ganti pemain tanpa buka panel
+	;(function()
+		local hud = kotak(gui, 0, 0, 360, 62, DALAM, 18, 20)
+		hud.AnchorPoint = Vector2.new(0.5, 1)
+		hud.Position = UDim2.new(0.5, 0, 1, -92)
+		hud.BackgroundTransparency = 0.08
+		hud.Active = true
+		hud.Visible = false
+		ikutTema(tepi(hud, PUTIH, 1.5, 0.3), "Color")
+
+		local function geser(arah)
+			tontonGeser(arah)
+			catUniversal()
+		end
+		local kiri = tombol(hud, 8, 10, 40, 42, "‹", KARTU, 12)
+		local kanan = tombol(hud, 270, 10, 40, 42, "›", KARTU, 12)
+		kiri.TextSize, kanan.TextSize = 24, 24
+		kiri.Activated:Connect(function() geser(-1) end)
+		kanan.Activated:Connect(function() geser(1) end)
+		local tutup = tombol(hud, 318, 10, 34, 42, "X", rgb(74, 32, 48), 12)
+		tutup.Activated:Connect(function()
+			stopNonton()
+			catUniversal()
+		end)
+
+		local bingkai = kotak(hud, 56, 10, 42, 42, KARTU, 21, 2)
+		ikutTema(tepi(bingkai, PUTIH, 2), "Color")
+		local foto = fotoAvatar(bingkai, player.UserId, 21)
+		local titik = kotak(hud, 107, 12, 6, 6, rgb(255, 80, 100), 3, 2)
+		ulang(titik, 0.8, { BackgroundTransparency = 0.8 }, true)
+		tulisan(hud, "SPECTATE", 118, 8, 90, 14, 9, REDUP, Enum.Font.GothamBlack)
+		local nomor = tulisan(hud, "", 190, 8, 72, 14, 9, REDUP, Enum.Font.GothamBold, Enum.TextXAlignment.Right)
+		local nama = tulisan(hud, "", 107, 23, 155, 18, 14, TEKS, Enum.Font.GothamBlack)
+		local akun = tulisan(hud, "", 107, 41, 155, 13, 10, REDUP)
+		nama.TextTruncate, akun.TextTruncate = Enum.TextTruncate.AtEnd, Enum.TextTruncate.AtEnd
+
+		-- usap kartunya ke kiri / kanan juga bisa
+		local mulai, x0
+		hud.InputBegan:Connect(function(i)
+			if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+				mulai, x0 = i, i.Position.X
+			end
+		end)
+		sambung(UIS.InputEnded, function(i)
+			if not mulai or (i ~= mulai and i.UserInputType ~= Enum.UserInputType.MouseButton1) then return end
+			local jarak = i.Position.X - x0
+			mulai = nil
+			if ditonton and math.abs(jarak) > 45 then geser(jarak < 0 and 1 or -1) end
+		end)
+
+		catHud = function()
+			if not ditonton then
+				hud.Visible = false
+				return
+			end
+			if not hud.Visible then
+				hud.Position = UDim2.new(0.5, 0, 1, -60)
+				halus(hud, { Position = UDim2.new(0.5, 0, 1, -92) }, 0.35, Enum.EasingStyle.Back)
+				hud.Visible = true
+			end
+			local daftarPemain = pemainLain()
+			nama.Text = ditonton.DisplayName
+			akun.Text = "@" .. ditonton.Name
+			nomor.Text = (table.find(daftarPemain, ditonton) or 1) .. " / " .. #daftarPemain
+			foto.Image = "rbxthumb://type=AvatarHeadShot&id=" .. ditonton.UserId .. "&w=150&h=150"
+		end
+
+		sambung(Players.PlayerAdded, function() catHud() end)
+		sambung(Players.PlayerRemoving, function() task.defer(function() if hud.Parent then catHud() end end) end)
+	end)()
 
 	sambung(RunService.RenderStepped, function()
 		if not ditonton then return end
@@ -10375,7 +10466,7 @@ end
 		{ kunci = "balon", judul = "Balloon Float", jenis = "SERVER", ket = "Melayang pakai balon",
 			info = "Balon panel cuma di kamu. Balon item game kelihatan semua." },
 		{ kunci = "spectate", judul = "Spectate", jenis = "VISUAL", ket = "Nonton pemain lain",
-			info = "Kamera kamu pindah ke pemain yang dipilih." },
+			info = "Ganti pemain lewat bar di bawah layar." },
 		{ kunci = "freecam", judul = "Freecam", jenis = "VISUAL", ket = "Kamera bebas",
 			info = "Badan kamu diam di tempat, kameranya yang jalan-jalan." },
 		{ kunci = "shader", judul = "Shader", jenis = "VISUAL", ket = "Efek cahaya & warna",
@@ -10473,12 +10564,60 @@ end
 		end
 	end
 
-	pilihan(isi.xray, 0, "Tingkat tembus", { { "Tipis", 0.5 }, { "Sedang", 0.7 }, { "Tembus", 0.88 } },
-	function() return tembus end,
-	function(v)
-		tembus = v
-		if aktif.xray then setXray(true) end
-	end)
+	;(function() -- slider tingkat tembus
+		local label = tulisan(isi.xray, "", 16, 0, 438, 18, 12, TEKS, Enum.Font.GothamBold)
+		local area = buat("TextButton", { Position = UDim2.fromOffset(16, 22), Size = UDim2.fromOffset(438, 32),
+			BackgroundTransparency = 1, Text = "", AutoButtonColor = false, ZIndex = 2 }, isi.xray)
+		local jalur = kotak(area, 0, 12, 438, 8, MATI, 4)
+		local terisi = kotak(jalur, 0, 0, 0, 8, PUTIH, 4)
+		ikutTema(terisi, "BackgroundColor3")
+		local knob = kotak(jalur, 0, 4, 20, 20, PUTIH, 10, 3)
+		knob.AnchorPoint = Vector2.new(0.5, 0.5)
+
+		local antre = false
+		local function atur(v)
+			tembus = math.clamp(v, 0.1, 0.95)
+			local porsi = (tembus - 0.1) / 0.85
+			terisi.Size = UDim2.new(porsi, 0, 1, 0)
+			knob.Position = UDim2.new(porsi, 0, 0, 4)
+			label.Text = "Tingkat tembus  •  " .. math.floor(tembus * 100 + 0.5) .. "%"
+			if aktif.xray and not antre then -- map besar: diterapkan maksimal 10x per detik
+				antre = true
+				task.delay(0.1, function()
+					antre = false
+					if not aktif.xray then return end
+					for o in pairs(asliXray) do o.LocalTransparencyModifier = tembus end
+				end)
+			end
+		end
+		atur(tembus)
+
+		local pegang
+		local function dari(i)
+			atur(0.1 + math.clamp((i.Position.X - jalur.AbsolutePosition.X) / jalur.AbsoluteSize.X, 0, 1) * 0.85)
+		end
+		area.InputBegan:Connect(function(i)
+			if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+				pegang = i
+				dari(i)
+			end
+		end)
+		sambung(UIS.InputChanged, function(i)
+			if pegang and (i == pegang or (pegang.UserInputType == Enum.UserInputType.MouseButton1
+				and i.UserInputType == Enum.UserInputType.MouseMovement)) then
+				dari(i)
+			end
+		end)
+		sambung(UIS.InputEnded, function(i)
+			if pegang and (i == pegang or i.UserInputType == Enum.UserInputType.MouseButton1) then
+				pegang = nil
+				catUniversal()
+			end
+		end)
+
+		pilihan(isi.xray, 66, "Preset", { { "Tipis", 0.5 }, { "Sedang", 0.7 }, { "Tembus", 0.88 } },
+			function() return tembus end, atur)
+	end)()
 
 	pilihan(isi.fly, 0, "Kecepatan", { { "Santai", 50 }, { "Cepat", 100 }, { "Ngebut", 200 } },
 	function() return lajuTerbang end, function(v) lajuTerbang = v end)
@@ -11978,11 +12117,27 @@ end
 			kiri = { Vector2.new(0, 1), UDim2.new(0, 10, 1, -10) },
 			kanan = { Vector2.new(1, 1), UDim2.new(1, -10, 1, -10) },
 		}
-		local labelFps = buat("TextLabel", { Size = UDim2.fromOffset(160, 26), BackgroundColor3 = HITAM,
-			BackgroundTransparency = 0.35, BorderSizePixel = 0, Text = "FPS ...", TextSize = 13,
-			TextColor3 = PUTIH, Font = Enum.Font.GothamBold, Visible = false, ZIndex = 5 }, gui)
-		labelFps:SetAttribute("Tetap", true)
-		bulat(labelFps, 8)
+		local labelFps = kotak(gui, 0, 0, 236, 50, DALAM, 14, 5) -- kartu HUD
+		labelFps.BackgroundTransparency = 0.12
+		labelFps.Visible = false
+		ikutTema(tepi(labelFps, PUTIH, 1.2, 0.45), "Color")
+		local strip = kotak(labelFps, 8, 12, 3, 26, rgb(80, 230, 150), 2, 2)
+		local angkaFps = tulisan(labelFps, "--", 18, 5, 46, 28, 24, TEKS, Enum.Font.GothamBlack)
+		tulisan(labelFps, "FPS", 18, 32, 46, 12, 9, REDUP, Enum.Font.GothamBlack)
+		kotak(labelFps, 68, 11, 1, 28, TEPI, nil, 2)
+		local angkaPing = tulisan(labelFps, "--", 78, 9, 50, 20, 16, TEKS, Enum.Font.GothamBlack)
+		tulisan(labelFps, "PING ms", 78, 32, 50, 12, 9, REDUP, Enum.Font.GothamBlack)
+		kotak(labelFps, 134, 11, 1, 28, TEPI, nil, 2)
+		local batang, riwayat = {}, {} -- grafik FPS beberapa detik terakhir
+		for i = 1, 18 do
+			batang[i] = kotak(labelFps, 142 + (i - 1) * 5, 38, 3, 3, PUTIH, 2, 2)
+			batang[i].AnchorPoint = Vector2.new(0, 1)
+			batang[i].BackgroundTransparency = 0.75
+		end
+
+		local function warnaNilai(baik, cukup)
+			return baik and rgb(80, 230, 150) or cukup and rgb(255, 200, 80) or rgb(255, 90, 100)
+		end
 
 		local function taruhFps()
 			labelFps.AnchorPoint, labelFps.Position = TEMPAT[tempatFps][1], TEMPAT[tempatFps][2]
@@ -11998,8 +12153,27 @@ end
 			local ok, ping = pcall(function()
 				return Stats.Network.ServerStatsItem["Data Ping"]:GetValue()
 			end)
-			labelFps.Text = "FPS " .. math.floor(jumlahFrame / lewat + 0.5)
-				.. (ok and ("  |  " .. math.floor(ping + 0.5) .. " ms") or "")
+			local fps = math.floor(jumlahFrame / lewat + 0.5)
+			local warna = warnaNilai(fps >= 50, fps >= 30)
+			angkaFps.Text = tostring(fps)
+			halus(angkaFps, { TextColor3 = warna }, 0.3)
+			halus(strip, { BackgroundColor3 = warna }, 0.3)
+			if ok then
+				angkaPing.Text = tostring(math.floor(ping + 0.5))
+				halus(angkaPing, { TextColor3 = warnaNilai(ping <= 100, ping <= 200) }, 0.3)
+			end
+			table.insert(riwayat, fps)
+			if #riwayat > #batang then table.remove(riwayat, 1) end
+			local puncak = 60
+			for _, v in ipairs(riwayat) do puncak = math.max(puncak, v) end
+			for i, o in ipairs(batang) do
+				local v = riwayat[i - (#batang - #riwayat)]
+				if v then
+					o.BackgroundTransparency = 0.05 + (#batang - i) * 0.03
+					halus(o, { Size = UDim2.fromOffset(3, math.max(3, 28 * v / puncak)),
+						BackgroundColor3 = warnaNilai(v >= 50, v >= 30) }, 0.3)
+				end
+			end
 			jumlahFrame, mulaiHitung = 0, os.clock()
 		end)
 
