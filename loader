@@ -13373,7 +13373,7 @@ end
 			if #s.teman == 0 then notif("Temen gagal dimuat") return end
 			-- kamera ngebidik tengah rombongan, dan tahu selebar apa rombongannya
 			s.geserGrup = s.kanan * ((kiri + kanan) / 2) - s.depan * (belakang / 2)
-			s.lebar = kanan - kiri + 4 * skala
+			s.lebar = kanan - kiri + 6 * skala
 			s.pusat = s.pusat + s.geserGrup
 		end
 
@@ -13425,12 +13425,11 @@ end
 				local asliVerif = p.HasVerifiedBadge and not (p == player and SETTING.badge)
 				local verif = asliVerif or (SETTING.badge and Teman.centang[p.UserId])
 				local papan = buat("BillboardGui", { Name = "BY1_NamaDance", Adornee = kepala,
-					Size = UDim2.fromScale(4.2 * skala, 0.65 * skala), AlwaysOnTop = true, LightInfluence = 0,
-					StudsOffsetWorldSpace = Vector3.new(0, 2.3 * skala, 0), ResetOnSpawn = false }, induk)
-				local label = buat("TextLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
-					Text = p.DisplayName .. (verif and (" " .. utf8.char(0xE000)) or ""), TextScaled = true,
+					Size = UDim2.fromOffset(220, 20), AlwaysOnTop = true, LightInfluence = 0,
+					StudsOffsetWorldSpace = Vector3.new(0, 1.9 * skala, 0), ResetOnSpawn = false }, induk)
+				buat("TextLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
+					Text = p.DisplayName .. (verif and (" " .. utf8.char(0xE000)) or ""), TextSize = 15,
 					TextColor3 = PUTIH, Font = Enum.Font.BuilderSansBold, TextStrokeTransparency = 0.4 }, papan)
-				buat("UITextSizeConstraint", { MaxTextSize = 22 }, label)
 				table.insert(s.papan, papan)
 			end
 			tempel(char, player)
@@ -13770,8 +13769,10 @@ end
 				local sampingX, sampingY = math.max((layarX - lebar) / 2, 0), math.max((layarY - tinggi) / 2, 0)
 				pinggir[1].Size, pinggir[2].Size = UDim2.new(0, sampingX, 1, 0), UDim2.new(0, sampingX, 1, 0)
 				pinggir[3].Size, pinggir[4].Size = UDim2.new(1, 0, 0, sampingY), UDim2.new(1, 0, 0, sampingY)
-				-- di 9:16 kameranya mundur dikit biar tangan gak kepotong
-				local mundurin = 1 + 0.12 * (1 - mulus((s.aspek - 9 / 16) / (16 / 9 - 9 / 16)))
+				-- seberapa jauh kamera mundur. 9:16 = 1.12, layar lebar (Full) lebih jauh, tambah lagi per temen
+				local LEBAR_SOLO, PER_TEMEN = 1.35, 0.1 -- gedein kalau Full masih kerasa ngezoom
+				local mundurin = lerp(1.12, LEBAR_SOLO + PER_TEMEN * #s.teman,
+					mulus((s.aspek - 9 / 16) / (16 / 9 - 9 / 16)))
 
 				s.pusat = s.pusat:Lerp(root.Position + s.geserGrup, redam(6))
 				local sudut = math.rad(k.a)
