@@ -10116,7 +10116,7 @@ end
 			info = "Badan kamu diam di tempat, kameranya yang jalan-jalan." },
 		{ kunci = "shader", judul = "Shader", jenis = "VISUAL", ket = "Efek cahaya & warna",
 			info = "Cuma di layar kamu. Cahaya asli game balik kalau dimatikan." },
-		{ kunci = "pemain", judul = "Info Pemain", jenis = "ALAT", ket = "Salin ID & username",
+		{ kunci = "pemain", judul = "Info Pemain", jenis = "ALAT", ket = "TP, headsit, dll",
 			info = "Studs = jarak dari karakter kamu. Ping orang lain sering gak tersedia.", tanpaSaklar = true },
 		{ kunci = "rejoin", judul = "Auto Rejoin", jenis = "ALAT", ket = "Masuk lagi otomatis",
 			info = "Kalau koneksi putus, dicoba terus sampai masuk lagi." },
@@ -10259,7 +10259,7 @@ end
 		rejoin()
 	end)
 
-	-- info pemain: salin ID & username
+	-- info pemain: salin ID & username, TP, spectate, walk to, headsit
 	local function salinKe(teks, apa)
 		local salin = setclipboard or toclipboard
 		if salin and pcall(salin, teks) then
@@ -10269,7 +10269,7 @@ end
 			notif("Gak ada clipboard, cek console (F9)")
 		end
 	end
-	local susunPemain
+	local susunPemain, stopAksi
 	do
 		local cari = buat("TextBox", { Position = UDim2.fromOffset(16, 0), Size = UDim2.fromOffset(438, 32),
 			BackgroundColor3 = KARTU, BorderSizePixel = 0, Text = "", PlaceholderText = "Cari pemain...",
@@ -10283,11 +10283,176 @@ end
 		local kosong = tulisan(isi.pemain, "Pemain gak ketemu.", 16, 90, 438, 20, 12, REDUP, nil, TENGAH)
 		local baris = {}
 
-		local function posisiBadan(p)
+		local function badanPemain(p)
 			local rig = karakterUntuk(p)
 			local root = rig and (rig:FindFirstChild("HumanoidRootPart") or rig:FindFirstChild("UpperTorso")
 				or rig:FindFirstChild("Torso"))
+			return root, rig
+		end
+
+		local function posisiBadan(p)
+			local root = badanPemain(p)
 			return root and root.Position
+		end
+
+		local diikuti, ditumpangi = nil, nil -- target walk to / headsit
+		local dibuatTembus = {} -- part badan sendiri yang tabrakannya dimatikan selama headsit
+		local jedaJalan, posisiLama = 0, nil
+
+		local function badanSendiri()
+			local char = player.Character
+			local humanoid = char and char:FindFirstChildOfClass("Humanoid")
+			local root = char and char:FindFirstChild("HumanoidRootPart")
+			if humanoid and root and humanoid.Health > 0 then return char, humanoid, root end
+		end
+
+		local function stopJalan()
+			if not diikuti then return end
+			diikuti = nil
+			local _, humanoid, root = badanSendiri()
+			if humanoid then humanoid:MoveTo(root.Position) end
+		end
+
+		local function stopHeadsit()
+			if not ditumpangi then return end
+			ditumpangi = nil
+			for part in pairs(dibuatTembus) do
+				if part.Parent then part.CanCollide = true end
+			end
+			table.clear(dibuatTembus)
+			local _, humanoid = badanSendiri()
+			if humanoid then
+				humanoid.Sit = false
+				humanoid.Jump = true
+			end
+		end
+
+		stopAksi = function()
+			stopJalan()
+			stopHeadsit()
+		end
+
+		-- matikan fitur yang bikin badan gak bisa digerakin, lalu balikin badan sendiri
+		local function siapGerak()
+			if stopBebas then stopBebas() end
+			if aktif.fly then setFitur.fly(false) end
+			if aktif.balon then setFitur.balon(false) end
+			catUniversal()
+			local char, humanoid, root = badanSendiri()
+			if not char then notif("Karakter kamu belum siap") end
+			return char, humanoid, root
+		end
+
+		-- pindah ke belakang pemain yang dipilih (3 studs)
+		local function tpKe(p)
+			local tujuan = badanPemain(p)
+			if not tujuan then notif("Karakter " .. p.DisplayName .. " belum kelihatan") return end
+			stopAksi()
+			local char, humanoid, saya = siapGerak()
+			if not char then return end
+			stopNonton() -- kamera balik ke badan sendiri
+			humanoid.Sit = false
+			saya.CFrame = tujuan.CFrame * CFrame.new(0, 0, 3)
+			saya.AssemblyLinearVelocity = Vector3.zero
+			catUniversal()
+			notif("TP ke " .. p.DisplayName)
+		end
+
+		local function jalanKe(p)
+			local mulai = diikuti ~= p
+			stopAksi()
+			if not mulai then return end -- klik lagi = berhenti
+			if not badanPemain(p) then notif("Karakter " .. p.DisplayName .. " belum kelihatan") return end
+			local char, humanoid = siapGerak()
+			if not char then return end
+			stopNonton()
+			catUniversal()
+			humanoid.Sit = false
+			diikuti, jedaJalan, posisiLama = p, 0.2, nil
+			notif("Jalan ke " .. p.DisplayName)
+		end
+
+		local function headsit(p)
+			local mulai = ditumpangi ~= p
+			stopAksi()
+			if not mulai then return end
+			local _, rig = badanPemain(p)
+			if not (rig and rig:FindFirstChild("Head")) then
+				notif("Karakter " .. p.DisplayName .. " belum kelihatan")
+				return
+			end
+			if not siapGerak() then return end
+			stopNonton()
+			catUniversal()
+			ditumpangi = p
+			notif("Headsit di " .. p.DisplayName .. " (loncat buat turun)")
+		end
+
+		sambung(RunService.Heartbeat, function(dt)
+			if not diikuti then return end
+			jedaJalan = jedaJalan + dt
+			if jedaJalan < 0.2 then return end
+			jedaJalan = 0
+			local char, humanoid, root = badanSendiri()
+			if not char or aktif.fly or aktif.balon or aktif.freecam then stopJalan() return end
+			local tujuan = badanPemain(diikuti)
+			if not tujuan then return end -- lagi respawn: tunggu
+			local beda = tujuan.Position - root.Position
+			if Vector3.new(beda.X, 0, beda.Z).Magnitude < 5 and math.abs(beda.Y) < 6 then
+				notif("Sampai di " .. diikuti.DisplayName)
+				stopJalan()
+				return
+			end
+			-- mentok: coba loncat
+			if posisiLama and (root.Position - posisiLama).Magnitude < 0.5 then humanoid.Jump = true end
+			posisiLama = root.Position
+			humanoid:MoveTo(tujuan.Position)
+		end)
+
+		sambung(RunService.Stepped, function() -- jalan sebelum fisika, jadi posisinya nempel terus
+			if not ditumpangi then return end
+			local char, humanoid, root = badanSendiri()
+			if not char or aktif.fly or aktif.balon or aktif.freecam or aktif.orbit then stopHeadsit() return end
+			local badanDia, rig = badanPemain(ditumpangi)
+			local kepalaDia = rig and rig:FindFirstChild("Head")
+			if not (badanDia and kepalaDia) then return end
+			for _, v in ipairs(char:GetDescendants()) do
+				if v:IsA("BasePart") and v.CanCollide then
+					dibuatTembus[v] = true
+					v.CanCollide = false
+				end
+			end
+			humanoid.Sit = true
+			root.CFrame = CFrame.new(kepalaDia.Position + Vector3.new(0, kepalaDia.Size.Y / 2 + 1.1, 0))
+				* badanDia.CFrame.Rotation
+			root.AssemblyLinearVelocity = Vector3.zero
+			root.AssemblyAngularVelocity = Vector3.zero
+		end)
+
+		-- tombol loncat (HP & PC) = turun / berhenti, tombol gerak keyboard = batal walk to
+		sambung(UIS.JumpRequest, function() stopAksi() end)
+		local TOMBOL_GERAK = { [Enum.KeyCode.W] = true, [Enum.KeyCode.A] = true, [Enum.KeyCode.S] = true,
+			[Enum.KeyCode.D] = true, [Enum.KeyCode.Up] = true, [Enum.KeyCode.Down] = true,
+			[Enum.KeyCode.Left] = true, [Enum.KeyCode.Right] = true }
+		sambung(UIS.InputBegan, function(masukan, diproses)
+			if not diproses and TOMBOL_GERAK[masukan.KeyCode] then stopJalan() end
+		end)
+		sambung(Players.PlayerRemoving, function(p)
+			if p == diikuti then stopJalan() end
+			if p == ditumpangi then stopHeadsit() end
+		end)
+
+		local function segarkanTombol()
+			for _, b in ipairs(baris) do
+				if b.nonton then
+					for _, t in ipairs({ { b.nonton, "Spectate", ditonton }, { b.jalan, "Walk to", diikuti },
+						{ b.tumpang, "Headsit", ditumpangi } }) do
+						local lagi = t[3] == b.p
+						t[1].Text = lagi and "Stop" or t[2]
+						t[1].TextColor3 = lagi and TEMA.aksen or TEKS
+					end
+				end
+			end
 		end
 
 		-- Roblox cuma ngasih ping milik sendiri. Ping orang lain cuma ada kalau game-nya yang nyediain
@@ -10308,6 +10473,7 @@ end
 		end
 
 		local function segarkanAngka()
+			segarkanTombol()
 			local pusat = posisiBadan(player)
 			for _, b in ipairs(baris) do
 				local ping = pingMs(b.p)
@@ -10329,12 +10495,12 @@ end
 				local cocok = string.find(string.lower(b.p.DisplayName .. " " .. b.p.Name), kata, 1, true) ~= nil
 				b.kotak.Visible = cocok
 				if cocok then
-					b.kotak.Position = UDim2.fromOffset(2, n * 66)
+					b.kotak.Position = UDim2.fromOffset(2, n * 72)
 					n = n + 1
 				end
 			end
 			kosong.Visible = n == 0
-			listPemain.CanvasSize = UDim2.fromOffset(0, n * 66)
+			listPemain.CanvasSize = UDim2.fromOffset(0, n * 72)
 			listPemain.CanvasPosition = Vector2.new(0, 0)
 		end
 
@@ -10344,20 +10510,50 @@ end
 			local semuaPemain = pemainLain()
 			table.insert(semuaPemain, 1, player)
 			for _, p in ipairs(semuaPemain) do
-				local f = kotak(listPemain, 2, 0, 430, 60, KARTU, 12)
-				fotoAvatar(kotak(f, 8, 12, 36, 36, DALAM, 18), p.UserId, 18)
+				local f = kotak(listPemain, 2, 0, 430, 66, KARTU, 12)
+				fotoAvatar(kotak(f, 8, 15, 36, 36, DALAM, 18), p.UserId, 18)
 				local nama = tulisan(f, p == player and (p.DisplayName .. " (Kamu)") or p.DisplayName,
-					52, 5, 184, 18, 12, TEKS, Enum.Font.GothamBlack)
+					52, 8, 154, 18, 12, TEKS, Enum.Font.GothamBlack)
 				nama.TextTruncate = Enum.TextTruncate.AtEnd
-				tulisan(f, "@" .. p.Name, 52, 23, 184, 16, 10, REDUP).TextTruncate = Enum.TextTruncate.AtEnd
-				local info = tulisan(f, "", 52, 40, 190, 15, 10, PUTIH, Enum.Font.GothamBold)
+				tulisan(f, "@" .. p.Name, 52, 26, 154, 16, 10, REDUP).TextTruncate = Enum.TextTruncate.AtEnd
+				local info = tulisan(f, "", 52, 43, 156, 15, 10, PUTIH, Enum.Font.GothamBold)
+				info.TextTruncate = Enum.TextTruncate.AtEnd
 				ikutTema(info, "TextColor3")
-				local salinId = tombol(f, 244, 14, 80, 32, "Salin ID", MATI, 9)
-				local salinNama = tombol(f, 332, 14, 92, 32, "Salin nama", MATI, 9)
-				salinId.TextSize, salinNama.TextSize = 11, 11
+
+				local function aksi(kolom, y, teks) -- kolom 1..3
+					local b = tombol(f, 212 + (kolom - 1) * 74, y, 68, 28, teks, MATI, 9)
+					b.TextSize = 10
+					return b
+				end
+				local diri = p == player
+				local salinId = aksi(diri and 2 or 1, diri and 19 or 3, "Salin ID")
+				local salinNama = aksi(diri and 3 or 1, diri and 19 or 35, "Salin nama")
 				salinId.Activated:Connect(function() salinKe(tostring(p.UserId), "ID " .. p.UserId) end)
 				salinNama.Activated:Connect(function() salinKe(p.Name, "@" .. p.Name) end)
-				table.insert(baris, { p = p, kotak = f, info = info })
+				local nonton, jalan, tumpang
+				if not diri then
+					aksi(2, 3, "TP").Activated:Connect(function()
+						tpKe(p)
+						segarkanTombol()
+					end)
+					jalan = aksi(2, 35, "Walk to")
+					jalan.Activated:Connect(function()
+						jalanKe(p)
+						segarkanTombol()
+					end)
+					nonton = aksi(3, 3, "Spectate")
+					nonton.Activated:Connect(function()
+						if ditonton == p then stopNonton() else tonton(p) end
+						catUniversal()
+						segarkanTombol()
+					end)
+					tumpang = aksi(3, 35, "Headsit")
+					tumpang.Activated:Connect(function()
+						headsit(p)
+						segarkanTombol()
+					end)
+				end
+				table.insert(baris, { p = p, kotak = f, info = info, nonton = nonton, jalan = jalan, tumpang = tumpang })
 			end
 			saring()
 			segarkanAngka()
@@ -13700,6 +13896,7 @@ end
 		setDash(false)
 		aktif.rejoin, aktif.autoexec = false, false
 		stopNonton()
+		stopAksi()
 		if aktif.xray then setXray(false) end
 		setShader(false)
 	end
