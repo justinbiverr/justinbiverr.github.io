@@ -13156,28 +13156,40 @@ end
 				link = "https://raw.githubusercontent.com/fathirraihan0-debug/biverr-musik/main/BY1_trend_nonmi.mp3",
 				idSuara = 0, -- isi kalau punya ID audio Roblox (dipakai duluan)
 				durasi = 24.3, -- panjang lagu (detik)
-				ketukan = 0.534, -- jarak antar beat (112 BPM)
 				drop = 4.64, -- detik reff masuk = kamera sampai di karakter
-				-- INTRO: orbit tinggi & jauh, lalu nukik ke karakter
-				intro = { putar = 170, jarak = { 24, 21 }, tinggi = { 17, 15 }, fov = 52, lamaTurun = 1.7 },
-				-- SHOT setelah drop, dihitung per beat.
-				-- a = sudut (0 = depan muka), r = jarak, h = tinggi, l = titik yang dilihat, f = zoom, m = miring
-				-- angka kembar { awal, akhir } = kamera bergerak selama shot itu
-				shot = {
-					{ b = 0, a = { 0, -7 }, r = { 8.6, 7.4 }, h = { 1.0, 0.8 }, l = { 0.2, 0.4 }, f = { 42, 42 }, m = { 0, 0 } },
-					{ b = 8, a = { -30, -12 }, r = { 8.4, 7.8 }, h = { -1.7, -1.3 }, l = { 0.5, 0.5 }, f = { 50, 48 }, m = { -5, -2 } },
-					{ b = 12, a = { 42, 18 }, r = { 9.2, 8.4 }, h = { 2.4, 1.4 }, l = { 0.3, 0.3 }, f = { 42, 42 }, m = { 0, 0 } },
-					{ b = 16, a = { 12, -8 }, r = { 5.4, 4.8 }, h = { 1.7, 1.6 }, l = { 1.3, 1.3 }, f = { 40, 38 }, m = { 0, 0 } },
-					{ b = 22, a = { -55, 50 }, r = { 10, 9.4 }, h = { 3.2, 1.0 }, l = { 0.1, 0.3 }, f = { 46, 44 }, m = { 0, 0 } },
-					{ b = 27, a = { 18, 6 }, r = { 6.8, 6.0 }, h = { -0.6, -0.3 }, l = { 0.8, 0.9 }, f = { 44, 42 }, m = { 5, 2 } },
-					-- outro: naik lagi ke posisi awal (biar loop-nya nyambung mulus)
-					{ b = 30, a = { 0, 170 }, r = { 7.6, 24 }, h = { 1.0, 17 }, l = { 0.3, -0.5 }, f = { 42, 52 }, m = { 0, 0 }, outro = true },
+				balik = 20.4, -- mulai naik lagi ke posisi awal
+				-- JALUR KAMERA SINEMATIK (nyambung halus, tanpa potongan)
+				-- { detik, sudut (0 = depan muka), jarak, tinggi, titik yang dilihat, zoom }
+				-- baris terakhir = baris pertama (sudutnya +360) biar loop-nya mulus
+				jalur = {
+					{ 0.0, -180, 24.0, 17.0, -0.5, 52 },
+					{ 1.6, -118, 22.6, 16.0, -0.5, 51 },
+					{ 3.0, -55, 19.0, 12.0, -0.3, 49 },
+					{ 4.64, 0, 10.6, 1.6, 0.0, 42 },
+					{ 8.0, 16, 9.8, 0.9, 0.1, 41 },
+					{ 11.5, 30, 10.2, -0.6, 0.3, 43 },
+					{ 15.0, 0, 8.8, 0.7, 0.5, 40 },
+					{ 17.8, -30, 10.0, 2.2, 0.2, 43 },
+					{ 20.4, -8, 10.8, 2.2, 0.0, 43 },
+					{ 24.3, 180, 24.0, 17.0, -0.5, 52 },
 				},
 			},
 		}
 
 		-- pilihan pemain
-		local bersih, ulangi, halusShot, mundur = true, false, true, false
+		local bersih, ulangi, mundur = true, false, false
+		local modeKamera = "sinematik" -- "sinematik" / "kepala" / "body"
+		local rasio = "9:16" -- "9:16" / "16:9"
+		local MODE = {
+			{ "sinematik", "Sinematik", "Sinema" },
+			{ "kepala", "Ikut Kepala", "Kepala" },
+			{ "body", "Ikut Body", "Body" },
+		}
+		local ASPEK = { ["9:16"] = 9 / 16, ["16:9"] = 16 / 9 }
+		local semuaCat = {} -- penyegar tombol pilihan
+		local function catSemua()
+			for _, cat in ipairs(semuaCat) do cat() end
+		end
 		local mulaiDiDrop, geser = true, 0
 
 		local jalan = nil -- sesi yang lagi main
@@ -13188,61 +13200,47 @@ end
 		local function lerp(a, b, t) return a + (b - a) * t end
 		local function mulus(t)
 			t = math.clamp(t, 0, 1)
-			return t * t * (3 - 2 * t)
-		end
-		local function kubik(t)
-			t = math.clamp(t, 0, 1)
-			if t < 0.5 then return 4 * t * t * t end
-			return 1 - (-2 * t + 2) ^ 3 / 2
+			return t * t * t * (t * (t * 6 - 15) + 10) -- super halus di awal & akhir
 		end
 
-		local KUNCI = { "a", "r", "h", "l", "f", "m" }
-		local function isiShot(s, p)
-			local k = {}
-			for _, n in ipairs(KUNCI) do k[n] = lerp(s[n][1], s[n][2], p) end
-			return k
+		-- kemiringan di satu titik jalur (dibikin biar gak kebablasan / mantul)
+		local function lereng(d1, d2)
+			if d1 * d2 <= 0 then return 0 end
+			return 2 * d1 * d2 / (d1 + d2)
 		end
 
-		-- posisi kamera di detik ke-t dari lagu
+		-- posisi kamera sinematik di detik ke-t: kurva nyambung lewat semua titik jalur
 		local function kameraDi(tr, t)
-			local shot, intro = tr.shot, tr.intro
-			if t < tr.drop then
-				local x = math.clamp(t / tr.drop, 0, 1)
-				local turun = kubik((t - (tr.drop - intro.lamaTurun)) / intro.lamaTurun)
-				local tuju = isiShot(shot[1], 0)
-				return {
-					a = tuju.a + intro.putar * (1 - math.sin(x * math.pi / 2)), -- mengerem pas sampai depan
-					r = lerp(lerp(intro.jarak[1], intro.jarak[2], x), tuju.r, turun),
-					h = lerp(lerp(intro.tinggi[1], intro.tinggi[2], x), tuju.h, turun),
-					l = lerp(-0.5, tuju.l, turun),
-					f = lerp(intro.fov, tuju.f, turun),
-					m = 0,
-				}, 0
-			end
-			local beat = (t - tr.drop) / tr.ketukan
-			local akhirLagu = (tr.durasi - tr.drop) / tr.ketukan
+			local j = tr.jalur
+			local n = #j
+			t = math.clamp(t, 0, tr.durasi)
 			local i = 1
-			for n = 2, #shot do
-				if beat >= shot[n].b then i = n end
-			end
-			local s = shot[i]
-			local akhir = shot[i + 1] and shot[i + 1].b or akhirLagu
-			local p = (beat - s.b) / math.max(akhir - s.b, 0.01)
-			local k = isiShot(s, s.outro and mulus(p) or mulus(p) * 0.35 + math.clamp(p, 0, 1) * 0.65)
-			-- pindah shot: meluncur (Halus) atau langsung potong
-			if i > 1 and (halusShot or s.outro) then
-				local u = (beat - s.b) * tr.ketukan / 0.55
-				if u < 1 then
-					local lalu = isiShot(shot[i - 1], 1)
-					local e = kubik(u)
-					for _, n in ipairs(KUNCI) do k[n] = lerp(lalu[n], k[n], e) end
+			while i < n - 1 and t >= j[i + 1][1] do i = i + 1 end
+			local a, b = j[i], j[i + 1]
+			local panjang = b[1] - a[1]
+			local u = (t - a[1]) / panjang
+			local u2, u3 = u * u, u * u * u
+			local hasil = {}
+			for k = 2, 6 do
+				local putaran = k == 2 and 360 or 0
+				local tSebelum, sebelum, tSesudah, sesudah
+				if i > 1 then
+					tSebelum, sebelum = j[i - 1][1], j[i - 1][k]
+				else -- sambungan loop
+					tSebelum, sebelum = j[n - 1][1] - tr.durasi, j[n - 1][k] - putaran
 				end
+				if i + 2 <= n then
+					tSesudah, sesudah = j[i + 2][1], j[i + 2][k]
+				else
+					tSesudah, sesudah = j[2][1] + tr.durasi, j[2][k] + putaran
+				end
+				local d = (b[k] - a[k]) / panjang
+				local m1 = lereng((a[k] - sebelum) / (a[1] - tSebelum), d)
+				local m2 = lereng(d, (sesudah - b[k]) / (tSesudah - b[1]))
+				hasil[k] = a[k] * (2 * u3 - 3 * u2 + 1) + m1 * panjang * (u3 - 2 * u2 + u)
+					+ b[k] * (-2 * u3 + 3 * u2) + m2 * panjang * (u3 - u2)
 			end
-			if not s.outro then -- denyut zoom ngikutin beat
-				local kuat = math.floor(beat) % 4 == 0 and 2 or 0.9
-				k.f = k.f - kuat * math.exp(-(beat % 1) * 5)
-			end
-			return k, i
+			return { a = hasil[2], r = hasil[3], h = hasil[4], l = hasil[5], f = hasil[6] }
 		end
 
 		---------------------------------------------- MUAT LAGU & DANCE
@@ -13295,7 +13293,10 @@ end
 			if s then
 				RunService:UnbindFromRenderStep("BY1_Trend")
 				for _, c in ipairs(s.sambungan) do c:Disconnect() end
-				pcall(function() s.track:Stop(0.25) end)
+				pcall(function()
+					s.track:AdjustSpeed(1)
+					s.track:Stop(0.25)
+				end)
 				if s.lagu then s.lagu:Destroy() end
 				local kamera = workspace.CurrentCamera
 				kamera.CameraType = s.tipe
@@ -13327,7 +13328,8 @@ end
 				tipe = kamera.CameraType, fov = kamera.FieldOfView, nama = humanoid.DisplayDistanceType,
 				sambungan = {}, disembunyikan = {}, core = {},
 				jam = 0, pusat = root.Position, depan = depan, kanan = depan:Cross(Vector3.yAxis),
-				rasio = 1, shot = 0, koreksi = 0,
+				rapat = 1, aspek = ASPEK[rasio], bobotKepala = modeKamera == "kepala" and 1 or 0,
+				bobotBody = modeKamera == "body" and 1 or 0,
 				tunggu = mundur and 3 or 0.35, mulai = false,
 			}
 			jalan = s
@@ -13360,34 +13362,66 @@ end
 			local gelap = buat("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0),
 				BorderSizePixel = 0, ZIndex = 1 }, s.layar)
 			halus(gelap, { BackgroundTransparency = 1 }, 0.9, Enum.EasingStyle.Sine)
-			local kilat = buat("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1),
-				BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 1 }, s.layar)
+			local pinggir = {} -- bingkai hitam 9:16 / 16:9 : kiri, kanan, atas, bawah
+			for i = 1, 4 do
+				pinggir[i] = buat("Frame", { BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0,
+					Size = UDim2.fromOffset(0, 0), ZIndex = 2 }, s.layar)
+			end
+			pinggir[2].AnchorPoint, pinggir[2].Position = Vector2.new(1, 0), UDim2.fromScale(1, 0)
+			pinggir[4].AnchorPoint, pinggir[4].Position = Vector2.new(0, 1), UDim2.fromScale(0, 1)
 			local angka = buat("TextLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "",
 				TextColor3 = PUTIH, TextSize = 100, Font = Enum.Font.GothamBlack, TextStrokeTransparency = 0.5,
 				ZIndex = 3 }, s.layar)
 
 			-- bar kecil "lagi diputar"
-			local bar = kotak(s.layar, 0, 0, 320, 56, rgb(14, 13, 22), 28, 4)
+			local bar = kotak(s.layar, 0, 0, 420, 56, rgb(14, 13, 22), 28, 4)
 			bar.AnchorPoint = Vector2.new(0.5, 1)
 			bar.Position = UDim2.new(0.5, 0, 1, -34)
 			bar.BackgroundTransparency = 0.15
 			tepi(bar, CYAN, 1.5, 0.4)
-			buat("UIScale", { Scale = math.clamp((kamera.ViewportSize.X - 20) / 320, 0.6, 1) }, bar)
+			buat("UIScale", { Scale = math.clamp((kamera.ViewportSize.X - 16) / 420, 0.6, 1) }, bar)
 			local piring = kotak(bar, 8, 8, 40, 40, rgb(30, 28, 44), 20, 2)
 			local not_ = tulisan(piring, "♪", 0, 0, 40, 40, 20, PINK, Enum.Font.GothamBlack, TENGAH)
-			tulisan(bar, tr.judul, 58, 9, 184, 18, 12, PUTIH, Enum.Font.GothamBlack).TextTruncate = Enum.TextTruncate.AtEnd
-			local fase = tulisan(bar, "", 58, 27, 184, 14, 10, CYAN, Enum.Font.GothamBold)
-			local rel = kotak(bar, 58, 45, 176, 3, rgb(60, 58, 80), 2, 2)
+			tulisan(bar, tr.judul, 56, 9, 166, 18, 11, PUTIH, Enum.Font.GothamBlack).TextTruncate = Enum.TextTruncate.AtEnd
+			local fase = tulisan(bar, "", 56, 27, 166, 14, 10, CYAN, Enum.Font.GothamBold)
+			local rel = kotak(bar, 56, 45, 164, 3, rgb(60, 58, 80), 2, 2)
 			local maju = kotak(rel, 0, 0, 0, 3, PINK, 2, 3)
-			local stop = tombol(bar, 250, 11, 60, 34, "STOP", PINK, 17)
-			stop.TextSize = 11
+			local gantiMode = tombol(bar, 228, 11, 74, 34, "", rgb(44, 40, 66), 17)
+			local gantiRasio = tombol(bar, 308, 11, 46, 34, "", rgb(44, 40, 66), 17)
+			local stop = tombol(bar, 360, 11, 52, 34, "STOP", PINK, 17)
+			gantiMode.TextSize, gantiRasio.TextSize, stop.TextSize = 11, 11, 11
 			stop.Activated:Connect(stopTrend)
+			local function catBar()
+				for _, m in ipairs(MODE) do
+					if m[1] == modeKamera then gantiMode.Text = m[3] end
+				end
+				gantiRasio.Text = rasio
+			end
+			catBar()
 
 			local sisaBar = 2.8
 			local function tampilBar(ya)
 				sisaBar = ya and 3 or 0
 				bar.Visible = ya
 			end
+			-- ganti mode / rasio langsung sambil main, pindahnya meluncur halus
+			gantiMode.Activated:Connect(function()
+				for i, m in ipairs(MODE) do
+					if m[1] == modeKamera then
+						modeKamera = MODE[i % #MODE + 1][1]
+						break
+					end
+				end
+				sisaBar = 3
+				catBar()
+				catSemua()
+			end)
+			gantiRasio.Activated:Connect(function()
+				rasio = rasio == "9:16" and "16:9" or "9:16"
+				sisaBar = 3
+				catBar()
+				catSemua()
+			end)
 			table.insert(s.sambungan, UIS.InputBegan:Connect(function(i, dipakai)
 				if dipakai then return end
 				if i.KeyCode == Enum.KeyCode.H then
@@ -13418,7 +13452,8 @@ end
 				if s.tunggu > 0 then
 					s.tunggu = s.tunggu - dt
 					angka.Text = (mundur and s.tunggu > 0) and tostring(math.ceil(s.tunggu)) or ""
-				elseif not s.mulai then
+				end
+				if s.tunggu <= 0 and not s.mulai then
 					s.mulai = true
 					angka.Text = ""
 					if lagu then lagu:Play() end
@@ -13429,43 +13464,90 @@ end
 					s.jam = s.jam + dt
 					if lagu and lagu.IsPlaying then
 						local beda = lagu.TimePosition - s.jam
-						if math.abs(beda) > 0.3 then s.jam = lagu.TimePosition else s.jam = s.jam + beda * 0.05 end
+						if math.abs(beda) > 0.35 then
+							s.jam = lagu.TimePosition
+						elseif math.abs(beda) > 0.08 then -- dikoreksi pelan biar kamera gak getar
+							s.jam = s.jam + beda * math.min(dt, 0.1) * 0.5
+						end
 					end
 					if s.jam >= tr.durasi then
 						if not ulangi then stopTrend() catUniversal() return end
-						s.jam, s.shot = 0, 0
+						s.jam = s.jam - tr.durasi -- sisa waktunya dibawa, biar kamera gak kesendat
 						if lagu then
 							lagu.TimePosition = 0
 							lagu:Play()
 						end
 					end
-					-- samakan posisi dance dengan lagu
-					s.koreksi = s.koreksi - dt
+					-- samakan dance dengan lagu: selisih kecil dikejar lewat kecepatan (gak patah-patah)
 					local panjang = track.Length
-					if panjang > 0 and s.koreksi <= 0 then
+					if panjang > 0 then
 						local tuju = (s.jam - (mulaiDiDrop and tr.drop or 0) + geser) % panjang
 						local beda = (tuju - track.TimePosition + panjang / 2) % panjang - panjang / 2
-						if math.abs(beda) > 0.15 then
+						if math.abs(beda) > 0.5 then
 							track.TimePosition = tuju
-							s.koreksi = 0.3
+							track:AdjustSpeed(1)
+						else
+							track:AdjustSpeed(1 + math.clamp(beda * 0.5, -0.08, 0.08))
 						end
 					end
 				end
 
-				local k, shotKe = kameraDi(tr, s.jam)
-				if shotKe ~= s.shot then
-					if shotKe == 1 and s.jam >= tr.drop then -- kilatan pas drop
-						kilat.BackgroundTransparency = 0.35
-						halus(kilat, { BackgroundTransparency = 1 }, 0.45, Enum.EasingStyle.Sine)
-					end
-					s.shot = shotKe
-				end
+				local langkah = math.min(dt, 0.1)
+				local function redam(laju) return 1 - math.exp(-langkah * laju) end
+				-- sebelum lagu mulai, kamera udah meluncur (ujung jalur nyambung ke awal)
+				local k = kameraDi(tr, s.mulai and s.jam or tr.durasi - math.max(s.tunggu, 0))
 
-				s.pusat = s.pusat:Lerp(root.Position, 1 - math.exp(-dt * 6))
+				-- bingkai sesuai rasio
+				s.aspek1 = lerp(s.aspek1 or s.aspek, ASPEK[rasio], redam(10)) -- 2x diredam: mulai & berhentinya halus
+				s.aspek = lerp(s.aspek, s.aspek1, redam(10))
+				local layarX, layarY = kamera.ViewportSize.X, kamera.ViewportSize.Y
+				local lebar, tinggi = math.min(layarX, layarY * s.aspek), math.min(layarY, layarX / s.aspek)
+				local sampingX, sampingY = math.max((layarX - lebar) / 2, 0), math.max((layarY - tinggi) / 2, 0)
+				pinggir[1].Size, pinggir[2].Size = UDim2.new(0, sampingX, 1, 0), UDim2.new(0, sampingX, 1, 0)
+				pinggir[3].Size, pinggir[4].Size = UDim2.new(1, 0, 0, sampingY), UDim2.new(1, 0, 0, sampingY)
+				-- di 9:16 kameranya mundur dikit biar tangan gak kepotong
+				local mundurin = 1 + 0.12 * (1 - mulus((s.aspek - 9 / 16) / (16 / 9 - 9 / 16)))
+
+				s.pusat = s.pusat:Lerp(root.Position, redam(6))
 				local sudut = math.rad(k.a)
 				local arah = s.depan * math.cos(sudut) + s.kanan * math.sin(sudut)
 				local sasaran = s.pusat + Vector3.new(0, k.l * skalaBadan, 0)
-				local posisi = s.pusat + arah * (k.r * skalaBadan) + Vector3.new(0, k.h * skalaBadan, 0)
+				local posisi = s.pusat + arah * (k.r * mundurin * skalaBadan) + Vector3.new(0, k.h * skalaBadan, 0)
+				local zoom = k.f
+
+				-- mode ikut kepala / body: diredam 2x biar goyangan dance jadi gerakan halus
+				local function ikuti(nama, cadangan)
+					local bagian = char:FindFirstChild(nama) or char:FindFirstChild(cadangan) or root
+					local d = s[nama] or { a = bagian.Position, b = bagian.Position }
+					d.a = d.a:Lerp(bagian.Position, redam(9))
+					d.b = d.b:Lerp(d.a, redam(9))
+					s[nama] = d
+					return d.b
+				end
+				local kepala, badanAtas = ikuti("Head", "HumanoidRootPart"), ikuti("UpperTorso", "Torso")
+				local function geserBobot(nama, nyala)
+					local antara = lerp(s[nama .. "1"] or s[nama], nyala and 1 or 0, redam(4.5))
+					s[nama .. "1"] = antara
+					s[nama] = lerp(s[nama], antara, redam(4.5))
+				end
+				geserBobot("bobotKepala", modeKamera == "kepala")
+				geserBobot("bobotBody", modeKamera == "body")
+				-- aktif setelah orbit, lepas lagi pas kamera naik di akhir
+				local ikut = mulus((s.jam - (tr.drop - 1.4)) / 2.2) * (1 - mulus((s.jam - tr.balik) / 2))
+				local goyang = math.sin(s.jam * 0.45) -- ayunan pelan biar gak kaku
+				local function campur(bobot, titik, turun, jauh, naik, zoomnya)
+					local w = bobot * ikut
+					if w <= 0.001 then return end
+					local lihat = titik + Vector3.new(0, turun * skalaBadan, 0)
+					local putarnya = math.rad(goyang * 7)
+					local ke = s.depan * math.cos(putarnya) + s.kanan * math.sin(putarnya)
+					local dari = lihat + ke * (jauh * mundurin * skalaBadan) + Vector3.new(0, naik * skalaBadan, 0)
+					sasaran = sasaran:Lerp(lihat, w)
+					posisi = posisi:Lerp(dari, w)
+					zoom = lerp(zoom, zoomnya, w)
+				end
+				campur(s.bobotKepala, kepala, -0.55, 6, 0.2, 42)
+				campur(s.bobotBody, badanAtas, -0.8, 9.6, 0.5, 42)
 
 				-- jangan nembus tembok / atap
 				local buangan = {}
@@ -13475,22 +13557,30 @@ end
 				saring.FilterDescendantsInstances = buangan
 				local jarak = posisi - sasaran
 				local kena = workspace:Raycast(sasaran, jarak, saring)
-				local rasio = 1
+				local rapat = 1
 				if kena and kena.Instance.CanCollide and kena.Instance.Transparency < 0.5 then
-					rasio = math.max((kena.Position - sasaran).Magnitude - 0.6, 2) / jarak.Magnitude
+					rapat = math.max((kena.Position - sasaran).Magnitude - 0.6, 2) / jarak.Magnitude
 				end
-				s.rasio = lerp(s.rasio, rasio, 1 - math.exp(-dt * (rasio < s.rasio and 18 or 3)))
-				posisi = sasaran + jarak * math.min(s.rasio, 1)
+				s.rapat = lerp(s.rapat, rapat, redam(rapat < s.rapat and 10 or 2.5))
+				posisi = sasaran + jarak * math.min(s.rapat, 1)
 
 				kamera.CameraType = Enum.CameraType.Scriptable
-				kamera.FieldOfView = k.f
-				kamera.CFrame = CFrame.lookAt(posisi, sasaran) * CFrame.Angles(0, 0, math.rad(k.m))
+				-- zoom dihitung terhadap tinggi bingkai, jadi komposisinya sama di HP tegak / miring
+				local setengah = math.tan(math.rad(zoom) / 2) * layarY / math.max(tinggi, 1)
+				kamera.FieldOfView = math.min(math.deg(2 * math.atan(setengah)), 118)
+				kamera.CFrame = CFrame.lookAt(posisi, sasaran)
+
+				-- akhir lagu (tanpa loop): layar meredup halus
+				if not ulangi and s.jam > tr.durasi - 0.7 then
+					gelap.BackgroundTransparency = math.clamp((tr.durasi - s.jam) / 0.7, 0, 1)
+				end
 
 				-- tampilan bar
 				maju.Size = UDim2.fromScale(math.clamp(s.jam / tr.durasi, 0, 1), 1)
-				not_.Rotation = math.sin(s.jam / tr.ketukan * math.pi) * 14
-				fase.Text = s.jam < tr.drop - tr.intro.lamaTurun and "Orbit atas..."
-					or s.jam < tr.drop and "Turun ke kamu..." or "Sinematik ngikutin beat"
+				not_.Rotation = math.sin(s.jam * 3) * 14
+				local namaMode = modeKamera == "kepala" and "Ikut kepala" or modeKamera == "body" and "Ikut body"
+					or "Sinematik"
+				fase.Text = s.jam < 3 and "Orbit atas..." or s.jam < tr.drop and "Turun ke kamu..." or namaMode
 				if bersih and bar.Visible then
 					sisaBar = sisaBar - dt
 					if sisaBar <= 0 then bar.Visible = false end
@@ -13569,13 +13659,13 @@ end
 		isi.trending = hal2
 		listFitur.CanvasSize = UDim2.fromOffset(0, #FITUR * 66)
 
-		local daftar = buat("ScrollingFrame", { Position = UDim2.fromOffset(0, 0), Size = UDim2.fromOffset(470, 144),
+		local daftar = buat("ScrollingFrame", { Position = UDim2.fromOffset(0, 0), Size = UDim2.fromOffset(470, 124),
 			BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 3,
-			ScrollingDirection = Enum.ScrollingDirection.Y, CanvasSize = UDim2.fromOffset(0, #DAFTAR_TREND * 144) }, hal2)
+			ScrollingDirection = Enum.ScrollingDirection.Y, CanvasSize = UDim2.fromOffset(0, #DAFTAR_TREND * 124) }, hal2)
 		ikutTema(daftar, "ScrollBarImageColor3")
 
 		for i, tr in ipairs(DAFTAR_TREND) do
-			local c = tombol(daftar, 16, 4 + (i - 1) * 144, 438, 134, "", rgb(22, 19, 36), 18)
+			local c = tombol(daftar, 16, 4 + (i - 1) * 124, 438, 116, "", rgb(22, 19, 36), 18)
 			local grad = c:FindFirstChildOfClass("UIGradient")
 			grad.Rotation = 20
 			grad.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, rgb(190, 255, 252)),
@@ -13586,27 +13676,27 @@ end
 			putar(gBingkai, 4)
 
 			-- cover ala TikTok (bayangan cyan & pink)
-			kotak(c, 11, 17, 96, 96, CYAN, 16, 2)
-			kotak(c, 19, 23, 96, 96, PINK, 16, 2)
-			local cover = kotak(c, 15, 20, 96, 96, rgb(32, 28, 50), 16, 3)
+			kotak(c, 11, 11, 88, 88, CYAN, 16, 2)
+			kotak(c, 19, 17, 88, 88, PINK, 16, 2)
+			local cover = kotak(c, 15, 14, 88, 88, rgb(32, 28, 50), 16, 3)
 			buat("ImageLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 3,
 				Image = "rbxthumb://type=Asset&id=" .. tr.emote .. "&w=150&h=150" }, cover)
 
-			local pil = kotak(c, 128, 12, 98, 18, PINK, 9, 2)
+			local pil = kotak(c, 122, 9, 98, 18, PINK, 9, 2)
 			tulisan(pil, "TRENDING #" .. i, 0, 0, 98, 18, 9, PUTIH, Enum.Font.GothamBlack, TENGAH)
-			local j = tulisan(c, tr.judul, 128, 36, 234, 22, 17, PUTIH, Enum.Font.GothamBlack)
+			local j = tulisan(c, tr.judul, 122, 30, 240, 22, 17, PUTIH, Enum.Font.GothamBlack)
 			j.TextTruncate = Enum.TextTruncate.AtEnd
-			tulisan(c, tr.artis, 128, 59, 234, 16, 11, rgb(190, 188, 215))
-			local status = tulisan(c, "", 128, 79, 234, 14, 10, CYAN, Enum.Font.GothamBold)
+			tulisan(c, tr.artis, 122, 52, 240, 16, 11, rgb(190, 188, 215))
+			local status = tulisan(c, "", 122, 70, 240, 14, 10, CYAN, Enum.Font.GothamBold)
 
 			local batang = {}
 			for n = 1, 30 do
-				local b = kotak(c, 128 + (n - 1) * 10, 118, 6, 6, CYAN:Lerp(PINK, (n - 1) / 29), 3, 2)
+				local b = kotak(c, 122 + (n - 1) * 10, 106, 6, 6, CYAN:Lerp(PINK, (n - 1) / 29), 3, 2)
 				b.AnchorPoint = Vector2.new(0, 1)
 				batang[n] = b
 			end
 
-			local play = tombol(c, 372, 30, 52, 52, "▶", PUTIH, 26)
+			local play = tombol(c, 372, 26, 52, 52, "▶", PUTIH, 26)
 			play.TextColor3 = HITAM
 			play.TextSize = 20
 
@@ -13622,7 +13712,7 @@ end
 		segarkanKartu = function()
 			for _, k in ipairs(kartuTrend) do
 				k.play.Text = (memuat or jalan) and "■" or "▶"
-				k.status.Text = memuat and "Memuat dance & lagu..." or "Orbit atas → nukik pas drop → cut per beat"
+				k.status.Text = memuat and "Memuat dance & lagu..." or "Orbit atas → turun halus → sinematik"
 			end
 		end
 		segarkanKartu()
@@ -13634,14 +13724,14 @@ end
 			for _, k in ipairs(kartuTrend) do
 				for n, b in ipairs(k.batang) do
 					local v = math.abs(math.sin(waktuBatang * 5.9 + n * 0.55) * math.sin(waktuBatang * 2.3 + n * 1.3))
-					b.Size = UDim2.fromOffset(6, 3 + v * 17)
+					b.Size = UDim2.fromOffset(6, 3 + v * 14)
 				end
 			end
 		end)
 
 		-- saklar kecil
 		local function saklarKecil(x, y, w, ambil, teks, ubah)
-			local b = tombol(hal2, x, y, w, 34, "", KARTU, 11)
+			local b = tombol(hal2, x, y, w, 32, "", KARTU, 11)
 			b.TextSize = 11
 			local function cat()
 				b.Text = teks()
@@ -13650,31 +13740,38 @@ end
 			end
 			b.Activated:Connect(function()
 				ubah()
-				cat()
+				catSemua()
 			end)
 			cat()
+			table.insert(semuaCat, cat)
 			table.insert(saatGantiTema, cat)
-			return cat
 		end
 
-		tulisan(hal2, "PENGATURAN REKAM", 16, 148, 250, 14, 10, REDUP, Enum.Font.GothamBlack)
-		saklarKecil(16, 166, 105, function() return bersih end, function() return "Layar bersih" end,
-			function() bersih = not bersih end)
-		saklarKecil(127, 166, 105, function() return mundur end, function() return "Hitung 3..2..1" end,
-			function() mundur = not mundur end)
-		saklarKecil(238, 166, 105, function() return ulangi end, function() return "Loop" end,
-			function() ulangi = not ulangi end)
-		saklarKecil(349, 166, 105, function() return halusShot end,
-			function() return halusShot and "Transisi halus" or "Cut beat" end,
-			function() halusShot = not halusShot end)
+		tulisan(hal2, "KAMERA SAAT JOGET", 16, 128, 280, 14, 10, REDUP, Enum.Font.GothamBlack)
+		for i, m in ipairs(MODE) do
+			saklarKecil(16 + (i - 1) * 96, 144, 90, function() return modeKamera == m[1] end,
+				function() return m[2] end, function() modeKamera = m[1] end)
+		end
+		tulisan(hal2, "RASIO", 312, 128, 140, 14, 10, REDUP, Enum.Font.GothamBlack)
+		for i, r in ipairs({ "9:16", "16:9" }) do
+			saklarKecil(312 + (i - 1) * 74, 144, 68, function() return rasio == r end,
+				function() return r end, function() rasio = r end)
+		end
 
-		tulisan(hal2, "PASKAN DANCE DENGAN LAGU", 16, 208, 250, 14, 10, REDUP, Enum.Font.GothamBlack)
-		saklarKecil(16, 226, 216, function() return false end,
+		tulisan(hal2, "PENGATURAN REKAM", 16, 184, 250, 14, 10, REDUP, Enum.Font.GothamBlack)
+		saklarKecil(16, 200, 142, function() return bersih end, function() return "Layar bersih" end,
+			function() bersih = not bersih end)
+		saklarKecil(164, 200, 142, function() return mundur end, function() return "Hitung 3..2..1" end,
+			function() mundur = not mundur end)
+		saklarKecil(312, 200, 142, function() return ulangi end, function() return "Loop" end,
+			function() ulangi = not ulangi end)
+
+		saklarKecil(16, 240, 216, function() return false end,
 			function() return mulaiDiDrop and "Dance mulai: pas drop" or "Dance mulai: awal lagu" end,
 			function() mulaiDiDrop = not mulaiDiDrop end)
-		local kurang = tombol(hal2, 238, 226, 56, 34, "−0.1", KARTU, 11)
-		local nilai = tulisan(hal2, "0.0 dtk", 298, 226, 96, 34, 12, TEKS, Enum.Font.GothamBlack, TENGAH)
-		local tambah = tombol(hal2, 398, 226, 56, 34, "+0.1", KARTU, 11)
+		local kurang = tombol(hal2, 238, 240, 56, 32, "−0.1", KARTU, 11)
+		local nilai = tulisan(hal2, "0.0 dtk", 298, 240, 96, 32, 12, TEKS, Enum.Font.GothamBlack, TENGAH)
+		local tambah = tombol(hal2, 398, 240, 56, 32, "+0.1", KARTU, 11)
 		kurang.TextSize, tambah.TextSize = 12, 12
 		local function ubahGeser(d)
 			geser = math.floor((geser + d) * 10 + 0.5) / 10
@@ -13683,7 +13780,7 @@ end
 		kurang.Activated:Connect(function() ubahGeser(-0.1) end)
 		tambah.Activated:Connect(function() ubahGeser(0.1) end)
 
-		tulisan(hal2, "Stop: ketuk layar → STOP (atau jalan / lompat). Tombol H = bar.", 16, 270, 438, 16, 10, REDUP)
+		tulisan(hal2, "Stop: ketuk layar → STOP (atau jalan / lompat). Tombol H = bar.", 16, 276, 438, 16, 10, REDUP)
 
 		---------------------------------------------- SAMBUNG KE PANEL
 		aktif.trending = false
