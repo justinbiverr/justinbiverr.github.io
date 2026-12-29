@@ -13225,6 +13225,10 @@ end
 				mulaiDance = 0,
 				geser = 0, -- koreksi halus: joget di script TELAT dari video = tambah, KECEPETAN = kurangin
 				laju = 1, -- kecepatan joget (1 = normal)
+				-- AKHIR: mulai detik 11.3 gerakannya ngulang yang di detik 5.4 (hadap kanan + tahan), sama kayak video
+				akhir = { mulai = 11.3, dari = 5.4 },
+				akhirKamera = { 0, 14.0, 0.5, 0.5, 54 }, -- penutup: tetap dekat dari depan (kalau gak di-loop)
+				redup = 0.35, -- lama layar meredup di ujung (detik)
 				drop = 4.87, -- detik reff masuk = drone sampai di depan karakter
 				balik = 10.8, -- drone mulai menjauh
 				halus = true,
@@ -13267,6 +13271,7 @@ end
 
 		-- posisi animasi (detik, belum dilipat per putaran) buat detik lagu ke-jam
 		local function waktuDance(tr, jam)
+			if tr.akhir and jam >= tr.akhir.mulai then jam = jam - tr.akhir.mulai + tr.akhir.dari end
 			local awal = tr.mulaiDance or tr.drop
 			if mulaiMode == "awal" then awal = 0 elseif mulaiMode == "drop" then awal = tr.drop end
 			return (jam - awal) * (tr.laju or 1) + (tr.geser or 0) + geser
@@ -13398,7 +13403,9 @@ end
 				elseif t > tr.balik then -- penutup: menjauh lagi ke titik yang sama
 					local p, kec, cepat = titikKurva(tr, tr.balik, k)
 					local lama = tr.durasi - tr.balik
-					v[k] = sambungHalus(p, kec, cepat, ujungnya, lajuUjung, 0, lama, (t - tr.balik) / lama)
+					local tujuan, lajuAkhir = ujungnya, lajuUjung
+					if tr.akhirKamera and not ulangi then tujuan, lajuAkhir, cepat = tr.akhirKamera[k - 1], 0, 0 end
+					v[k] = sambungHalus(p, kec, cepat, tujuan, lajuAkhir, 0, lama, (t - tr.balik) / lama)
 				else
 					v[k] = titikKurva(tr, t, k)
 				end
@@ -14159,7 +14166,11 @@ end
 						local laju = tr.laju or 1
 						local tuju = waktuDance(tr, s.jam) % panjang
 						local beda = (tuju - track.TimePosition + panjang / 2) % panjang - panjang / 2
-						if math.abs(beda) > 0.5 then
+						-- masuk / keluar bagian akhir: langsung loncat, jangan dikejar pelan
+						local diAkhir = tr.akhir ~= nil and s.jam >= tr.akhir.mulai
+						local pindah = diAkhir ~= (s.diAkhir == true)
+						s.diAkhir = diAkhir
+						if pindah or math.abs(beda) > 0.5 then
 							track.TimePosition = tuju
 							track:AdjustSpeed(laju)
 						else
@@ -14234,7 +14245,8 @@ end
 				geserBobot("bobotKepala", modeKamera == "kepala")
 				geserBobot("bobotBody", modeKamera == "body")
 				-- aktif setelah orbit, lepas lagi pas kamera naik di akhir
-				local ikut = mulus((s.jam - (tr.drop - 1.4)) / 2.2) * (1 - mulus((s.jam - tr.balik) / 2))
+				local lepas = (tr.akhirKamera and not ulangi) and tr.durasi + 10 or tr.balik -- kapan kamera mulai menjauh
+				local ikut = mulus((s.jam - (tr.drop - 1.4)) / 2.2) * (1 - mulus((s.jam - lepas) / 2))
 				local goyang = math.sin(s.jam * 0.45) -- ayunan pelan biar gak kaku
 				local function campur(bobot, titik, turun, jauh, naik, zoomnya)
 					local w = bobot * ikut
@@ -14268,7 +14280,7 @@ end
 				end
 				local lajuRapat = 10
 				if tr.halus then -- jangan sampai ke-zoom gara-gara tembok, dan geraknya tetep lembut
-					local joget = mulus((s.jam - (tr.drop - 0.8)) / 0.8) * (1 - mulus((s.jam - tr.balik) / 0.8))
+					local joget = mulus((s.jam - (tr.drop - 0.8)) / 0.8) * (1 - mulus((s.jam - lepas) / 0.8))
 					local minimal = lerp(11, 14, #s.teman == 0 and s.bobotKepala or 0)
 					rapat = lerp(1, math.max(rapat, math.min(minimal * skalaBadan / jarak.Magnitude, 1)), joget)
 					lajuRapat = 3.5
@@ -14302,8 +14314,9 @@ end
 				kamera.CFrame = CFrame.lookAt(posisi, sasaran) * CFrame.Angles(0, 0, math.rad(miring))
 
 				-- akhir lagu (tanpa loop): layar meredup halus
-				if not ulangi and s.jam > tr.durasi - 0.7 then
-					gelap.BackgroundTransparency = math.clamp((tr.durasi - s.jam) / 0.7, 0, 1)
+				local redup = tr.redup or 0.7
+				if not ulangi and s.jam > tr.durasi - redup then
+					gelap.BackgroundTransparency = math.clamp((tr.durasi - s.jam) / redup, 0, 1)
 				end
 
 				-- tampilan bar
