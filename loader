@@ -14315,7 +14315,7 @@ end
 
 		---------------------------------------------- TAMPILAN
 		table.insert(FITUR, { kunci = "trending", judul = "Dance Trending", jenis = "TREND", ket = "Joget viral TikTok",
-			info = "Pencet ▶ buat mulai. Stop: ketuk layar → STOP, atau jalan. H = bar.", tanpaSaklar = true })
+			info = "Pilih dance, pencet ▶. Stop: ketuk layar → STOP, atau jalan.", tanpaSaklar = true })
 		local f = FITUR[#FITUR]
 		local kartu = tombol(listFitur, 6, 2 + (#FITUR - 1) * 66, 220, 60, "", KARTU, 14)
 		local garis = tepi(kartu, TEPI, 2)
@@ -14334,13 +14334,36 @@ end
 		isi.trending = hal2
 		listFitur.CanvasSize = UDim2.fromOffset(0, #FITUR * 66)
 
-		local daftar = buat("ScrollingFrame", { Position = UDim2.fromOffset(0, 0), Size = UDim2.fromOffset(470, 104),
+		-- dua tab biar gak numpuk: pilih dance / atur kamera (tombol temen tetap di bawah)
+		local halDance = kotak(hal2, 0, 36, 470, 214)
+		local halAtur = kotak(hal2, 0, 36, 470, 214)
+		local tabs, tabAktif = {}, 1
+		local function catTab()
+			halDance.Visible, halAtur.Visible = tabAktif == 1, tabAktif == 2
+			for i, b in ipairs(tabs) do
+				isiChrome(b, i == tabAktif, MATI)
+				b.TextColor3 = i == tabAktif and HITAM or TEKS
+			end
+		end
+		for i, nama in ipairs({ "♪  Pilih Dance", "⚙  Atur Kamera" }) do
+			local b = tombol(hal2, 16 + (i - 1) * 222, 0, 216, 30, nama, MATI, 10)
+			b.TextSize = 12
+			b.Activated:Connect(function()
+				tabAktif = i
+				catTab()
+			end)
+			tabs[i] = b
+		end
+		catTab()
+		table.insert(saatGantiTema, catTab)
+
+		local daftar = buat("ScrollingFrame", { Position = UDim2.fromOffset(0, 0), Size = UDim2.fromOffset(470, 214),
 			BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 3,
-			ScrollingDirection = Enum.ScrollingDirection.Y, CanvasSize = UDim2.fromOffset(0, #DAFTAR_TREND * 104) }, hal2)
+			ScrollingDirection = Enum.ScrollingDirection.Y, CanvasSize = UDim2.fromOffset(0, #DAFTAR_TREND * 106) }, halDance)
 		ikutTema(daftar, "ScrollBarImageColor3")
 
 		for i, tr in ipairs(DAFTAR_TREND) do
-			local c = tombol(daftar, 16, 2 + (i - 1) * 104, 438, 100, "", rgb(22, 19, 36), 16)
+			local c = tombol(daftar, 16, 2 + (i - 1) * 106, 438, 100, "", rgb(22, 19, 36), 16)
 			local grad = c:FindFirstChildOfClass("UIGradient")
 			grad.Rotation = 20
 			grad.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, rgb(190, 255, 252)),
@@ -14405,11 +14428,19 @@ end
 			end
 		end)
 
-		-- kotak pengaturan: label di kiri, pilihan di kanan, tiap baris sejajar
-		local atur = kotak(hal2, 16, 108, 438, 140, KARTU, 14)
+		-- kotak pengaturan: judul + penjelasan di kiri, pilihan di kanan
+		local atur = kotak(halAtur, 16, 0, 438, 214, KARTU, 14)
 		tepi(atur, TEPI, 1)
-		for i, nama in ipairs({ "Kamera", "Rasio", "Rekam", "Mulai" }) do
-			tulisan(atur, nama, 14, 8 + (i - 1) * 32, 60, 28, 11, REDUP, Enum.Font.GothamBold)
+		for i, baris in ipairs({
+			{ "Kamera", "gaya geraknya" },
+			{ "Ukuran", "bentuk video" },
+			{ "Rekam", "bantu ngerekam" },
+			{ "Timing", "kalau gak pas" },
+		}) do
+			local y = 7 + (i - 1) * 52
+			tulisan(atur, baris[1], 14, y + 6, 106, 18, 13, TEKS, Enum.Font.GothamBlack)
+			tulisan(atur, baris[2], 14, y + 24, 106, 14, 10, REDUP)
+			if i > 1 then kotak(atur, 14, y - 4, 410, 1, TEPI, nil, 2) end
 		end
 
 		-- saklar kecil
@@ -14430,29 +14461,29 @@ end
 			table.insert(saatGantiTema, cat)
 		end
 
-		-- area tombol: x 80 .. 430 (lebar 350)
+		-- area tombol: x 124 .. 424 (lebar 300)
 		for i, m in ipairs(MODE) do
-			saklarKecil(80 + (i - 1) * 119, 8, 112, function() return modeKamera == m[1] end,
+			saklarKecil(124 + (i - 1) * 102, 15, 96, function() return modeKamera == m[1] end,
 				function() return m[2] end, function() modeKamera = m[1] end)
 		end
-		for i, r in ipairs({ "9:16", "Full" }) do
-			saklarKecil(80 + (i - 1) * 178, 40, 172, function() return rasio == r end,
-				function() return r end, function() rasio = r end)
+		for i, r in ipairs({ { "9:16", "9:16 (TikTok)" }, { "Full", "Layar penuh" } }) do
+			saklarKecil(124 + (i - 1) * 153, 67, 147, function() return rasio == r[1] end,
+				function() return r[2] end, function() rasio = r[1] end)
 		end
 
-		saklarKecil(80, 72, 112, function() return bersih end, function() return "Layar bersih" end,
+		saklarKecil(124, 119, 96, function() return bersih end, function() return "Layar bersih" end,
 			function() bersih = not bersih end)
-		saklarKecil(199, 72, 112, function() return mundur end, function() return "Hitung 3..2..1" end,
+		saklarKecil(226, 119, 96, function() return mundur end, function() return "Hitung 3..2..1" end,
 			function() mundur = not mundur end)
-		saklarKecil(318, 72, 112, function() return ulangi end, function() return "Loop" end,
+		saklarKecil(328, 119, 96, function() return ulangi end, function() return "Ulang terus" end,
 			function() ulangi = not ulangi end)
 
-		saklarKecil(80, 104, 172, function() return false end,
+		saklarKecil(124, 171, 110, function() return false end,
 			function() return mulaiDiDrop and "Pas drop" or "Awal lagu" end,
 			function() mulaiDiDrop = not mulaiDiDrop end)
-		local kurang = tombol(atur, 258, 104, 46, 28, "−0.1", MATI, 9)
-		local nilai = tulisan(atur, "+0.0 dtk", 306, 104, 76, 28, 11, TEKS, Enum.Font.GothamBlack, TENGAH)
-		local tambah = tombol(atur, 384, 104, 46, 28, "+0.1", MATI, 9)
+		local kurang = tombol(atur, 250, 171, 46, 28, "−0.1", MATI, 9)
+		local nilai = tulisan(atur, "+0.0 dtk", 298, 171, 78, 28, 11, TEKS, Enum.Font.GothamBlack, TENGAH)
+		local tambah = tombol(atur, 378, 171, 46, 28, "+0.1", MATI, 9)
 		kurang.TextSize, tambah.TextSize = 11, 11
 		local function ubahGeser(d)
 			geser = math.floor((geser + d) * 10 + 0.5) / 10
