@@ -13174,6 +13174,44 @@ end
 					{ 24.3, 180, 24.0, 17.0, -0.5, 52 },
 				},
 			},
+			{
+				judul = "BBY WOW",
+				artis = "TikTok trend  •  FPV Corkscrew",
+				emote = 132600795042399, -- ID emote di katalog
+				file = "BY1_trend_bbywow.mp3", -- nama file di folder workspace executor
+				link = "https://raw.githubusercontent.com/fathirraihan0-debug/biverr-musik/main/BY1_trend_bbywow.mp3",
+				idSuara = 0, -- isi kalau punya ID audio Roblox (dipakai duluan)
+				durasi = 13.1, -- panjang lagu (detik)
+				drop = 3.79, -- detik reff masuk = drone sampai di depan karakter
+				balik = 11.81, -- drone mulai kabur ke posisi awal
+				status = "Skim tanah → corkscrew 360° → nukik",
+				fase = { "FPV meluncur...", "Corkscrew 360°..." },
+				fpv = 1.8, -- detik mulai corkscrew (penanda jalur FPV bebas)
+				-- JALUR DRONE FPV (posisi bebas, bukan orbit)
+				-- { detik, samping, tinggi, depan, lihatSamping, lihatTinggi, lihatDepan, zoom, miring }
+				-- depan + = di depan muka. miring 360 = sekali barrel roll penuh
+				jalur = {
+					{ 0.00, -30.0, -2.1, 38.0, 0, -0.6, 0, 78, 0 }, -- jauh, nempel tanah
+					{ 0.70, -15.0, -2.0, 18.0, 0, -0.2, 0, 92, -20 },
+					{ 1.30, -4.2, 0.2, 3.5, 0, 0.6, -1, 104, -48 }, -- nyerempet bahu
+					{ 1.79, -4.0, 2.2, -5.5, 0, 0.8, 0, 100, 25 }, -- tembus ke belakang
+					{ 2.35, 5.0, 7.5, -7.0, 0, 0.4, 0, 92, 170 }, -- corkscrew naik
+					{ 2.90, 9.5, 10.0, 3.0, 0, 0.2, 0, 80, 315 },
+					{ 3.35, 4.0, 2.0, 9.5, 0, 0.3, 0, 58, 368 }, -- nukik
+					{ 3.79, 0.0, 0.1, 8.6, 0, 0.2, 0, 40, 360 }, -- reff: ngerem di depan
+					{ 4.79, 0.6, -0.4, 8.2, 0, 0.3, 0, 42, 353 }, -- miring ganti tiap ketukan
+					{ 5.80, -1.4, -1.2, 8.8, 0, 0.5, 0, 46, 367 },
+					{ 6.80, -3.8, 0.8, 9.0, 0, 0.2, 0, 42, 354 },
+					{ 7.80, -1.0, 1.6, 9.6, 0, 0.1, 0, 41, 366 },
+					{ 8.30, 2.6, 0.4, 8.4, 0, 0.4, 0, 46, 350 },
+					{ 8.81, 4.2, -1.4, 7.8, 0, 0.5, 0, 50, 368 },
+					{ 9.81, 1.6, -0.6, 8.0, 0, 0.6, 0, 40, 356 },
+					{ 10.81, -0.6, 0.6, 7.2, 0, 0.8, 0, 38, 364 },
+					{ 11.81, 0.0, 0.8, 9.8, 0, 0.2, 0, 46, 360 },
+					{ 12.40, -9.0, 3.2, 18.0, 0, 0.0, 0, 66, 335 }, -- punch out
+					{ 13.10, -30.0, -2.1, 38.0, 0, -0.6, 0, 78, 360 },
+				},
+			},
 		}
 
 		-- pilihan pemain
@@ -13210,7 +13248,7 @@ end
 		end
 
 		-- posisi kamera sinematik di detik ke-t: kurva nyambung lewat semua titik jalur
-		local function kameraDi(tr, t)
+		local function kurvaDi(tr, t)
 			local j = tr.jalur
 			local n = #j
 			t = math.clamp(t, 0, tr.durasi)
@@ -13221,8 +13259,8 @@ end
 			local u = (t - a[1]) / panjang
 			local u2, u3 = u * u, u * u * u
 			local hasil = {}
-			for k = 2, 6 do
-				local putaran = k == 2 and 360 or 0
+			for k = 2, #j[1] do
+				local putaran = j[n][k] - j[1][k] -- selisih awal & akhir (0 atau 360)
 				local tSebelum, sebelum, tSesudah, sesudah
 				if i > 1 then
 					tSebelum, sebelum = j[i - 1][1], j[i - 1][k]
@@ -13240,7 +13278,28 @@ end
 				hasil[k] = a[k] * (2 * u3 - 3 * u2 + 1) + m1 * panjang * (u3 - 2 * u2 + u)
 					+ b[k] * (-2 * u3 + 3 * u2) + m2 * panjang * (u3 - u2)
 			end
-			return { a = hasil[2], r = hasil[3], h = hasil[4], l = hasil[5], f = hasil[6] }
+			return hasil
+		end
+
+		local function kameraDi(tr, t)
+			local v = kurvaDi(tr, t)
+			return { a = v[2], r = v[3], h = v[4], l = v[5], f = v[6] }
+		end
+
+		-- drone FPV: balikin posisi, titik lihat, zoom, kemiringan, dan bobot "fase joget"
+		local function droneDi(s, t, skala, mundurin, aspek)
+			local tr = s.tr
+			local v = kurvaDi(tr, t)
+			local joget = mulus((t - (tr.drop - 0.8)) / 0.8) * (1 - mulus((t - tr.balik) / 0.6))
+			local lebarin = 1 + 0.35 * #s.teman * (1 - joget) -- rame: lintasannya dilebarin biar gak nabrak
+			local geser = (s.kanan * v[2] + s.depan * v[4]) * skala * mundurin * lebarin
+			if s.lebar and geser.Magnitude > 0.1 then -- semua temen harus masuk bingkai pas joget
+				local minimal = s.lebar / 2 / (math.tan(math.rad(v[8]) / 2) * aspek)
+				geser = geser.Unit * lerp(geser.Magnitude, math.max(geser.Magnitude, minimal), joget)
+			end
+			local posisi = s.pusat + geser + Vector3.new(0, v[3] * skala, 0)
+			local sasaran = s.pusat + (s.kanan * v[5] + Vector3.new(0, v[6], 0) + s.depan * v[7]) * skala
+			return posisi, sasaran, v[8], v[9], joget
 		end
 
 		---------------------------------------------- MUAT LAGU & DANCE
@@ -14002,7 +14061,8 @@ end
 				local langkah = math.min(dt, 0.1)
 				local function redam(laju) return 1 - math.exp(-langkah * laju) end
 				-- sebelum lagu mulai, kamera udah meluncur (ujung jalur nyambung ke awal)
-				local k = kameraDi(tr, s.mulai and s.jam or tr.durasi - math.max(s.tunggu, 0))
+				-- trend FPV: selama hitung mundur drone diam melayang di titik start
+				local k = not tr.fpv and kameraDi(tr, s.mulai and s.jam or tr.durasi - math.max(s.tunggu, 0))
 
 				-- bingkai sesuai rasio
 				local layarX, layarY = kamera.ViewportSize.X, kamera.ViewportSize.Y
@@ -14019,16 +14079,25 @@ end
 					mulus((s.aspek - 9 / 16) / (16 / 9 - 9 / 16)))
 
 				s.pusat = s.pusat:Lerp(root.Position + s.geserGrup, redam(6))
-				local sudut = math.rad(k.a)
-				local arah = s.depan * math.cos(sudut) + s.kanan * math.sin(sudut)
-				local sasaran = s.pusat + Vector3.new(0, k.l * skalaBadan, 0)
 				local function jarakMuat(fov) -- jarak minimal biar semua temen masuk bingkai (solo = 0)
 					if not s.lebar then return 0 end
 					return s.lebar / 2 / (math.tan(math.rad(fov) / 2) * s.aspek)
 				end
-				local posisi = s.pusat + arah * math.max(k.r * mundurin * skalaBadan, jarakMuat(k.f))
-					+ Vector3.new(0, k.h * skalaBadan, 0)
-				local zoom = k.f
+				local posisi, sasaran, zoom
+				local miring, joget = 0, 1
+				if tr.fpv then
+					posisi, sasaran, zoom, miring, joget = droneDi(s, s.mulai and s.jam or 0, skalaBadan, mundurin, s.aspek)
+					if not s.mulai then
+						posisi = posisi + Vector3.new(0, math.sin(umur * 4) * 0.2 * skalaBadan, 0)
+					end
+				else
+					local sudut = math.rad(k.a)
+					local arah = s.depan * math.cos(sudut) + s.kanan * math.sin(sudut)
+					sasaran = s.pusat + Vector3.new(0, k.l * skalaBadan, 0)
+					posisi = s.pusat + arah * math.max(k.r * mundurin * skalaBadan, jarakMuat(k.f))
+						+ Vector3.new(0, k.h * skalaBadan, 0)
+					zoom = k.f
+				end
 
 				-- mode ikut kepala / body: nempel ketat biar kamera ikut ngebounce sama jogetnya
 				local function ikuti(nama, cadangan)
@@ -14083,14 +14152,30 @@ end
 				if kena and kena.Instance.CanCollide and kena.Instance.Transparency < 0.5 then
 					rapat = math.max((kena.Position - sasaran).Magnitude - 0.6, 2) / jarak.Magnitude
 				end
+				rapat = lerp(1, rapat, joget) -- drone lagi terbang: jangan ditarik-tarik tembok
 				s.rapat = lerp(s.rapat, rapat, redam(rapat < s.rapat and 10 or 2.5))
 				posisi = sasaran + jarak * math.min(s.rapat, 1)
+
+				if tr.fpv then -- drone gak boleh nyelem ke lantai
+					local atas = math.max(posisi.Y, s.pusat.Y) + 2
+					local lantai = workspace:Raycast(Vector3.new(posisi.X, atas, posisi.Z),
+						Vector3.new(0, posisi.Y - atas - 1.5, 0), saring)
+					local angkat = 0
+					if lantai and lantai.Instance.CanCollide and lantai.Instance.Transparency < 0.5 then
+						angkat = math.max(lantai.Position.Y + 0.6 - posisi.Y, 0)
+					end
+					s.angkat = lerp(s.angkat or angkat, angkat, redam(angkat > (s.angkat or angkat) and 14 or 4))
+					posisi = posisi + Vector3.new(0, s.angkat, 0)
+				end
 
 				kamera.CameraType = Enum.CameraType.Scriptable
 				-- zoom dihitung terhadap tinggi bingkai, jadi komposisinya sama di HP tegak / miring
 				local setengah = math.tan(math.rad(zoom) / 2) * layarY / math.max(tinggi, 1)
 				kamera.FieldOfView = math.min(math.deg(2 * math.atan(setengah)), 118)
-				kamera.CFrame = CFrame.lookAt(posisi, sasaran)
+				-- miring ala FPV + getar tipis pas terbang (hilang di mode Kepala / Body)
+				local getar = tr.fpv and s.mulai and math.noise(s.jam * 9, 0.5) * 1.6 * (1 - joget) or 0
+				local tegak = 1 - math.max(s.bobotKepala, s.bobotBody) * ikut
+				kamera.CFrame = CFrame.lookAt(posisi, sasaran) * CFrame.Angles(0, 0, math.rad((miring + getar) * tegak))
 
 				-- akhir lagu (tanpa loop): layar meredup halus
 				if not ulangi and s.jam > tr.durasi - 0.7 then
@@ -14102,7 +14187,11 @@ end
 				not_.Rotation = math.sin(s.jam * 3) * 14
 				local namaMode = modeKamera == "kepala" and "Ikut kepala" or modeKamera == "body" and "Ikut body"
 					or "Sinematik"
-				fase.Text = s.jam < 3 and "Orbit atas..." or s.jam < tr.drop and "Turun ke kamu..." or namaMode
+				if tr.fase then
+					fase.Text = s.jam < tr.fpv and tr.fase[1] or s.jam < tr.drop and tr.fase[2] or namaMode
+				else
+					fase.Text = s.jam < 3 and "Orbit atas..." or s.jam < tr.drop and "Turun ke kamu..." or namaMode
+				end
 				if bersih and bar.Visible then
 					sisaBar = sisaBar - dt
 					if sisaBar <= 0 then bar.Visible = false end
@@ -14237,9 +14326,10 @@ end
 		end
 
 		segarkanKartu = function()
-			for _, k in ipairs(kartuTrend) do
+			for i, k in ipairs(kartuTrend) do
 				k.play.Text = (memuat or jalan) and "■" or "▶"
-				k.status.Text = memuat and "Memuat dance, lagu & temen..." or "Orbit atas → turun halus → sinematik"
+				k.status.Text = memuat and "Memuat dance, lagu & temen..."
+					or DAFTAR_TREND[i].status or "Orbit atas → turun halus → sinematik"
 			end
 		end
 		segarkanKartu()
