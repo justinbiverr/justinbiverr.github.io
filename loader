@@ -13183,12 +13183,16 @@ end
 				idSuara = 0, -- isi kalau punya ID audio Roblox (dipakai duluan)
 				durasi = 13.1, -- panjang lagu (detik)
 				drop = 3.79, -- detik reff masuk = drone sampai di depan karakter
-				balik = 11.3, -- drone mulai terbang balik ke posisi awal
+				balik = 10.6, -- drone mulai menjauh
+				-- titik jauh buat pembuka & penutup: { sudut, jarak, tinggi, titik yang dilihat, zoom }
+				ujung = { 0, 46.0, 17.0, 0.3, 56 },
+				hanyut = -6, -- geser pelan di titik jauh (derajat per detik)
 				halus = true, -- jalur drone FPV: kurva super halus + miring otomatis pas belok
-				status = "Menukik dari jauh → menyapu halus",
-				fase = { "Drone menukik...", "Menyapu mendekat..." },
+				status = "Turun dari jauh → menyapu → menjauh",
+				fase = { "Turun dari kejauhan...", "Menyapu mendekat..." },
 				-- { detik, sudut (0 = depan muka), jarak, tinggi, titik yang dilihat, zoom }
 				-- jarak digedein = pemandangan makin keliatan. baris terakhir = baris pertama
+				-- yang tampil cuma dari drop sampai balik; baris lainnya cuma ngebentuk lengkungnya
 				jalur = {
 					{ 0.00, -72, 36.0, 9.0, 0.5, 58 }, -- jauh di samping
 					{ 1.30, -38, 26.0, 1.4, 0.4, 60 }, -- menukik
@@ -13306,20 +13310,49 @@ end
 			return koef
 		end
 
-		local function halusDi(tr, t)
+		-- nilai, kecepatan, dan percepatan kurva di detik ke-t (kolom k)
+		local function titikKurva(tr, t, k)
 			local j = tr.jalur
 			local n = #j - 1
 			tr.koef = tr.koef or siapkanHalus(tr)
-			t = t % tr.durasi
 			local i = 1
 			while i < n and t >= j[i + 1][1] do i = i + 1 end
 			local h = j[i + 1][1] - j[i][1]
 			local a, b = t - j[i][1], j[i + 1][1] - t
+			local m0, m1 = tr.koef[k][i], tr.koef[k][i % n + 1]
+			local c0, c1 = j[i][k] / h - m0 * h / 6, j[i + 1][k] / h - m1 * h / 6
+			return (m0 * b * b * b + m1 * a * a * a) / (6 * h) + c0 * b + c1 * a,
+				(m1 * a * a - m0 * b * b) / (2 * h) - c0 + c1,
+				(m0 * b + m1 * a) / h
+		end
+
+		-- sambungan super lembut antara dua keadaan (posisi, kecepatan, percepatan)
+		local function sambungHalus(p0, v0, a0, p1, v1, a1, lama, u)
+			local u2 = u * u
+			local u3, u4, u5 = u2 * u, u2 * u2, u2 * u2 * u
+			return p0 * (1 - 10 * u3 + 15 * u4 - 6 * u5)
+				+ v0 * lama * (u - 6 * u3 + 8 * u4 - 3 * u5)
+				+ a0 * lama * lama * (0.5 * u2 - 1.5 * u3 + 1.5 * u4 - 0.5 * u5)
+				+ p1 * (10 * u3 - 15 * u4 + 6 * u5)
+				+ v1 * lama * (-4 * u3 + 7 * u4 - 3 * u5)
+				+ a1 * lama * lama * (0.5 * u3 - u4 + 0.5 * u5)
+		end
+
+		local function halusDi(tr, t)
+			t = t % tr.durasi
 			local v = {}
 			for k = 2, 6 do
-				local m0, m1 = tr.koef[k][i], tr.koef[k][i % n + 1]
-				v[k] = (m0 * b * b * b + m1 * a * a * a) / (6 * h)
-					+ (j[i][k] / h - m0 * h / 6) * b + (j[i + 1][k] / h - m1 * h / 6) * a
+				local jauh, laju = tr.ujung[k - 1], k == 2 and tr.hanyut or 0
+				if t < tr.drop then -- pembuka: dari titik jauh turun ke karakter
+					local p, kec, cepat = titikKurva(tr, tr.drop, k)
+					v[k] = sambungHalus(jauh, laju, 0, p, kec, cepat, tr.drop, t / tr.drop)
+				elseif t > tr.balik then -- penutup: menjauh lagi ke titik yang sama
+					local p, kec, cepat = titikKurva(tr, tr.balik, k)
+					local lama = tr.durasi - tr.balik
+					v[k] = sambungHalus(p, kec, cepat, jauh, laju, 0, lama, (t - tr.balik) / lama)
+				else
+					v[k] = titikKurva(tr, t, k)
+				end
 			end
 			return { a = v[2], r = v[3], h = v[4], l = v[5], f = v[6] }
 		end
@@ -14059,7 +14092,6 @@ end
 					if s.jam >= tr.durasi then
 						if not ulangi then stopTrend() catUniversal() return end
 						s.jam = s.jam - tr.durasi -- sisa waktunya dibawa, biar kamera gak kesendat
-						s.sudahUlang = true
 						if lagu then
 							lagu.TimePosition = 0
 							lagu:Play()
@@ -14087,7 +14119,6 @@ end
 				local k, waktu
 				if tr.halus then
 					waktu = s.mulai and s.jam or 0 -- hitung mundur: drone diam di titik start
-					if not s.sudahUlang and waktu < 1 then waktu = waktu * waktu * (2 - waktu) end -- lepas landas pelan
 					k = halusDi(tr, waktu)
 				else
 					k = kameraDi(tr, s.mulai and s.jam or tr.durasi - math.max(s.tunggu, 0))
@@ -14201,7 +14232,7 @@ end
 				if tr.halus and s.mulai then -- miring ngikut belokan, kayak drone FPV (maks 9 derajat)
 					local belok = (halusDi(tr, waktu + 0.2).a - halusDi(tr, waktu - 0.2).a) / 0.4
 					local tegak = 1 - math.max(s.bobotKepala, s.bobotBody) * ikut
-					miring = math.clamp(belok * 0.13, -9, 9) * tegak * mulus(s.jam)
+					miring = math.clamp(belok * 0.13, -9, 9) * tegak
 				end
 				kamera.CFrame = CFrame.lookAt(posisi, sasaran) * CFrame.Angles(0, 0, math.rad(miring))
 
