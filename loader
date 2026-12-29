@@ -13171,6 +13171,7 @@ end
 					{ 11.6, -0.55, 2.60, false, false }, { 12.1, -0.95, 2.60, 0.60, -0.05 }, { 12.6, -1.15, 0.40, false, false },
 					{ 13.1, -1.20, 2.30, -0.25, 1.35 }, { 13.6, false, false, 0.65, 0.90 }, { 14.1, -0.75, 2.25, 1.30, 2.25 },
 				},
+				ketat = true, -- joget dikunci ke lagu dari detik 0 (gak dikejar pelan-pelan)
 				lamaLoop = 9.17, -- 1 putaran joget di video (detik); kecepatan disesuaikan otomatis. hapus = pakai laju
 				drop = 5.2, -- kamera udah sampai di depan
 				balik = 11.6, -- mulai balik pelan ke belakang bahu
@@ -13546,13 +13547,9 @@ end
 				local i = math.floor(x)
 				return sampel[i % n + 1], sampel[(i + 1) % n + 1], x - i
 			end
-			local daftarLaju = {}
-			for _, dasar in ipairs({ panjang / lamaLoop, 1 }) do
-				for _, k in ipairs({ 1, 0.98, 1.02 }) do
-					local v = dasar * k
-					if v > 0.7 and v < 1.4 then table.insert(daftarLaju, v) end
-				end
-			end
+			-- tempo dikunci: 1 putaran emote = 1 putaran di video, jadi awal & akhir selalu konsisten
+			local dasar = panjang / lamaLoop
+			local daftarLaju = { (dasar > 0.7 and dasar < 1.4) and dasar or 1 }
 			local hasil, hitung = {}, 0
 			local au, av, bu, bv = {}, {}, {}, {} -- tangan dari animasi, dilihat dari depan
 			local p, q, u, v = {}, {}, {}, {}
@@ -14438,14 +14435,19 @@ end
 					s.mulai = true
 					angka.Text = ""
 					if lagu then lagu:Play() end
-					track:Play(0.3)
+					if tr.ketat and track.Length > 0 then
+						track:Play(0.1, 1, tr.laju or 1)
+						track.TimePosition = waktuDance(tr, 0) % track.Length
+					else
+						track:Play(0.3)
+					end
 				end
 
 				if s.mulai then
 					s.jam = s.jam + dt
 					if lagu and lagu.IsPlaying then
 						local beda = lagu.TimePosition - s.jam
-						if math.abs(beda) > 0.35 then
+						if math.abs(beda) > 0.35 or (tr.ketat and s.jam < 1.5 and math.abs(beda) > 0.05) then
 							s.jam = lagu.TimePosition
 						elseif math.abs(beda) > 0.08 then -- dikoreksi pelan biar kamera gak getar
 							s.jam = s.jam + beda * math.min(dt, 0.1) * 0.5
@@ -14480,7 +14482,12 @@ end
 							track = Teman.silang(s, humanoid:FindFirstChildOfClass("Animator"), tuju, laju)
 							s.jeda = Teman.HALUS + 0.1
 						elseif s.jeda <= 0 then
-							track:AdjustSpeed(laju * (1 + math.clamp(beda * 0.5, -0.08, 0.08)))
+							if tr.ketat then
+								if math.abs(beda) > 0.05 then track.TimePosition = tuju end
+								track:AdjustSpeed(laju)
+							else
+								track:AdjustSpeed(laju * (1 + math.clamp(beda * 0.5, -0.08, 0.08)))
+							end
 						end
 					end
 				end
