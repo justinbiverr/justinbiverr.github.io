@@ -13213,6 +13213,35 @@ end
 					{ 13.10, -72, 36.0, 9.0, 0.5, 58 },
 				},
 			},
+			{
+				judul = "FEELS",
+				artis = "dance by Ody",
+				emote = 93423589977764, -- ID emote di katalog
+				file = "BY1_trend_feels.mp3", -- nama file di folder workspace executor
+				link = "https://raw.githubusercontent.com/fathirraihan0-debug/biverr-musik/main/BY1_trend_feels.mp3",
+				idSuara = 0, -- isi kalau punya ID audio Roblox (dipakai duluan)
+				durasi = 13.45, -- panjang lagu (detik)
+				drop = 4.87, -- detik reff masuk = drone sampai di depan karakter
+				balik = 10.8, -- drone mulai menjauh
+				halus = true,
+				status = "Skim rendah dari samping → menyapu",
+				fase = { "Meluncur dari samping...", "Mendekat..." },
+				ujung = { -85, 40.0, -0.6, 1.8, 58 }, -- titik awal: jauh di samping, rendah
+				ujungAkhir = { -62, 38.0, 13.0, 0.5, 56 }, -- penutup: menjauh sambil naik (kalau gak di-loop)
+				hanyut = 7,
+				jalur = {
+					{ 0.00, -85, 40.0, -0.6, 1.8, 58 },
+					{ 2.40, -55, 28.0, -1.2, 1.2, 58 },
+					{ 4.87, -12, 14.5, -0.4, 0.6, 54 }, -- reff
+					{ 6.10, 20, 13.2, 1.2, 0.5, 53 },
+					{ 7.25, 34, 14.8, 3.6, 0.4, 55 }, -- naik di sisi kanan
+					{ 8.74, 2, 12.8, 0.2, 0.6, 52 },
+					{ 9.64, -28, 13.5, -0.8, 0.6, 53 },
+					{ 10.80, -24, 15.0, 1.8, 0.5, 55 },
+					{ 12.20, -60, 28.0, 6.0, 1.0, 56 },
+					{ 13.45, -85, 40.0, -0.6, 1.8, 58 },
+				},
+			},
 		}
 
 		-- pilihan pemain
@@ -14370,11 +14399,11 @@ end
 
 		local daftar = buat("ScrollingFrame", { Position = UDim2.fromOffset(0, 0), Size = UDim2.fromOffset(470, 214),
 			BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 3,
-			ScrollingDirection = Enum.ScrollingDirection.Y, CanvasSize = UDim2.fromOffset(0, #DAFTAR_TREND * 106) }, halDance)
+			ScrollingDirection = Enum.ScrollingDirection.Y, CanvasSize = UDim2.fromOffset(0, #DAFTAR_TREND * 71) }, halDance)
 		ikutTema(daftar, "ScrollBarImageColor3")
 
 		for i, tr in ipairs(DAFTAR_TREND) do
-			local c = tombol(daftar, 16, 2 + (i - 1) * 106, 438, 100, "", rgb(22, 19, 36), 16)
+			local c = tombol(daftar, 16, 2 + (i - 1) * 71, 438, 68, "", rgb(22, 19, 36), 14)
 			local grad = c:FindFirstChildOfClass("UIGradient")
 			grad.Rotation = 20
 			grad.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, rgb(190, 255, 252)),
@@ -14385,29 +14414,29 @@ end
 			putar(gBingkai, 4)
 
 			-- cover ala TikTok (bayangan cyan & pink)
-			kotak(c, 11, 10, 76, 76, CYAN, 14, 2)
-			kotak(c, 17, 14, 76, 76, PINK, 14, 2)
-			local cover = kotak(c, 14, 12, 76, 76, rgb(32, 28, 50), 14, 3)
+			kotak(c, 9, 7, 52, 52, CYAN, 12, 2)
+			kotak(c, 15, 11, 52, 52, PINK, 12, 2)
+			local cover = kotak(c, 12, 9, 52, 52, rgb(32, 28, 50), 12, 3)
 			buat("ImageLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 3,
 				Image = "rbxthumb://type=Asset&id=" .. tr.emote .. "&w=150&h=150" }, cover)
 
-			local pil = kotak(c, 108, 9, 92, 16, PINK, 8, 2)
-			tulisan(pil, "TRENDING #" .. i, 0, 0, 92, 16, 9, PUTIH, Enum.Font.GothamBlack, TENGAH)
-			local j = tulisan(c, tr.judul, 108, 29, 252, 20, 16, PUTIH, Enum.Font.GothamBlack)
+			local pil = kotak(c, 80, 5, 86, 14, PINK, 7, 2)
+			tulisan(pil, "TRENDING #" .. i, 0, 0, 86, 14, 9, PUTIH, Enum.Font.GothamBlack, TENGAH)
+			local j = tulisan(c, tr.judul, 80, 21, 278, 18, 15, PUTIH, Enum.Font.GothamBlack)
 			j.TextTruncate = Enum.TextTruncate.AtEnd
-			tulisan(c, tr.artis, 108, 50, 252, 14, 11, rgb(190, 188, 215))
-			local status = tulisan(c, "", 108, 66, 252, 14, 10, CYAN, Enum.Font.GothamBold)
+			tulisan(c, tr.artis, 80, 39, 278, 12, 10, rgb(190, 188, 215))
+			local status = tulisan(c, "", 80, 52, 278, 12, 10, CYAN, Enum.Font.GothamBold)
 
 			local batang = {}
-			for n = 1, 30 do
-				local b = kotak(c, 108 + (n - 1) * 10, 94, 6, 4, CYAN:Lerp(PINK, (n - 1) / 29), 2, 2)
+			for n = 1, 20 do
+				local b = kotak(c, 176 + (n - 1) * 9, 18, 6, 4, CYAN:Lerp(PINK, (n - 1) / 19), 2, 2)
 				b.AnchorPoint = Vector2.new(0, 1)
 				batang[n] = b
 			end
 
-			local play = tombol(c, 370, 24, 52, 52, "▶", PUTIH, 26)
+			local play = tombol(c, 374, 10, 48, 48, "▶", PUTIH, 24)
 			play.TextColor3 = HITAM
-			play.TextSize = 20
+			play.TextSize = 18
 
 			local function tekan()
 				dipilih = "trending"
