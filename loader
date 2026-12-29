@@ -13229,6 +13229,16 @@ end
 				akhir = { mulai = 11.2, dari = 5.3 },
 				akhirKamera = { 0, 14.0, 0.5, 0.5, 54, dari = 9.64 }, -- penutup: tetap dekat dari depan (kalau gak di-loop)
 				redup = 0.35, -- lama layar meredup di ujung (detik)
+				-- KHUSUS "Ikut Kepala" / "Ikut Body" (Sinematik gak kena): dari awal langsung depan & dekat kayak video
+				modeDekat = {
+					-- jarak (gedein = makin jauh), lihat = titik bidik naik/turun, naik = tinggi kamera,
+					-- nempel = seberapa ngikutin gerakan (kecil = kalem)
+					kepala = { jarak = 10, lihat = -0.3, naik = -1.1, nempel = 2.5 },
+					body = { jarak = 11.5, lihat = 0.9, naik = -1.1, nempel = 8 },
+					zoom = 50,
+					-- kilat putih di awal aja: { detik puncak, lama naik, lama pudar }
+					kilat = { { 1.85, 0.42, 1.5 }, { 3.95, 0.42, 1.1 } },
+				},
 				drop = 4.87, -- detik reff masuk = drone sampai di depan karakter
 				balik = 10.8, -- drone mulai menjauh
 				halus = true,
@@ -14064,6 +14074,8 @@ end
 			local gelap = buat("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0),
 				BorderSizePixel = 0, ZIndex = 1 }, s.layar)
 			halus(gelap, { BackgroundTransparency = 1 }, 0.9, Enum.EasingStyle.Sine)
+			local kilat = buat("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1),
+				BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 1 }, s.layar)
 			local pinggir = {} -- bingkai hitam 9:16 : kiri, kanan, atas, bawah
 			for i = 1, 4 do
 				pinggir[i] = buat("Frame", { BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0,
@@ -14182,6 +14194,7 @@ end
 					if s.jam >= tr.durasi then
 						if not ulangi then stopTrend() catUniversal() return end
 						s.jam = s.jam - tr.durasi -- sisa waktunya dibawa, biar kamera gak kesendat
+						s.sudahUlang = true
 						if lagu then
 							lagu.TimePosition = 0
 							lagu:Play()
@@ -14243,16 +14256,17 @@ end
 				local sudut = math.rad(k.a)
 				local arah = s.depan * math.cos(sudut) + s.kanan * math.sin(sudut)
 				local sasaran = s.pusat + Vector3.new(0, k.l * skalaBadan, 0)
-				local function jarakMuat(fov) -- jarak minimal biar semua temen masuk bingkai (solo = 0)
+				local function jarakMuat(fov, potong) -- jarak minimal biar semua temen masuk bingkai (solo = 0)
 					if not s.lebar then return 0 end
-					return s.lebar / 2 / (math.tan(math.rad(fov) / 2) * s.aspek)
+					return (s.lebar - (potong or 0)) / 2 / (math.tan(math.rad(fov) / 2) * s.aspek)
 				end
 				local posisi = s.pusat + arah * math.max(k.r * mundurin * skalaBadan, jarakMuat(k.f))
 					+ Vector3.new(0, k.h * skalaBadan, 0)
 				local zoom = k.f
 
 				-- mode ikut kepala / body: nempel ketat biar kamera ikut ngebounce sama jogetnya
-				local function ikuti(nama, cadangan)
+				local dekat = tr.modeDekat
+				local function ikuti(nama, cadangan, laju)
 					local bagian = char:FindFirstChild(nama) or char:FindFirstChild(cadangan) or root
 					local titik, n = bagian.Position, 1
 					for _, m in ipairs(s.teman) do -- rame-rame: ikuti rata-ratanya
@@ -14261,10 +14275,11 @@ end
 					end
 					titik = titik / n
 					-- angka 28 = seberapa nempel. gedein = makin ngebounce, kecilin = makin kalem
-					s[nama] = (s[nama] or titik):Lerp(titik, redam(28))
+					s[nama] = (s[nama] or titik):Lerp(titik, redam(laju or 28))
 					return s[nama]
 				end
-				local kepala, badanAtas = ikuti("Head", "HumanoidRootPart"), ikuti("UpperTorso", "Torso")
+				local kepala = ikuti("Head", "HumanoidRootPart", dekat and dekat.kepala.nempel)
+				local badanAtas = ikuti("UpperTorso", "Torso", dekat and dekat.body.nempel)
 				local function geserBobot(nama, nyala)
 					local antara = lerp(s[nama .. "1"] or s[nama], nyala and 1 or 0, redam(4.5))
 					s[nama .. "1"] = antara
@@ -14276,13 +14291,18 @@ end
 				local lepas = (tr.akhirKamera and not ulangi) and tr.durasi + 10 or tr.balik -- kapan kamera mulai menjauh
 				local ikut = mulus((s.jam - (tr.drop - 1.4)) / 2.2) * (1 - mulus((s.jam - lepas) / 2))
 				local goyang = math.sin(s.jam * 0.45) -- ayunan pelan biar gak kaku
+				local bobotDekat = dekat and math.max(s.bobotKepala, s.bobotBody) or 0
+				if dekat then -- ikut kepala / body aktif dari detik 0, tanpa pembuka sinematik
+					ikut = lerp(ikut, 1, bobotDekat)
+					goyang = 0
+				end
 				local function campur(bobot, titik, turun, jauh, naik, zoomnya)
 					local w = bobot * ikut
 					if w <= 0.001 then return end
 					local lihat = titik + Vector3.new(0, turun * skalaBadan, 0)
 					local putarnya = math.rad(goyang * 7)
 					local ke = s.depan * math.cos(putarnya) + s.kanan * math.sin(putarnya)
-					local dari = lihat + ke * math.max(jauh * mundurin * skalaBadan, jarakMuat(zoomnya))
+					local dari = lihat + ke * math.max(jauh * mundurin * skalaBadan, jarakMuat(zoomnya, dekat and 3 * skalaBadan))
 						+ Vector3.new(0, naik * skalaBadan, 0)
 					sasaran = sasaran:Lerp(lihat, w)
 					posisi = posisi:Lerp(dari, w)
@@ -14290,8 +14310,27 @@ end
 				end
 				-- urutan: bobot, titik, geser lihat, JARAK (gedein = makin jauh), tinggi kamera, zoom
 				local solo = #s.teman == 0 -- sendirian: mundur & lebarin biar pemandangan belakang keliatan
-				campur(s.bobotKepala, kepala, -0.8, solo and 14 or 11, 0.2, solo and 50 or 42)
-				campur(s.bobotBody, badanAtas, -0.8, 12, 3, 42)
+				if dekat then
+					local K, B = dekat.kepala, dekat.body
+					campur(s.bobotKepala, kepala, K.lihat, K.jarak, K.naik, dekat.zoom)
+					campur(s.bobotBody, badanAtas, B.lihat, B.jarak, B.naik, dekat.zoom)
+
+					local terang = 0
+					if s.mulai and not s.sudahUlang then
+						for _, c in ipairs(dekat.kilat) do
+							local d = s.jam - c[1]
+							if d > -c[2] and d <= 0 then
+								terang = math.max(terang, 1 + d / c[2])
+							elseif d > 0 and d < c[3] then
+								terang = math.max(terang, (1 - d / c[3]) ^ 1.6)
+							end
+						end
+					end
+					kilat.BackgroundTransparency = 1 - terang * bobotDekat
+				else
+					campur(s.bobotKepala, kepala, -0.8, solo and 14 or 11, 0.2, solo and 50 or 42)
+					campur(s.bobotBody, badanAtas, -0.8, 12, 3, 42)
+				end
 
 				-- jangan nembus tembok / atap
 				local buangan = {}
@@ -14352,7 +14391,9 @@ end
 				not_.Rotation = math.sin(s.jam * 3) * 14
 				local namaMode = modeKamera == "kepala" and "Ikut kepala" or modeKamera == "body" and "Ikut body"
 					or "Sinematik"
-				if tr.fase then
+				if bobotDekat > 0.5 then
+					fase.Text = namaMode
+				elseif tr.fase then
 					fase.Text = s.jam < 2 and tr.fase[1] or s.jam < tr.drop and tr.fase[2] or namaMode
 				else
 					fase.Text = s.jam < 3 and "Orbit atas..." or s.jam < tr.drop and "Turun ke kamu..." or namaMode
