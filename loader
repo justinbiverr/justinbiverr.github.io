@@ -13473,6 +13473,14 @@ end
 			{ { 4.4, 0.8 }, { -4.4, 0.8 } },
 			{ { 4.4, 0 }, { -4.4, 1 }, { 8.8, 1 } },
 		}
+		-- khusus 9:16: lebih rapat biar semua masuk dan gak kekecilan
+		Teman.FORMASI_TEGAK = {
+			{ { 3.2, 0 } }, -- berdua
+			{ { 3.2, 1 }, { -3.2, 1 } }, -- bertiga
+			{ { 3.2, 0 }, { -3.2, 1.2 }, { 6.4, 1.2 } }, -- berempat
+		}
+		-- ruang minimal dari tengah badan ke pinggir bingkai (stud): samping (tangan) & atas-bawah (kaki / topi)
+		Teman.RUANG_SAMPING, Teman.RUANG_TEGAK = 2.4, 3.4
 
 		function Teman.cari(userId)
 			for i, t in ipairs(Teman.tambahan) do
@@ -13604,7 +13612,7 @@ end
 					notif(p.DisplayName .. " gagal dimuat")
 				end
 			end
-			local formasi = Teman.FORMASI[#daftar]
+			local formasi = (rasio == "9:16" and Teman.FORMASI_TEGAK or Teman.FORMASI)[#daftar]
 			if not formasi then return end -- solo
 
 			local skala = math.clamp(root.Size.Y / 2, 0.7, 3)
@@ -14365,6 +14373,29 @@ end
 					end
 					s.angkat = lerp(s.angkat or angkat, angkat, redam(angkat > (s.angkat or angkat) and 6 or 3))
 					posisi = posisi + Vector3.new(0, s.angkat, 0)
+				end
+
+				-- PENJAGA BINGKAI (rame-rame): kalau ada yang bakal kepotong, kamera mundur lurus secukupnya
+				-- berlaku di semua mode & sudut kamera; solo gak kena
+				if #s.teman > 0 then
+					local lensa = CFrame.lookAt(posisi, sasaran)
+					local tanTegak = math.tan(math.rad(zoom) / 2)
+					local tanSamping = tanTegak * s.aspek
+					local perlu = 0
+					local function cek(akar)
+						if not akar then return end
+						local rel = lensa:PointToObjectSpace(akar.Position)
+						local dalam = -rel.Z -- jarak ke depan kamera
+						perlu = math.max(perlu,
+							(math.abs(rel.X) + Teman.RUANG_SAMPING * skalaBadan) / tanSamping - dalam,
+							(math.abs(rel.Y) + Teman.RUANG_TEGAK * skalaBadan) / tanTegak - dalam)
+					end
+					cek(root)
+					for _, m in ipairs(s.teman) do cek(m.model:FindFirstChild("HumanoidRootPart")) end
+					local lama = s.mundurPas or perlu
+					-- mundurnya cepet (biar gak sempet kepotong), majunya lagi pelan (biar gak goyang)
+					s.mundurPas = lerp(lama, perlu, redam(perlu > lama and 14 or 2))
+					posisi = posisi - lensa.LookVector * s.mundurPas
 				end
 
 				kamera.CameraType = Enum.CameraType.Scriptable
