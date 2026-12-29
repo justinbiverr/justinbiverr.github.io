@@ -13332,6 +13332,52 @@ end
 					{ 13.45, -85, 40.0, -0.6, 1.8, 58 },
 				},
 			},
+			{
+				judul = "ITALIANA",
+				artis = "TikTok trend  •  FPV Corkscrew Dive",
+				emote = 84647845694364, -- ID emote di katalog
+				file = "BY1_trend_italiana.mp3", -- nama file di folder workspace executor
+				link = "https://raw.githubusercontent.com/fathirraihan0-debug/biverr-musik/main/BY1_trend_italiana.mp3",
+				idSuara = 0, -- isi kalau punya ID audio Roblox (dipakai duluan)
+				durasi = 12.6, -- panjang lagu (detik)
+				mulaiDance = 0, -- joget bareng sama lagu
+				geser = 0, -- joget TELAT dari video = tambah, KECEPETAN = kurangin
+				laju = 1,
+				kalibrasi = true, -- tombol pasin manual muncul; ganti false kalau timing udah pas
+				ketat = true,
+				drop = 3.75, -- drone sampai di depan karakter
+				balik = 10.8, -- drone mulai naik lagi
+				redup = 0.6,
+				halus = true,
+				penuh = true, -- pakai semua titik jalur dari detik 0
+				guling = { 3.75, 0.9 }, -- barrel roll 360: { mulai di detik, lamanya }. hapus baris ini = tanpa roll
+				status = "Jatuh spiral dari langit → barrel roll pas drop",
+				fase = { "Jatuh dari langit...", "Nyapu rendah..." },
+				-- { detik, sudut (0 = depan muka), jarak, tinggi, titik yang dilihat, zoom, miring }
+				-- baris terakhir = baris pertama (sudutnya +720 = dua putaran penuh)
+				jalur = {
+					{ 0.00, -430, 9.0, 46.0, -1.2, 68, 0 }, -- tinggi banget, hampir dari atas kepala
+					{ 1.00, -320, 8.5, 33.0, -1.0, 74, 10 }, -- mulai jatuh sambil muter
+					{ 1.90, -200, 9.0, 17.0, -0.8, 82, 18 }, -- spiral paling kenceng
+					{ 2.65, -105, 11.0, 3.0, 0.0, 78, 12 }, -- rem di bawah
+					{ 3.20, -55, 13.5, -1.0, 0.7, 68, -10 }, -- nyapu rendah
+					{ 3.75, -16, 13.0, -0.4, 0.6, 58, 0 }, -- drop, roll
+					{ 5.50, 30, 12.0, -0.6, 0.6, 54, 5 },
+					{ 7.28, 4, 14.5, 3.6, 0.4, 58, 0 }, -- mantul naik
+					{ 9.05, -34, 12.5, 0.4, 0.6, 52, -6 },
+					{ 9.95, -6, 13.0, 0.2, 0.6, 52, 0 },
+					{ 10.80, 40, 13.5, 2.0, 0.5, 56, 6 },
+					{ 11.70, 150, 11.0, 20.0, -0.3, 66, 12 }, -- spiral naik
+					{ 12.60, 290, 9.0, 46.0, -1.2, 68, 0 },
+				},
+				-- KHUSUS "Ikut Kepala" / "Ikut Body": depan & dekat kayak video
+				modeDekat = {
+					kepala = { jarak = 10.5, lihat = -0.3, naik = -1.1, nempel = 2.5 },
+					body = { jarak = 12, lihat = 0.9, naik = -1.1, nempel = 8 },
+					zoom = 50,
+					kilat = { { 3.75, 0.3, 0.9 } },
+				},
+			},
 		}
 
 		-- pilihan pemain
@@ -14683,6 +14729,9 @@ end
 					local belok = (halusDi(tr, t1).a - halusDi(tr, t0).a) / math.max(t1 - t0, 0.01)
 					local tegak = 1 - math.max(s.bobotKepala, s.bobotBody) * ikut
 					miring = math.clamp(belok * 0.13, -9, 9) * tegak
+				end
+				if tr.guling and s.mulai and modeKamera == "sinematik" then -- barrel roll (cuma dance yang punya "guling")
+					miring = miring + 360 * mulus((s.jam - tr.guling[1]) / tr.guling[2])
 				end
 				kamera.CFrame = CFrame.lookAt(posisi, sasaran) * CFrame.Angles(0, 0, math.rad(miring + miringDekat))
 
