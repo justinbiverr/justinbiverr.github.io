@@ -14195,7 +14195,8 @@ end
 					zoom = lerp(zoom, zoomnya, w)
 				end
 				-- urutan: bobot, titik, geser lihat, JARAK (gedein = makin jauh), tinggi kamera, zoom
-				campur(s.bobotKepala, kepala, -0.8, 11, 0.2, 42)
+				local solo = #s.teman == 0 -- sendirian: mundur & lebarin biar pemandangan belakang keliatan
+				campur(s.bobotKepala, kepala, -0.8, solo and 14 or 11, 0.2, solo and 50 or 42)
 				campur(s.bobotBody, badanAtas, -0.8, 12, 3, 42)
 
 				-- jangan nembus tembok / atap
@@ -14214,7 +14215,8 @@ end
 				local lajuRapat = 10
 				if tr.halus then -- jangan sampai ke-zoom gara-gara tembok, dan geraknya tetep lembut
 					local joget = mulus((s.jam - (tr.drop - 0.8)) / 0.8) * (1 - mulus((s.jam - tr.balik) / 0.8))
-					rapat = lerp(1, math.max(rapat, math.min(11 * skalaBadan / jarak.Magnitude, 1)), joget)
+					local minimal = lerp(11, 14, #s.teman == 0 and s.bobotKepala or 0)
+					rapat = lerp(1, math.max(rapat, math.min(minimal * skalaBadan / jarak.Magnitude, 1)), joget)
 					lajuRapat = 3.5
 				end
 				s.rapat = lerp(s.rapat, rapat, redam(rapat < s.rapat and lajuRapat or 2.5))
