@@ -13176,7 +13176,7 @@ end
 			},
 			{
 				judul = "BBY WOW",
-				artis = "TikTok trend  •  FPV Corkscrew",
+				artis = "TikTok trend  •  FPV Wave Glide",
 				emote = 132600795042399, -- ID emote di katalog
 				file = "BY1_trend_bbywow.mp3", -- nama file di folder workspace executor
 				link = "https://raw.githubusercontent.com/fathirraihan0-debug/biverr-musik/main/BY1_trend_bbywow.mp3",
@@ -13184,32 +13184,28 @@ end
 				durasi = 13.1, -- panjang lagu (detik)
 				drop = 3.79, -- detik reff masuk = drone sampai di depan karakter
 				balik = 11.81, -- drone mulai kabur ke posisi awal
-				status = "Skim tanah → corkscrew 360° → nukik",
-				fase = { "FPV meluncur...", "Corkscrew 360°..." },
-				fpv = 1.8, -- detik mulai corkscrew (penanda jalur FPV bebas)
-				-- JALUR DRONE FPV (posisi bebas, bukan orbit)
+				status = "Glide dari jauh → naik halus → mendarat",
+				fase = { "Meluncur dari jauh...", "Naik halus..." },
+				fpv = 2.0, -- detik ganti teks fase (penanda jalur drone bebas)
+				-- JALUR DRONE FPV (posisi bebas, selalu dari sisi depan, tanpa muter)
 				-- { detik, samping, tinggi, depan, lihatSamping, lihatTinggi, lihatDepan, zoom, miring }
-				-- depan + = di depan muka. miring 360 = sekali barrel roll penuh
+				-- depan + = di depan muka. miring = kemiringan kamera (derajat)
 				jalur = {
-					{ 0.00, -30.0, -2.1, 38.0, 0, -0.6, 0, 78, 0 }, -- jauh, nempel tanah
-					{ 0.70, -15.0, -2.0, 18.0, 0, -0.2, 0, 92, -20 },
-					{ 1.30, -4.2, 0.2, 3.5, 0, 0.6, -1, 104, -48 }, -- nyerempet bahu
-					{ 1.79, -4.0, 2.2, -5.5, 0, 0.8, 0, 100, 25 }, -- tembus ke belakang
-					{ 2.35, 5.0, 7.5, -7.0, 0, 0.4, 0, 92, 170 }, -- corkscrew naik
-					{ 2.90, 9.5, 10.0, 3.0, 0, 0.2, 0, 80, 315 },
-					{ 3.35, 4.0, 2.0, 9.5, 0, 0.3, 0, 58, 368 }, -- nukik
-					{ 3.79, 0.0, 0.1, 8.6, 0, 0.2, 0, 40, 360 }, -- reff: ngerem di depan
-					{ 4.79, 0.6, -0.4, 8.2, 0, 0.3, 0, 42, 353 }, -- miring ganti tiap ketukan
-					{ 5.80, -1.4, -1.2, 8.8, 0, 0.5, 0, 46, 367 },
-					{ 6.80, -3.8, 0.8, 9.0, 0, 0.2, 0, 42, 354 },
-					{ 7.80, -1.0, 1.6, 9.6, 0, 0.1, 0, 41, 366 },
-					{ 8.30, 2.6, 0.4, 8.4, 0, 0.4, 0, 46, 350 },
-					{ 8.81, 4.2, -1.4, 7.8, 0, 0.5, 0, 50, 368 },
-					{ 9.81, 1.6, -0.6, 8.0, 0, 0.6, 0, 40, 356 },
-					{ 10.81, -0.6, 0.6, 7.2, 0, 0.8, 0, 38, 364 },
-					{ 11.81, 0.0, 0.8, 9.8, 0, 0.2, 0, 46, 360 },
-					{ 12.40, -9.0, 3.2, 18.0, 0, 0.0, 0, 66, 335 }, -- punch out
-					{ 13.10, -30.0, -2.1, 38.0, 0, -0.6, 0, 78, 360 },
+					{ 0.00, -24.0, -1.8, 36.0, 0, 0.0, 0, 60, 0 }, -- jauh, rendah, mulai pelan
+					{ 1.20, -15.0, -0.6, 23.0, 0, 0.0, 0, 62, -5 }, -- meluncur
+					{ 2.30, -4.0, 2.8, 14.5, 0, 0.1, 0, 55, -6 }, -- naik melengkung
+					{ 3.00, 1.8, 3.0, 11.0, 0, 0.2, 0, 48, 2 }, -- puncak gelombang
+					{ 3.79, 0.0, 0.1, 8.6, 0, 0.2, 0, 40, 0 }, -- reff: mendarat di depan
+					{ 4.79, 0.6, -0.4, 8.2, 0, 0.3, 0, 42, -3 }, -- miring tipis ikut ketukan
+					{ 5.80, -1.4, -1.2, 8.8, 0, 0.5, 0, 46, 3 },
+					{ 6.80, -3.8, 0.8, 9.0, 0, 0.2, 0, 42, -3 },
+					{ 7.80, -1.0, 1.6, 9.6, 0, 0.1, 0, 41, 3 },
+					{ 8.30, 2.6, 0.4, 8.4, 0, 0.4, 0, 46, -5 },
+					{ 8.81, 4.2, -1.4, 7.8, 0, 0.5, 0, 50, 4 },
+					{ 9.81, 1.6, -0.6, 8.0, 0, 0.6, 0, 40, -2 },
+					{ 10.81, -0.6, 0.6, 7.2, 0, 0.8, 0, 38, 2 },
+					{ 11.81, 0.0, 0.8, 9.8, 0, 0.2, 0, 46, 0 },
+					{ 13.10, -24.0, -1.8, 36.0, 0, 0.0, 0, 60, 0 }, -- mundur ke titik awal
 				},
 			},
 		}
@@ -13291,8 +13287,7 @@ end
 			local tr = s.tr
 			local v = kurvaDi(tr, t)
 			local joget = mulus((t - (tr.drop - 0.8)) / 0.8) * (1 - mulus((t - tr.balik) / 0.6))
-			local lebarin = 1 + 0.35 * #s.teman * (1 - joget) -- rame: lintasannya dilebarin biar gak nabrak
-			local geser = (s.kanan * v[2] + s.depan * v[4]) * skala * mundurin * lebarin
+			local geser = (s.kanan * v[2] + s.depan * v[4]) * skala * mundurin
 			if s.lebar and geser.Magnitude > 0.1 then -- semua temen harus masuk bingkai pas joget
 				local minimal = s.lebar / 2 / (math.tan(math.rad(v[8]) / 2) * aspek)
 				geser = geser.Unit * lerp(geser.Magnitude, math.max(geser.Magnitude, minimal), joget)
@@ -14087,9 +14082,6 @@ end
 				local miring, joget = 0, 1
 				if tr.fpv then
 					posisi, sasaran, zoom, miring, joget = droneDi(s, s.mulai and s.jam or 0, skalaBadan, mundurin, s.aspek)
-					if not s.mulai then
-						posisi = posisi + Vector3.new(0, math.sin(umur * 4) * 0.2 * skalaBadan, 0)
-					end
 				else
 					local sudut = math.rad(k.a)
 					local arah = s.depan * math.cos(sudut) + s.kanan * math.sin(sudut)
@@ -14172,10 +14164,9 @@ end
 				-- zoom dihitung terhadap tinggi bingkai, jadi komposisinya sama di HP tegak / miring
 				local setengah = math.tan(math.rad(zoom) / 2) * layarY / math.max(tinggi, 1)
 				kamera.FieldOfView = math.min(math.deg(2 * math.atan(setengah)), 118)
-				-- miring ala FPV + getar tipis pas terbang (hilang di mode Kepala / Body)
-				local getar = tr.fpv and s.mulai and math.noise(s.jam * 9, 0.5) * 1.6 * (1 - joget) or 0
+				-- miring tipis ala FPV (hilang di mode Kepala / Body)
 				local tegak = 1 - math.max(s.bobotKepala, s.bobotBody) * ikut
-				kamera.CFrame = CFrame.lookAt(posisi, sasaran) * CFrame.Angles(0, 0, math.rad((miring + getar) * tegak))
+				kamera.CFrame = CFrame.lookAt(posisi, sasaran) * CFrame.Angles(0, 0, math.rad(miring * tegak))
 
 				-- akhir lagu (tanpa loop): layar meredup halus
 				if not ulangi and s.jam > tr.durasi - 0.7 then
