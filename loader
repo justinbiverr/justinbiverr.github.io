@@ -13157,21 +13157,27 @@ end
 				idSuara = 0, -- isi kalau punya ID audio Roblox (dipakai duluan)
 				durasi = 24.3, -- panjang lagu (detik)
 				drop = 4.64, -- detik reff masuk = kamera sampai di karakter
-				balik = 20.4, -- mulai naik lagi ke posisi awal
-				-- JALUR KAMERA SINEMATIK (nyambung halus, tanpa potongan)
+				balik = 19.0, -- mulai menjauh
+				halus = true, -- kurva super halus + miring otomatis pas belok
+				-- titik jauh pembuka: { sudut, jarak, tinggi, titik yang dilihat, zoom }
+				ujung = { -180, 30.0, 20.0, -0.3, 52 },
+				ujungAkhir = { 0, 34.0, 17.0, 0.0, 54 }, -- penutup: menjauh di depan (kalau gak di-loop)
+				putaran = 360, -- kalau di-loop: lanjut muter pelan ke belakang biar nyambung
+				hanyut = 8, -- geser pelan di titik jauh (derajat per detik)
 				-- { detik, sudut (0 = depan muka), jarak, tinggi, titik yang dilihat, zoom }
-				-- baris terakhir = baris pertama (sudutnya +360) biar loop-nya mulus
+				-- yang tampil cuma dari drop sampai balik; baris lainnya cuma ngebentuk lengkungnya
 				jalur = {
-					{ 0.0, -180, 24.0, 17.0, -0.5, 52 },
-					{ 1.6, -118, 22.6, 16.0, -0.5, 51 },
-					{ 3.0, -55, 19.0, 12.0, -0.3, 49 },
-					{ 4.64, 0, 10.6, 1.6, 0.0, 42 },
-					{ 8.0, 16, 9.8, 0.9, 0.1, 41 },
-					{ 11.5, 30, 10.2, -0.6, 0.3, 43 },
-					{ 15.0, 0, 8.8, 0.7, 0.5, 40 },
-					{ 17.8, -30, 10.0, 2.2, 0.2, 43 },
-					{ 20.4, -8, 10.8, 2.2, 0.0, 43 },
-					{ 24.3, 180, 24.0, 17.0, -0.5, 52 },
+					{ 0.00, -180, 30.0, 20.0, -0.3, 52 },
+					{ 2.30, -95, 24.0, 12.0, 0.0, 54 },
+					{ 4.64, 0, 14.5, 1.6, 0.4, 53 }, -- reff
+					{ 7.20, 30, 13.2, 0.2, 0.5, 52 },
+					{ 9.80, 6, 14.5, 4.8, 0.3, 55 }, -- naik, pemandangan kebuka
+					{ 12.40, -34, 13.5, 1.0, 0.5, 53 },
+					{ 15.00, -4, 12.6, -0.6, 0.6, 52 },
+					{ 17.20, 32, 14.0, 2.4, 0.4, 54 },
+					{ 19.00, 14, 15.5, 6.0, 0.2, 55 },
+					{ 21.60, 90, 24.0, 13.0, 0.0, 54 },
+					{ 24.30, 180, 30.0, 20.0, -0.3, 52 },
 				},
 			},
 			{
@@ -13343,13 +13349,15 @@ end
 			local v = {}
 			for k = 2, 6 do
 				local jauh, laju = tr.ujung[k - 1], k == 2 and tr.hanyut or 0
+				local ujungnya, lajuUjung = jauh + (k == 2 and tr.putaran or 0), laju
+				if tr.ujungAkhir and not ulangi then ujungnya, lajuUjung = tr.ujungAkhir[k - 1], 0 end
 				if t < tr.drop then -- pembuka: dari titik jauh turun ke karakter
 					local p, kec, cepat = titikKurva(tr, tr.drop, k)
 					v[k] = sambungHalus(jauh, laju, 0, p, kec, cepat, tr.drop, t / tr.drop)
 				elseif t > tr.balik then -- penutup: menjauh lagi ke titik yang sama
 					local p, kec, cepat = titikKurva(tr, tr.balik, k)
 					local lama = tr.durasi - tr.balik
-					v[k] = sambungHalus(p, kec, cepat, jauh, laju, 0, lama, (t - tr.balik) / lama)
+					v[k] = sambungHalus(p, kec, cepat, ujungnya, lajuUjung, 0, lama, (t - tr.balik) / lama)
 				else
 					v[k] = titikKurva(tr, t, k)
 				end
@@ -14230,7 +14238,8 @@ end
 				kamera.FieldOfView = math.min(math.deg(2 * math.atan(setengah)), 118)
 				local miring = 0
 				if tr.halus and s.mulai then -- miring ngikut belokan, kayak drone FPV (maks 9 derajat)
-					local belok = (halusDi(tr, waktu + 0.2).a - halusDi(tr, waktu - 0.2).a) / 0.4
+					local t0, t1 = math.max(waktu - 0.2, 0), math.min(waktu + 0.2, tr.durasi - 0.001)
+					local belok = (halusDi(tr, t1).a - halusDi(tr, t0).a) / math.max(t1 - t0, 0.01)
 					local tegak = 1 - math.max(s.bobotKepala, s.bobotBody) * ikut
 					miring = math.clamp(belok * 0.13, -9, 9) * tegak
 				end
