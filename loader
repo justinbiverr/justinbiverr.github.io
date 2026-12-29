@@ -13225,9 +13225,9 @@ end
 				mulaiDance = 0,
 				geser = 0, -- koreksi halus: joget di script TELAT dari video = tambah, KECEPETAN = kurangin
 				laju = 1, -- kecepatan joget (1 = normal)
-				-- AKHIR: mulai detik 11.3 gerakannya ngulang yang di detik 5.4 (hadap kanan + tahan), sama kayak video
-				akhir = { mulai = 11.3, dari = 5.4 },
-				akhirKamera = { 0, 14.0, 0.5, 0.5, 54 }, -- penutup: tetap dekat dari depan (kalau gak di-loop)
+				-- AKHIR: mulai detik 11.2 gerakannya ngulang yang di detik 5.3 (hadap kanan + tahan), sama kayak video
+				akhir = { mulai = 11.2, dari = 5.3 },
+				akhirKamera = { 0, 14.0, 0.5, 0.5, 54, dari = 9.64 }, -- penutup: tetap dekat dari depan (kalau gak di-loop)
 				redup = 0.35, -- lama layar meredup di ujung (detik)
 				drop = 4.87, -- detik reff masuk = drone sampai di depan karakter
 				balik = 10.8, -- drone mulai menjauh
@@ -13400,12 +13400,13 @@ end
 				if t < tr.drop then -- pembuka: dari titik jauh turun ke karakter
 					local p, kec, cepat = titikKurva(tr, tr.drop, k)
 					v[k] = sambungHalus(jauh, laju, 0, p, kec, cepat, tr.drop, t / tr.drop)
-				elseif t > tr.balik then -- penutup: menjauh lagi ke titik yang sama
-					local p, kec, cepat = titikKurva(tr, tr.balik, k)
-					local lama = tr.durasi - tr.balik
+				elseif t > ((not ulangi and tr.akhirKamera) and tr.akhirKamera.dari or tr.balik) then -- penutup
+					local balik = (not ulangi and tr.akhirKamera) and tr.akhirKamera.dari or tr.balik
+					local p, kec, cepat = titikKurva(tr, balik, k)
+					local lama = tr.durasi - balik
 					local tujuan, lajuAkhir = ujungnya, lajuUjung
 					if tr.akhirKamera and not ulangi then tujuan, lajuAkhir, cepat = tr.akhirKamera[k - 1], 0, 0 end
-					v[k] = sambungHalus(p, kec, cepat, tujuan, lajuAkhir, 0, lama, (t - tr.balik) / lama)
+					v[k] = sambungHalus(p, kec, cepat, tujuan, lajuAkhir, 0, lama, (t - balik) / lama)
 				else
 					v[k] = titikKurva(tr, t, k)
 				end
@@ -13654,6 +13655,24 @@ end
 			s.pusat = s.pusat + s.geserGrup
 		end
 
+		-- loncat ke posisi joget lain TANPA patah: track kedua memudar masuk, yang lama memudar keluar
+		-- pemilik = tabel yang punya .track (kita atau temen)
+		Teman.HALUS = 0.45 -- lama transisi (detik), gedein = makin lembut
+		function Teman.silang(pemilik, animator, waktu, laju)
+			local lama, baru = pemilik.track, pemilik.cadangan
+			if not baru then
+				local ok, t = pcall(function() return animator:LoadAnimation(lama.Animation) end)
+				if not ok then return lama end
+				t.Priority, t.Looped = lama.Priority, true
+				baru = t
+			end
+			lama:Stop(Teman.HALUS)
+			baru:Play(Teman.HALUS, 1, laju)
+			baru.TimePosition = waktu
+			pemilik.track, pemilik.cadangan = baru, lama
+			return baru
+		end
+
 		-- samakan joget kembaran dengan joget kita
 		function Teman.sinkron(s, track)
 			if not track.IsPlaying then return end
@@ -13661,7 +13680,15 @@ end
 				local t = m.track
 				if t then
 					if not t.IsPlaying then t:Play(0.3) end
-					if math.abs(t.TimePosition - track.TimePosition) > 0.06 then t.TimePosition = track.TimePosition end
+					local panjang = track.Length
+					local beda = track.TimePosition - t.TimePosition
+					if panjang > 0 then beda = (beda + panjang / 2) % panjang - panjang / 2 end
+					if math.abs(beda) > 0.5 then
+						local hum = m.model:FindFirstChildOfClass("Humanoid")
+						t = Teman.silang(m, hum:FindFirstChildOfClass("Animator"), track.TimePosition, track.Speed)
+					elseif math.abs(beda) > 0.06 then
+						t.TimePosition = track.TimePosition
+					end
 					t:AdjustSpeed(track.Speed)
 				end
 			end
@@ -14170,10 +14197,11 @@ end
 						local diAkhir = tr.akhir ~= nil and s.jam >= tr.akhir.mulai
 						local pindah = diAkhir ~= (s.diAkhir == true)
 						s.diAkhir = diAkhir
-						if pindah or math.abs(beda) > 0.5 then
-							track.TimePosition = tuju
-							track:AdjustSpeed(laju)
-						else
+						s.jeda = math.max((s.jeda or 0) - dt, 0) -- biar transisinya kelar dulu
+						if s.jeda <= 0 and (pindah or math.abs(beda) > 0.5) then
+							track = Teman.silang(s, humanoid:FindFirstChildOfClass("Animator"), tuju, laju)
+							s.jeda = Teman.HALUS + 0.1
+						elseif s.jeda <= 0 then
 							track:AdjustSpeed(laju * (1 + math.clamp(beda * 0.5, -0.08, 0.08)))
 						end
 					end
