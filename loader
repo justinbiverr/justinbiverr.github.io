@@ -13221,6 +13221,10 @@ end
 				link = "https://raw.githubusercontent.com/fathirraihan0-debug/biverr-musik/main/BY1_trend_feels.mp3",
 				idSuara = 0, -- isi kalau punya ID audio Roblox (dipakai duluan)
 				durasi = 13.45, -- panjang lagu (detik)
+				-- TIMING JOGET: detik lagu saat gerakan mulai dari awal (0 = bareng sama lagu, kayak video TikTok-nya)
+				mulaiDance = 0,
+				geser = 0, -- koreksi halus: joget di script TELAT dari video = tambah, KECEPETAN = kurangin
+				laju = 1, -- kecepatan joget (1 = normal)
 				drop = 4.87, -- detik reff masuk = drone sampai di depan karakter
 				balik = 10.8, -- drone mulai menjauh
 				halus = true,
@@ -13258,7 +13262,15 @@ end
 		local function catSemua()
 			for _, cat in ipairs(semuaCat) do cat() end
 		end
-		local mulaiDiDrop, geser = true, 0
+		-- "bawaan" = ikut setelan tiap dance, "drop" = joget mulai pas reff, "awal" = mulai bareng lagu
+		local mulaiMode, geser = "bawaan", 0
+
+		-- posisi animasi (detik, belum dilipat per putaran) buat detik lagu ke-jam
+		local function waktuDance(tr, jam)
+			local awal = tr.mulaiDance or tr.drop
+			if mulaiMode == "awal" then awal = 0 elseif mulaiMode == "drop" then awal = tr.drop end
+			return (jam - awal) * (tr.laju or 1) + (tr.geser or 0) + geser
+		end
 
 		local jalan = nil -- sesi yang lagi main
 		local nomor, memuat = 0, false
@@ -14029,6 +14041,13 @@ end
 				TextColor3 = PUTIH, TextSize = 100, Font = Enum.Font.GothamBlack, TextStrokeTransparency = 0.5,
 				ZIndex = 3 }, s.layar)
 
+			local info
+			if not bersih then
+				info = tulisan(s.layar, "", 0, 70, 0, 22, 14, PUTIH, Enum.Font.Code, TENGAH)
+				info.Size = UDim2.new(1, 0, 0, 22)
+				info.TextStrokeTransparency = 0.2
+			end
+
 			-- bar kecil "lagi diputar"
 			local bar = kotak(s.layar, 0, 0, 420, 56, rgb(14, 13, 22), 28, 4)
 			bar.AnchorPoint = Vector2.new(0.5, 1)
@@ -14137,18 +14156,24 @@ end
 					-- samakan dance dengan lagu: selisih kecil dikejar lewat kecepatan (gak patah-patah)
 					local panjang = track.Length
 					if panjang > 0 then
-						local tuju = (s.jam - (mulaiDiDrop and tr.drop or 0) + geser) % panjang
+						local laju = tr.laju or 1
+						local tuju = waktuDance(tr, s.jam) % panjang
 						local beda = (tuju - track.TimePosition + panjang / 2) % panjang - panjang / 2
 						if math.abs(beda) > 0.5 then
 							track.TimePosition = tuju
-							track:AdjustSpeed(1)
+							track:AdjustSpeed(laju)
 						else
-							track:AdjustSpeed(1 + math.clamp(beda * 0.5, -0.08, 0.08))
+							track:AdjustSpeed(laju * (1 + math.clamp(beda * 0.5, -0.08, 0.08)))
 						end
 					end
 				end
 
 				Teman.sinkron(s, track)
+
+				if info then -- penunjuk timing, cuma muncul kalau "Layar bersih" dimatiin
+					info.Text = string.format("lagu %.2f  |  dance %.2f / %.2f  |  geser %+.1f",
+						s.jam, track.TimePosition, track.Length, geser)
+				end
 
 				local langkah = math.min(dt, 0.1)
 				local function redam(laju) return 1 - math.exp(-langkah * laju) end
@@ -14518,19 +14543,24 @@ end
 		saklarKecil(328, 119, 96, function() return ulangi end, function() return "Ulang terus" end,
 			function() ulangi = not ulangi end)
 
-		saklarKecil(124, 171, 110, function() return false end,
-			function() return mulaiDiDrop and "Pas drop" or "Awal lagu" end,
-			function() mulaiDiDrop = not mulaiDiDrop end)
-		local kurang = tombol(atur, 250, 171, 46, 28, "−0.1", MATI, 9)
-		local nilai = tulisan(atur, "+0.0 dtk", 298, 171, 78, 28, 11, TEKS, Enum.Font.GothamBlack, TENGAH)
-		local tambah = tombol(atur, 378, 171, 46, 28, "+0.1", MATI, 9)
-		kurang.TextSize, tambah.TextSize = 11, 11
+		saklarKecil(124, 171, 80, function() return false end,
+			function()
+				return mulaiMode == "drop" and "Pas drop" or mulaiMode == "awal" and "Awal lagu" or "Bawaan"
+			end,
+			function()
+				mulaiMode = mulaiMode == "bawaan" and "drop" or mulaiMode == "drop" and "awal" or "bawaan"
+			end)
+		local nilai = tulisan(atur, "+0.0 dtk", 284, 171, 62, 28, 11, TEKS, Enum.Font.GothamBlack, TENGAH)
 		local function ubahGeser(d)
 			geser = math.floor((geser + d) * 10 + 0.5) / 10
 			nilai.Text = string.format("%+.1f dtk", geser)
 		end
-		kurang.Activated:Connect(function() ubahGeser(-0.1) end)
-		tambah.Activated:Connect(function() ubahGeser(0.1) end)
+		for _, t in ipairs({ { 208, 34, "−1", -1 }, { 244, 38, "−0.1", -0.1 },
+			{ 348, 38, "+0.1", 0.1 }, { 388, 36, "+1", 1 } }) do
+			local b = tombol(atur, t[1], 171, t[2], 28, t[3], MATI, 9)
+			b.TextSize = 11
+			b.Activated:Connect(function() ubahGeser(t[4]) end)
+		end
 
 		Teman.pasangUI(hal2, 256)
 
