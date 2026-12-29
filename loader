@@ -13149,6 +13149,76 @@ end
 		-- TAMBAH TREND BARU: salin satu blok { ... } di bawah, ganti isinya
 		local DAFTAR_TREND = {
 			{
+				judul = "PEEP - THE REVERSE",
+				artis = "TikTok trend  •  Dolly Zoom Flow",
+				emote = 134420814934927, -- ID emote di katalog
+				file = "BY1_trend_peep.mp3", -- nama file di folder workspace executor
+				link = "https://raw.githubusercontent.com/fathirraihan0-debug/biverr-musik/main/BY1_trend_peep.mp3",
+				idSuara = 0, -- isi kalau punya ID audio Roblox (dipakai duluan)
+				durasi = 14.8, -- panjang lagu (detik)
+				mulaiDance = 0, -- joget bareng sama lagu (kayak video)
+				geser = 0, -- joget TELAT dari video = tambah, KECEPETAN = kurangin
+				laju = 1,
+				drop = 5.22, -- reff: dolly zoom selesai, kamera pas di depan
+				balik = 12.14, -- mulai muter keluar
+				redup = 0.45,
+				halus = true,
+				penuh = true, -- kamera Sinematik pakai SEMUA titik jalur dari detik 0 (tanpa titik "ujung")
+				-- hentakan zoom halus di tiap beat: kekuatan per mode (0 = mati)
+				denyut = { awal = 0.16, selang = 0.4625, sinematik = 0.8, kepala = 0.6, body = 1.3 },
+				status = "Skim lantai → dolly zoom → whip",
+				fase = { "Nyusur lantai...", "Dolly zoom..." },
+				-- { detik, sudut (0 = depan muka), jarak, tinggi, titik yang dilihat, zoom, miring }
+				-- baris terakhir = baris pertama (sudut -360) biar "Ulang terus" nyambung mulus
+				jalur = {
+					{ 0.00, 150, 9.5, -1.9, -1.5, 66, -8 }, -- belakang, nyaris di aspal, liat kaki
+					{ 1.15, 105, 9.0, -2.0, -1.0, 63, -3 }, -- nyerempet samping kaki
+					{ 2.30, 62, 14.0, -0.9, -0.1, 50, 5 },
+					{ 3.45, 28, 23.5, 1.0, 0.3, 33, 3 }, -- mundur + lensa panjang
+					{ 5.22, 0, 13.5, -0.6, 0.4, 54, 0 }, -- reff: dolly zoom "nendang" ke depan
+					{ 6.75, -22, 12.6, -1.2, 0.5, 53, -3 },
+					{ 8.45, 4, 15.5, 1.8, 0.4, 52, 2 },
+					{ 10.30, 28, 13.2, -0.9, 0.5, 54, 4 },
+					{ 12.14, -8, 15.0, 3.0, 0.3, 54, -2 },
+					{ 13.45, -92, 17.0, 3.6, -0.2, 58, -7 }, -- whip keluar
+					{ 14.80, -210, 9.5, -1.9, -1.5, 66, -8 },
+				},
+				-- KHUSUS "Ikut Kepala" / "Ikut Body": masing-masing punya gerakan sendiri
+				modeDekat = {
+					kepala = {
+						jarak = 8.5, lihat = -0.7, naik = -0.8, nempel = 3.5,
+						-- { detik, sudut, jarak, naik, lihat, zoom, miring }  = portrait, ayun pelan kiri-kanan
+						gerak = { jalur = {
+							{ 0.00, -26, 8.6, -0.5, -0.7, 48, -6 },
+							{ 1.85, -5, 9.4, -1.0, -0.8, 50, 0 },
+							{ 3.70, 22, 8.8, -0.6, -0.7, 48, 5 },
+							{ 5.22, 5, 7.6, -1.2, -0.6, 52, 0 }, -- reff: nyodok masuk
+							{ 7.10, -20, 9.4, 0.5, -0.8, 48, -4 },
+							{ 8.95, -2, 10.2, -1.3, -0.9, 50, 2 },
+							{ 10.80, 24, 8.4, -0.2, -0.6, 47, 5 },
+							{ 12.65, 4, 9.6, 0.9, -0.8, 50, -1 },
+							{ 14.80, -26, 8.6, -0.5, -0.7, 48, -6 },
+						} },
+					},
+					body = {
+						jarak = 12.5, lihat = 0.3, naik = -1.6, nempel = 9,
+						-- low angle: nyapu rendah, naik turun kayak crane
+						gerak = { jalur = {
+							{ 0.00, 34, 14.5, -2.2, 0.2, 46, 4 },
+							{ 2.95, 4, 12.0, -1.6, 0.4, 52, 0 },
+							{ 5.22, -30, 11.2, -2.1, 0.6, 58, -5 }, -- reff: rendah & lebar
+							{ 7.10, -12, 13.5, 0.2, 0.2, 50, -1 },
+							{ 8.45, 18, 12.2, -2.2, 0.5, 56, 5 },
+							{ 10.80, 34, 15.0, 1.6, 0.0, 48, 2 },
+							{ 12.65, 8, 11.4, -1.8, 0.6, 56, -3 },
+							{ 14.80, 34, 14.5, -2.2, 0.2, 46, 4 },
+						} },
+					},
+					zoom = 50,
+					kilat = {},
+				},
+			},
+			{
 				judul = "NON MI INNAMORERÒ",
 				artis = "Pucho  •  dance by Ody",
 				emote = 112262217276868, -- ID emote di katalog
@@ -13343,7 +13413,7 @@ end
 			local j = tr.jalur
 			local n = #j - 1
 			local koef = {}
-			for k = 2, 6 do
+			for k = 2, #j[1] do
 				local m = {}
 				for i = 1, n do
 					m[i] = {}
@@ -13403,6 +13473,10 @@ end
 		local function halusDi(tr, t)
 			t = t % tr.durasi
 			local v = {}
+			if tr.penuh then -- jalur dipakai utuh dari detik 0 sampai habis
+				for k = 2, 7 do v[k] = titikKurva(tr, t, k) end
+				return { a = v[2], r = v[3], h = v[4], l = v[5], f = v[6], m = v[7] }
+			end
 			for k = 2, 6 do
 				local jauh, laju = tr.ujung[k - 1], k == 2 and tr.hanyut or 0
 				local ujungnya, lajuUjung = jauh + (k == 2 and tr.putaran or 0), laju
@@ -14304,11 +14378,20 @@ end
 					ikut = lerp(ikut, 1, bobotDekat)
 					goyang = 0
 				end
-				local function campur(bobot, titik, turun, jauh, naik, zoomnya)
+				local miringDekat = 0
+				local function campur(bobot, titik, turun, jauh, naik, zoomnya, gerak)
 					local w = bobot * ikut
 					if w <= 0.001 then return end
+					local sudutnya = goyang * 7
+					if gerak then -- dance punya gerakan sendiri buat mode ini
+						local jam = s.mulai and s.jam % tr.durasi or 0
+						local g = {}
+						for n = 2, 7 do g[n] = titikKurva(gerak, jam, n) end
+						sudutnya, jauh, naik, turun, zoomnya = g[2], g[3], g[4], g[5], g[6]
+						miringDekat = miringDekat + g[7] * w
+					end
 					local lihat = titik + Vector3.new(0, turun * skalaBadan, 0)
-					local putarnya = math.rad(goyang * 7)
+					local putarnya = math.rad(sudutnya)
 					local ke = s.depan * math.cos(putarnya) + s.kanan * math.sin(putarnya)
 					local dari = lihat + ke * math.max(jauh * mundurin * skalaBadan, jarakMuat(zoomnya, dekat and 3 * skalaBadan))
 						+ Vector3.new(0, naik * skalaBadan, 0)
@@ -14320,8 +14403,8 @@ end
 				local solo = #s.teman == 0 -- sendirian: mundur & lebarin biar pemandangan belakang keliatan
 				if dekat then
 					local K, B = dekat.kepala, dekat.body
-					campur(s.bobotKepala, kepala, K.lihat, K.jarak, K.naik, dekat.zoom)
-					campur(s.bobotBody, badanAtas, B.lihat, B.jarak, B.naik, dekat.zoom)
+					campur(s.bobotKepala, kepala, K.lihat, K.jarak, K.naik, dekat.zoom, K.gerak)
+					campur(s.bobotBody, badanAtas, B.lihat, B.jarak, B.naik, dekat.zoom, B.gerak)
 
 					local terang = 0
 					if s.mulai and not s.sudahUlang then
@@ -14399,17 +14482,28 @@ end
 				end
 
 				kamera.CameraType = Enum.CameraType.Scriptable
+				local D = tr.denyut -- hentakan beat: naik cepat tapi lembut, turun pelan
+				if D and s.mulai and s.jam >= D.awal then
+					local x = ((s.jam - D.awal) % D.selang) / 0.07
+					local kuat = D[modeKamera]
+					if modeKamera == "sinematik" then -- baru kerasa setelah reff
+						kuat = kuat * mulus((s.jam - tr.drop + 0.3) / 0.3) * (1 - mulus(s.jam - tr.balik))
+					end
+					zoom = zoom - kuat * x * math.exp(1 - x)
+				end
 				-- zoom dihitung terhadap tinggi bingkai, jadi komposisinya sama di HP tegak / miring
 				local setengah = math.tan(math.rad(zoom) / 2) * layarY / math.max(tinggi, 1)
 				kamera.FieldOfView = math.min(math.deg(2 * math.atan(setengah)), 118)
 				local miring = 0
-				if tr.halus and s.mulai then -- miring ngikut belokan, kayak drone FPV (maks 9 derajat)
+				if tr.penuh then -- miring diatur dari kolom ke-7 jalur
+					miring = k.m * (1 - math.max(s.bobotKepala, s.bobotBody) * ikut)
+				elseif tr.halus and s.mulai then -- miring ngikut belokan, kayak drone FPV (maks 9 derajat)
 					local t0, t1 = math.max(waktu - 0.2, 0), math.min(waktu + 0.2, tr.durasi - 0.001)
 					local belok = (halusDi(tr, t1).a - halusDi(tr, t0).a) / math.max(t1 - t0, 0.01)
 					local tegak = 1 - math.max(s.bobotKepala, s.bobotBody) * ikut
 					miring = math.clamp(belok * 0.13, -9, 9) * tegak
 				end
-				kamera.CFrame = CFrame.lookAt(posisi, sasaran) * CFrame.Angles(0, 0, math.rad(miring))
+				kamera.CFrame = CFrame.lookAt(posisi, sasaran) * CFrame.Angles(0, 0, math.rad(miring + miringDekat))
 
 				-- akhir lagu (tanpa loop): layar meredup halus
 				local redup = tr.redup or 0.7
