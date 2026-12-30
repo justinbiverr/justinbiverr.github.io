@@ -9327,14 +9327,18 @@ do
 	local ID_GAME_EVADE = 3647333358 -- GameId, sama untuk semua place/server di dalam Evade
 
 	if game.GameId ~= ID_GAME_EVADE and game.PlaceId ~= ID_EVADE then
-		-- bukan di Evade: sembunyikan tabnya, Creator geser ngisi tempatnya
+		-- bukan di Evade: sembunyikan tabnya, 3 tab sisanya sama lebar dan pas di tengah panel
 		tabList[3].Visible = false
-		local geser = TAB[4][2] - TAB[3][2]
-		TAB[4][2] = TAB[3][2]
-		tabList[4].Position = UDim2.fromOffset(TAB[4][2] + TAB[4][3] / 2, 26)
-		-- kotak tab diciutin, sisi kanannya tetap nempel ke tombol gear
-		barTab.Size = UDim2.fromOffset(barTab.Size.X.Offset - geser, 52)
-		barTab.Position = UDim2.fromOffset(barTab.Position.X.Offset + geser, 6)
+		local LEBAR_TAB = 100
+		for urut, i in ipairs({ 1, 2, 4 }) do
+			local x = 4 + (urut - 1) * (LEBAR_TAB + 4)
+			TAB[i][2], TAB[i][3] = x, LEBAR_TAB -- kotak sorot ikut ukuran ini
+			tabList[i].Size = UDim2.fromOffset(LEBAR_TAB, 44)
+			tabList[i].Position = UDim2.fromOffset(x + LEBAR_TAB / 2, 26)
+		end
+		local lebarBar = 4 + 3 * (LEBAR_TAB + 4)
+		barTab.Size = UDim2.fromOffset(lebarBar, 52)
+		barTab.Position = UDim2.fromOffset((LEBAR - lebarBar) / 2, 6)
 	else
 		local kotakEvade = kotak(halaman[3], 16, 0, 708, 356, DALAM, 18)
 		tepi(kotakEvade, TEPI, 2)
