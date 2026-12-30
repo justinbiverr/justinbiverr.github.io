@@ -16506,39 +16506,75 @@ end
 		end
 
 		------------------------------------------------ TOOLS: GARUK & SUJUD (emote, kelihatan semua pemain)
-		local EMOTE_TOOL = { Garuk = 121550235574040, Sujud = 132274872521428 }
+		local EMOTE_TOOL = { Garuk = 121550235574040, Sujud = 132274872521428 } -- ID emote KATALOG
+		local KATA_TOOL = { -- kata pencarian kalau ID di atas gagal
+			Garuk = { "garuk", "scratch", "itchy" },
+			Sujud = { "sujud", "prostrat", "kowtow", "worship" },
+		}
 		local punya, dipakai, alat, lintasan, nomorTool = {}, {}, {}, {}, {}
 		local lamaSujud
 
-		local function muatEmoteTool(humanoid, id)
+		local function muatEmoteTool(humanoid, nama)
 			local animator = humanoid:FindFirstChildOfClass("Animator")
 			if not animator then return nil end
-			-- cara 1: ID emote katalog
-			local ok, obj = pcall(function() return game:GetObjects(url(id))[1] end)
-			if ok and obj then
-				local anim = obj:IsA("Animation") and obj or obj:FindFirstChildWhichIsA("Animation", true)
-				if anim then
-					local berhasil, t = pcall(function() return animator:LoadAnimation(anim) end)
-					if berhasil then return t end
-				end
-			end
-			-- cara 2: lewat daftar emote
-			local berhasil, main, t = pcall(function()
-				humanoid:FindFirstChildOfClass("HumanoidDescription"):AddEmote("BY1A_" .. id, id)
-				return humanoid:PlayEmoteAndGetAnimTrackById(id)
-			end)
-			if berhasil and main and t then
-				t:Stop(0)
-				return t
-			end
-			-- cara 3: ternyata ID animasi biasa
-			local jadi, t2 = pcall(function()
-				return animator:LoadAnimation(buat("Animation", { AnimationId = "rbxassetid://" .. id }, nil))
-			end)
-			if jadi then
+
+			-- dianggap berhasil cuma kalau animasinya benar-benar termuat (Length > 0)
+			local function termuat(t)
+				if not t then return nil end
 				local batas = os.clock() + 3
-				while t2.Length == 0 and os.clock() < batas do task.wait(0.1) end
-				if t2.Length > 0 then return t2 end
+				while t.Length == 0 and os.clock() < batas do task.wait(0.1) end
+				t:Stop(0)
+				if t.Length > 0 then return t end
+			end
+
+			local function coba(id)
+				-- cara 1: ambil Animation dari emote katalog
+				local ok, t = pcall(function()
+					local obj = game:GetObjects(url(id))[1]
+					local anim = obj:IsA("Animation") and obj or obj:FindFirstChildWhichIsA("Animation", true)
+					return animator:LoadAnimation(anim)
+				end)
+				local jadi = ok and termuat(t)
+				if jadi then return jadi end
+				-- cara 2: lewat daftar emote
+				local berhasil, main, t2 = pcall(function()
+					humanoid:FindFirstChildOfClass("HumanoidDescription"):AddEmote("BY1A_" .. id, id)
+					return humanoid:PlayEmoteAndGetAnimTrackById(id)
+				end)
+				return berhasil and main and termuat(t2) or nil
+			end
+
+			local t = EMOTE_TOOL[nama] and coba(EMOTE_TOOL[nama])
+			if t then return t end
+			EMOTE_TOOL[nama] = false -- ID ini gagal, jangan dicoba terus
+
+			-- cadangan: cari emote di katalog yang namanya cocok
+			for _, kata in ipairs(KATA_TOOL[nama]) do
+				local ok, hasil = pcall(function()
+					local q = CatalogSearchParams.new()
+					q.AssetTypes = { Enum.AvatarAssetType.EmoteAnimation }
+					q.SearchKeyword = kata
+					local toko, halaman = game:GetService("AvatarEditorService"), nil
+					if not pcall(function() halaman = toko:SearchCatalogAsync(q) end) then
+						halaman = toko:SearchCatalog(q)
+					end
+					return halaman:GetCurrentPage()
+				end)
+				if not ok then warn("[Panel by #1] katalog:", hasil) end
+				local dicoba = 0
+				for _, item in ipairs(ok and hasil or {}) do
+					if string.find(string.lower(item.Name), kata, 1, true) then
+						dicoba = dicoba + 1
+						local t2 = coba(item.Id)
+						if t2 then
+							EMOTE_TOOL[nama] = item.Id -- diingat buat pemakaian berikutnya
+							notif(nama .. " pakai emote: " .. item.Name)
+							print("[Panel by #1] " .. nama .. " = " .. item.Id .. " (" .. item.Name .. ")")
+							return t2
+						end
+						if dicoba >= 3 then break end
+					end
+				end
 			end
 		end
 
@@ -16564,9 +16600,9 @@ end
 			dipakai[nama] = true
 			local giliran = nomorTool[nama]
 			task.spawn(function()
-				local t = muatEmoteTool(hum, EMOTE_TOOL[nama])
+				local t = muatEmoteTool(hum, nama)
 				if giliran ~= nomorTool[nama] then return end -- keburu dilepas
-				if not t then notif("Emote " .. nama .. " gagal: cek ID emote katalog") return end
+				if not t then notif("Emote " .. nama .. " belum ketemu: isi ID emote katalog di EMOTE_TOOL") return end
 				t.Priority, t.Looped = Enum.AnimationPriority.Action4, true
 				t:Play(0.25)
 				lintasan[nama] = t
