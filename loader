@@ -16505,19 +16505,16 @@ end
 			end)
 		end
 
-		------------------------------------------------ TOOLS: GARUK & SUJUD (emote Marketplace, orang lain bisa liat)
-		local EMOTE_TOOL = { Garuk = true, Sujud = true }
+		------------------------------------------------ TOOLS: LAMBAI & SUJUD (orang lain bisa liat)
+		local EMOTE_TOOL = { Lambai = true, Sujud = true }
 		-- satu tool satu emote. Ganti di sini (ID dari link roblox.com/catalog/ID/...)
 		local EMOTE_ID = {
-			Garuk = 133755316797250, -- Head Scratch
 			Sujud = 140047944678027, -- Dogeza
 		}
 		local punya, dipakai, alat = {}, {}, {}
 		local jalan = {} -- [nama] = { char, humanoid, track }
-		-- R6 tidak punya emote Marketplace: pakai animasi lengan bawaan Roblox yang dinyalakan-matikan cepat
-		local ANIM_GARUK_R6 = 182393478 -- animasi pegang tool R6
-		local KOCOK_R6 = 0.11   -- detik tiap naik / turun (kecil = makin cepat)
-		local ANGKAT_R6 = 0.5   -- seberapa tinggi lengan diangkat (0 - 1)
+		-- Lambai pakai animasi "wave" bawaan Roblox (R6 & R15)
+		local ANIM_LAMBAI = { R6 = 128777973, R15 = 507770239 }
 		local lamaSujud
 
 		local function muatEmote(humanoid, id, masih)
@@ -16569,7 +16566,7 @@ end
 			local char, hum = karakterSiap()
 			if not hum then return end
 			local r6 = hum.RigType ~= Enum.HumanoidRigType.R15
-			if r6 and nama ~= "Garuk" then notif(nama .. " cuma bisa di R15") return end
+			if r6 and nama ~= "Lambai" then notif(nama .. " cuma bisa di R15") return end
 			lepasTool(nama)
 			local x = { char = char, humanoid = hum }
 			jalan[nama] = x
@@ -16579,15 +16576,17 @@ end
 				hum.WalkSpeed, hum.JumpPower, hum.JumpHeight = 0, 0, 0 -- diam di tempat selagi sujud
 			end
 
-			if r6 then
-				local t = muatAnim(hum, ANIM_GARUK_R6, Enum.AnimationPriority.Action4)
+			if nama == "Lambai" then
+				local t = muatAnim(hum, r6 and ANIM_LAMBAI.R6 or ANIM_LAMBAI.R15, Enum.AnimationPriority.Action4)
 				if not t then
-					notif("Animasi Garuk gagal dimuat")
+					notif("Animasi Lambai gagal dimuat")
 					lepasTool(nama)
+					catTroll()
 					return
 				end
 				t.Looped = true
-				x.track, x.r6, x.mulai, x.ganti = t, true, os.clock(), 0
+				t:Play(0.25)
+				x.track = t
 				return
 			end
 
@@ -16613,17 +16612,6 @@ end
 				if not x.char.Parent or x.humanoid.Health <= 0 then
 					lepasTool(nama)
 					catTroll()
-				elseif x.r6 then
-					-- ritme: garuk, jeda sebentar, garuk lagi (cuma lengan, jadi tetap bisa sambil jalan)
-					local kini = os.clock()
-					if kini >= x.ganti then
-						x.ganti = kini + KOCOK_R6
-						if x.track.IsPlaying or (kini - x.mulai) % 1.75 > 1.4 then
-							x.track:Stop(KOCOK_R6)
-						else
-							x.track:Play(KOCOK_R6, ANGKAT_R6)
-						end
-					end
 				elseif x.track then
 					-- jalan / terbang = emote dijeda biar kaki tidak meluncur
 					local diam = x.humanoid.MoveDirection.Magnitude < 0.1 and not aktif.fly
@@ -16644,6 +16632,17 @@ end
 				pakaiTool(nama)
 				catTroll()
 			end)
+			if nama == "Lambai" then
+				t.Activated:Connect(function() -- klik = lambaian diulang dari awal
+					local x = jalan[nama]
+					if x and x.track then
+						x.track.TimePosition = 0
+					elseif not x then
+						pakaiTool(nama)
+						catTroll()
+					end
+				end)
+			end
 			t.Unequipped:Connect(function()
 				lepasTool(nama)
 				catTroll()
@@ -16743,7 +16742,7 @@ end
 			{ "Freeze", "VISUAL", "Es & salju cuma di layar kamu." },
 			{ "Giant", "VISUAL", "Ukuran cuma berubah di layar kamu." },
 			{ "Bonk", "VISUAL", "Pukulan baseball & bintang pusing." },
-			{ "Garuk", "SERVER", "Tool garuk R6 & R15. Orang lain bisa liat." },
+			{ "Lambai", "SERVER", "Tool lambai R6 & R15. Orang lain bisa liat." },
 			{ "Sujud", "SERVER", "Tool sujud R15. Orang lain bisa liat." },
 		}
 		local sub, subTombol, subAktif = {}, {}, 1
@@ -16882,7 +16881,7 @@ end
 		local pukul = tombol(sub[5], 14, 164, 298, 40, "PUKUL!", BLURPLE, 12)
 		pukul.Activated:Connect(bonk)
 
-		for i, nama in ipairs({ "Garuk", "Sujud" }) do
+		for i, nama in ipairs({ "Lambai", "Sujud" }) do
 			local induk = sub[5 + i]
 			status(induk, function() return dipakai[nama] end, nama .. " lagi dipakai",
 				"Ambil tool-nya, lalu pegang dari tas")
