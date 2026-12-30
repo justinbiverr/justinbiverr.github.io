@@ -16566,7 +16566,7 @@ end
 			task.spawn(function()
 				local t = muatEmoteTool(hum, EMOTE_TOOL[nama])
 				if giliran ~= nomorTool[nama] then return end -- keburu dilepas
-				if not t then notif("Emote " .. nama .. " gagal dimuat") return end
+				if not t then notif("Emote " .. nama .. " gagal: cek ID emote katalog") return end
 				t.Priority, t.Looped = Enum.AnimationPriority.Action4, true
 				t:Play(0.25)
 				lintasan[nama] = t
@@ -16606,6 +16606,9 @@ end
 			local t = hum and buatTool(nama)
 			if not t then notif("Karakter belum siap") return end
 			punya[nama] = true
+			pcall(function() -- sebagian map nyembunyiin tas
+				game:GetService("StarterGui"):SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, true)
+			end)
 			hum:EquipTool(t)
 		end
 
