@@ -9321,57 +9321,53 @@ end)
 susunDaftar()
 
 ---------------------------------------------------------------- TAB 3: EVADE
-local kotakEvade = kotak(halaman[3], 16, 0, 708, 356, DALAM, 18)
-tepi(kotakEvade, TEPI, 2)
+-- tab Evade cuma ada kalau lagi main di Evade, di map lain hilang
 do
-	local ID_EVADE = 9872472334
+	local ID_EVADE = 9872472334      -- PlaceId Evade
+	local ID_GAME_EVADE = 3647333358 -- GameId, sama untuk semua place/server di dalam Evade
 
-	-- foto latar: thumbnail resmi game Evade, bawahnya digelapin biar tulisan kebaca
-	local foto = buat("ImageLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 0,
-		Image = "rbxthumb://type=GameThumbnail&id=" .. ID_EVADE .. "&w=768&h=432",
-		ScaleType = Enum.ScaleType.Crop }, kotakEvade)
-	bulat(foto, 18)
-	local gelap = kotak(kotakEvade, 0, 0, 708, 356, HITAM, 18, 1)
-	gelap:SetAttribute("Tetap", true)
-	buat("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.75), NumberSequenceKeypoint.new(0.45, 0.6),
-		NumberSequenceKeypoint.new(1, 0.08) }) }, gelap)
+	if game.GameId ~= ID_GAME_EVADE and game.PlaceId ~= ID_EVADE then
+		-- bukan di Evade: sembunyikan tabnya, Creator geser ngisi tempatnya
+		tabList[3].Visible = false
+		local geser = TAB[4][2] - TAB[3][2]
+		TAB[4][2] = TAB[3][2]
+		tabList[4].Position = UDim2.fromOffset(TAB[4][2] + TAB[4][3] / 2, 26)
+		-- kotak tab diciutin, sisi kanannya tetap nempel ke tombol gear
+		barTab.Size = UDim2.fromOffset(barTab.Size.X.Offset - geser, 52)
+		barTab.Position = UDim2.fromOffset(barTab.Position.X.Offset + geser, 6)
+	else
+		local kotakEvade = kotak(halaman[3], 16, 0, 708, 356, DALAM, 18)
+		tepi(kotakEvade, TEPI, 2)
 
-	local judul = tulisan(kotakEvade, "EVADE", 0, 168, 708, 34, 28, PUTIH, Enum.Font.Michroma, TENGAH)
-	local ket = tulisan(kotakEvade, "", 20, 208, 668, 34, 13, PUTIH, Enum.Font.GothamBold, TENGAH)
-	ket.TextWrapped = true
-	judul.TextStrokeTransparency, ket.TextStrokeTransparency = 0.6, 0.6
+		-- foto latar: thumbnail resmi game Evade, bawahnya digelapin biar tulisan kebaca
+		local foto = buat("ImageLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 0,
+			Image = "rbxthumb://type=GameThumbnail&id=" .. ID_EVADE .. "&w=768&h=432",
+			ScaleType = Enum.ScaleType.Crop }, kotakEvade)
+		bulat(foto, 18)
+		local gelap = kotak(kotakEvade, 0, 0, 708, 356, HITAM, 18, 1)
+		gelap:SetAttribute("Tetap", true)
+		buat("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.75), NumberSequenceKeypoint.new(0.45, 0.6),
+			NumberSequenceKeypoint.new(1, 0.08) }) }, gelap)
 
-	-- petunjuk masuk Evade (teleport dari script sering ditolak Roblox, error 773)
-	local petunjuk = kotak(kotakEvade, 134, 248, 440, 92, HITAM, 14, 2)
-	petunjuk.BackgroundTransparency = 0.35
-	petunjuk:SetAttribute("Tetap", true)
-	tulisan(petunjuk, "CARA MAIN EVADE", 0, 8, 440, 18, 11, PUTIH, Enum.Font.GothamBlack, TENGAH)
-	for i, langkah in ipairs({
-		"1. Keluar dari game ini",
-		"2. Cari Evade (Hexagon Development Community), pencet Play",
-		"3. Sudah masuk? Execute script-nya lagi",
-	}) do
-		tulisan(petunjuk, langkah, 20, 12 + i * 18, 408, 16, 12, PUTIH)
-	end
+		local judul = tulisan(kotakEvade, "EVADE", 0, 168, 708, 34, 28, PUTIH, Enum.Font.Michroma, TENGAH)
+		local ket = tulisan(kotakEvade, "", 20, 208, 668, 34, 13, PUTIH, Enum.Font.GothamBold, TENGAH)
+		ket.TextWrapped = true
+		judul.TextStrokeTransparency, ket.TextStrokeTransparency = 0.6, 0.6
 
-	local function segarkan()
-		local diEvade = game.PlaceId == ID_EVADE or folderEvade() ~= nil
-		petunjuk.Visible = not diEvade -- sudah di Evade, petunjuknya gak perlu
-		if not diEvade then
-			ket.Text = "Kamu bukan di map evade, semua jalan seperti biasa ketika kamu teleport"
-			return
+		-- FITUR EVADE nanti taruh di sini, induknya kotakEvade (ukuran 708 x 356)
+
+		local function segarkan()
+			local rig, humanoid = karakterUntuk(player)
+			ket.Text = rig and ("Mode Evade aktif, " .. #semuaRig(player) .. " badan kebaca " .. humanoid.RigType.Name)
+				or "Mode Evade aktif, tapi karakter belum kebaca."
 		end
-		local rig, humanoid = karakterUntuk(player)
-		ket.Text = rig and ("Mode Evade aktif, " .. #semuaRig(player) .. " badan kebaca " .. humanoid.RigType.Name)
-			or "Mode Evade aktif, tapi karakter belum kebaca."
+		sambung(RunService.Heartbeat, function()
+			if panel.Visible and tabAktif == 3 then segarkan() end
+		end)
+		segarkan()
 	end
-	sambung(RunService.Heartbeat, function()
-		if panel.Visible and tabAktif == 3 then segarkan() end
-	end)
-	segarkan()
 end
-
 ---------------------------------------------------------------- TAB UNIVERSAL
 -- VISUAL = cuma di layar lu. SERVER = gerakannya kelihatan pemain lain.
 -- Dibungkus function: script utama sudah mentok batas 200 local milik Luau
@@ -13174,22 +13170,22 @@ end
 				ketat = true, -- joget dikunci ke lagu dari detik 0 (gak dikejar pelan-pelan)
 				lamaLoop = 9.17, -- 1 putaran joget di video (detik); kecepatan disesuaikan otomatis. hapus = pakai laju
 				drop = 5.2, -- kamera udah sampai di depan
-				balik = 11.6, -- mulai balik pelan ke belakang bahu
+				balik = 11.6, -- mulai melebar pelan balik ke titik awal
 				redup = 0.6,
 				halus = true,
 				penuh = true, -- kamera Sinematik pakai SEMUA titik jalur dari detik 0 (tanpa titik "ujung")
-				status = "Dari balik bahu → muter halus ke depan",
-				fase = { "Dari balik bahu...", "Muter ke depan..." },
+				status = "Dari depan rendah → meluncur halus mendekat",
+				fase = { "Meluncur dari depan...", "Mendekat..." },
 				-- { detik, sudut (0 = depan muka), jarak, tinggi, titik yang dilihat, zoom, miring }
 				-- gerakannya sengaja kalem, gak ngikutin beat. baris terakhir = baris pertama
 				jalur = {
-					{ 0.00, 152, 11.0, 2.8, 1.3, 55, 0 }, -- belakang bahu, liat pemandangan
-					{ 2.60, 92, 13.5, 2.2, 0.8, 54, 0 }, -- geser ke samping
-					{ 5.20, 18, 14.5, 1.3, 0.5, 53, 0 }, -- sampai di depan
-					{ 7.80, -20, 14.0, 0.9, 0.5, 53, 0 }, -- ayun pelan ke sisi lain
-					{ 10.20, 0, 15.5, 1.9, 0.4, 54, 0 }, -- mundur dikit, tengah
-					{ 12.40, 52, 14.5, 2.6, 0.7, 54, 0 },
-					{ 14.80, 152, 11.0, 2.8, 1.3, 55, 0 },
+					{ 0.00, -34, 17.0, 0.1, 0.7, 52, -3 }, -- depan agak samping, rendah
+					{ 2.60, -18, 15.2, 0.4, 0.6, 52, -1.6 }, -- meluncur mendekat
+					{ 5.20, 4, 13.8, 1.0, 0.5, 53, 0 }, -- sampai pas di depan
+					{ 7.80, 18, 14.2, 1.6, 0.5, 53, 1.4 }, -- ayun pelan ke sisi lain
+					{ 10.20, 6, 14.8, 2.0, 0.4, 54, 0.6 }, -- naik dikit, balik ke tengah
+					{ 12.40, -17, 16.0, 1.2, 0.5, 53, -1.4 }, -- melebar sambil turun
+					{ 14.80, -34, 17.0, 0.1, 0.7, 52, -3 },
 				},
 				-- KHUSUS "Ikut Kepala" / "Ikut Body": patokan jarak sama kayak FEELS
 				-- nempel = seberapa ngikutin gerakan (gedein = makin nempel, kecilin = makin kalem)
@@ -13309,7 +13305,7 @@ end
 					body = { jarak = 11.5, lihat = 0.9, naik = -1.1, nempel = 8 },
 					zoom = 50,
 					-- kilat putih di awal aja: { detik puncak, lama naik, lama pudar }
-					kilat = { { 1.85, 0.42, 1.5 }, { 3.95, 0.42, 1.1 } },
+					kilat = {},
 				},
 				drop = 4.87, -- detik reff masuk = drone sampai di depan karakter
 				balik = 10.8, -- drone mulai menjauh
@@ -13334,7 +13330,7 @@ end
 			},
 			{
 				judul = "ITALIANA",
-				artis = "TikTok trend  •  FPV Corkscrew Dive",
+				artis = "TikTok trend  •  Smooth FPV Glide",
 				emote = 84647845694364, -- ID emote di katalog
 				file = "BY1_trend_italiana.mp3", -- nama file di folder workspace executor
 				link = "https://raw.githubusercontent.com/fathirraihan0-debug/biverr-musik/main/BY1_trend_italiana.mp3",
@@ -13343,39 +13339,312 @@ end
 				mulaiDance = 0, -- joget bareng sama lagu
 				geser = 0, -- joget TELAT dari video = tambah, KECEPETAN = kurangin
 				laju = 1,
-				kalibrasi = true, -- tombol pasin manual muncul; ganti false kalau timing udah pas
+				kalibrasi = false, -- tombol pasin manual muncul; ganti false kalau timing udah pas
+				-- posisi tangan penari di video contoh: { detik, kiriX, kiriY, kananX, kananY } dari muka
+				pose = {
+					{ 0.2, -1.36, 0.85, 2.09, 1.09 },
+					{ 0.6, -1.76, 1.27, 1.51, 1.00 },
+					{ 1.0, -1.33, 1.64, 1.76, 1.00 },
+					{ 1.4, -1.91, 1.36, 1.18, 1.64 },
+					{ 1.8, -1.22, 1.64, 1.87, 1.18 },
+					{ 2.2, -1.85, 1.62, 1.33, 1.53 },
+					{ 2.6, -1.69, 1.62, 1.40, 1.80 },
+					{ 3.0, false, false, 1.55, 1.49 },
+					{ 3.4, -1.76, 2.42, 1.91, 2.27 },
+					{ 4.2, -1.18, 2.76, 1.82, 0.96 },
+					{ 4.6, -0.58, 2.09, 0.00, 0.82 },
+					{ 5.0, -0.49, 2.35, 0.20, 0.35 },
+					{ 5.4, -0.45, 2.11, 0.45, -0.29 },
+					{ 6.2, -1.00, -1.00, 0.85, -1.00 },
+					{ 6.6, -1.18, -1.00, 1.09, -0.55 },
+					{ 7.0, -1.27, 0.55, 1.27, -0.91 },
+					{ 7.4, -0.36, 0.73, 0.09, 1.18 },
+					{ 7.8, -1.33, 1.25, 1.33, 1.42 },
+					{ 8.2, -0.92, 1.58, 1.08, 1.08 },
+					{ 8.6, -1.62, 1.42, 0.80, 1.25 },
+					{ 9.0, -1.76, 1.18, 2.15, 0.60 },
+					{ 9.4, -1.87, 1.36, 1.22, 1.36 },
+					{ 9.8, -1.18, 1.73, 1.82, 1.13 },
+					{ 10.2, -1.82, 1.45, 1.27, 2.00 },
+					{ 10.6, -1.00, 1.89, 1.91, 1.53 },
+					{ 11.0, -1.58, 1.89, 1.55, 1.71 },
+				},
+				lamaLoop = 8.8, -- 1 putaran joget di video (detik)
 				ketat = true,
 				drop = 3.75, -- drone sampai di depan karakter
 				balik = 10.8, -- drone mulai naik lagi
 				redup = 0.6,
 				halus = true,
 				penuh = true, -- pakai semua titik jalur dari detik 0
-				guling = { 3.75, 0.9 }, -- barrel roll 360: { mulai di detik, lamanya }. hapus baris ini = tanpa roll
-				status = "Jatuh spiral dari langit → barrel roll pas drop",
-				fase = { "Jatuh dari langit...", "Nyapu rendah..." },
+				status = "Meluncur rendah dari samping ke depan",
+				fase = { "Nyapu rendah...", "Meluncur..." },
 				-- { detik, sudut (0 = depan muka), jarak, tinggi, titik yang dilihat, zoom, miring }
-				-- baris terakhir = baris pertama (sudutnya +720 = dua putaran penuh)
+				-- meluncur halus tanpa muter; baris terakhir = baris pertama
 				jalur = {
-					{ 0.00, -430, 9.0, 46.0, -1.2, 68, 0 }, -- tinggi banget, hampir dari atas kepala
-					{ 1.00, -320, 8.5, 33.0, -1.0, 74, 10 }, -- mulai jatuh sambil muter
-					{ 1.90, -200, 9.0, 17.0, -0.8, 82, 18 }, -- spiral paling kenceng
-					{ 2.65, -105, 11.0, 3.0, 0.0, 78, 12 }, -- rem di bawah
-					{ 3.20, -55, 13.5, -1.0, 0.7, 68, -10 }, -- nyapu rendah
-					{ 3.75, -16, 13.0, -0.4, 0.6, 58, 0 }, -- drop, roll
-					{ 5.50, 30, 12.0, -0.6, 0.6, 54, 5 },
-					{ 7.28, 4, 14.5, 3.6, 0.4, 58, 0 }, -- mantul naik
-					{ 9.05, -34, 12.5, 0.4, 0.6, 52, -6 },
-					{ 9.95, -6, 13.0, 0.2, 0.6, 52, 0 },
-					{ 10.80, 40, 13.5, 2.0, 0.5, 56, 6 },
-					{ 11.70, 150, 11.0, 20.0, -0.3, 66, 12 }, -- spiral naik
-					{ 12.60, 290, 9.0, 46.0, -1.2, 68, 0 },
+					{ 0.00, 58, 22, -0.8, 0.3, 66, -3 },
+					{ 1.20, 42, 18.5, 0, 0.4, 62, -4 },
+					{ 2.50, 14, 14.8, 2.4, 0.5, 58, -2 },
+					{ 3.75, -16, 13, 0.4, 0.6, 58, 2 },
+					{ 5.50, 6, 12.5, 0.2, 0.6, 55, 0 },
+					{ 7.30, 21, 13, 1.2, 0.5, 56, -2 },
+					{ 9.00, 9, 12.5, 0.6, 0.6, 54, 0 },
+					{ 10.80, -18, 13.5, 2, 0.5, 57, 3 },
+					{ 11.70, 10, 17.5, 1.2, 0.4, 61, 1 },
+					{ 12.60, 58, 22, -0.8, 0.3, 66, -3 },
 				},
 				-- KHUSUS "Ikut Kepala" / "Ikut Body": depan & dekat kayak video
 				modeDekat = {
 					kepala = { jarak = 10.5, lihat = -0.3, naik = -1.1, nempel = 2.5 },
 					body = { jarak = 12, lihat = 0.9, naik = -1.1, nempel = 8 },
 					zoom = 50,
-					kilat = { { 3.75, 0.3, 0.9 } },
+					kilat = {},
+				},
+			},
+			{
+				judul = "LOW CORTISOL",
+				artis = "TikTok trend  •  Pookie Bear",
+				emote = 126680028271116, -- ID emote di katalog
+				file = "BY1_trend_cortisol.mp3",
+				link = "https://raw.githubusercontent.com/fathirraihan0-debug/biverr-musik/main/BY1_trend_cortisol.mp3",
+				idSuara = 0,
+				durasi = 24.4,
+				mulaiDance = 9.6, -- sebelum detik ini pakai emote pembuka
+				emoteAwal = 97784907098096, -- emote pembuka "Low Cortisol"
+				geser = 0,
+				laju = 1,
+				kalibrasi = false,
+				ketat = true,
+				drop = 11,
+				balik = 22.4,
+				redup = 0.6,
+				halus = true,
+				penuh = true,
+				status = "Drone bebas → joget pas drop",
+				fase = { "Drone keliling...", "Siap-siap drop..." },
+				pose = {
+					{ 2.00, -1.57, 2.03, 0.48, 2.15 },
+					{ 2.42, -0.46, 2.18, 1.62, 2.23 },
+					{ 2.84, -1.49, 2.46, 0.57, 2.28 },
+					{ 3.26, -0.80, 2.35, 1.31, 2.77 },
+					{ 3.68, -1.03, 2.74, 1.12, 2.28 },
+					{ 4.10, -1.38, 1.95, 0.98, 2.51 },
+					{ 4.52, -0.62, 2.26, 1.68, 1.80 },
+					{ 4.94, -1.69, 1.85, 0.65, 2.05 },
+					{ 5.36, -0.45, 1.92, 1.74, 2.08 },
+					{ 5.78, -1.54, 2.35, 0.69, 1.97 },
+					{ 6.20, -0.95, 1.88, 1.20, 2.23 },
+					{ 6.62, -1.12, 2.05, 1.18, 1.92 },
+					{ 7.04, -1.38, 1.72, 0.86, 2.03 },
+					{ 7.46, -0.69, 1.62, 1.38, 1.74 },
+					{ 7.88, -1.54, 1.65, 0.54, 1.72 },
+					{ 8.30, -0.97, 1.88, 1.38, 2.46 },
+					{ 8.72, -1.00, 2.34, 1.38, 1.72 },
+					{ 9.14, -1.46, 1.71, 0.92, 2.20 },
+					{ 9.56, -0.58, 1.82, 1.65, 1.66 },
+					{ 9.98, -1.57, 1.74, 0.46, 1.54 },
+					{ 10.40, -0.77, 2.00, 1.51, 2.34 },
+					{ 10.82, -1.31, 2.42, 0.91, 1.95 },
+					{ 11.24, -1.20, 1.92, 1.08, 2.46 },
+					{ 11.66, -0.77, 2.11, 1.49, 1.72 },
+					{ 12.08, -1.69, 2.00, 0.46, 1.77 },
+					{ 12.50, -0.88, 1.94, 1.38, 2.31 },
+					{ 12.92, -1.08, 2.17, 1.15, 1.86 },
+					{ 13.34, -1.29, 1.63, 1.02, 2.28 },
+					{ 13.76, -0.54, 1.66, 1.74, 1.51 },
+					{ 14.18, -1.69, 1.51, 0.46, 1.48 },
+				},
+				jalur = {
+					{ 0, 70, 24, 9, -0.2, 64, 0 },
+					{ 2.2, 42, 19, 2.4, 0.2, 62, -3 },
+					{ 4.4, 8, 21, 5.5, 0.1, 62, 0 },
+					{ 6.6, -34, 17.5, 0.4, 0.4, 60, 3 },
+					{ 8.8, -24, 14.5, 2.8, 0.4, 58, 1 },
+					{ 11, -4, 12, 0.2, 0.6, 54, 0 },
+					{ 13.5, 16, 12.5, 0.4, 0.6, 55, -2 },
+					{ 16, 2, 13.5, 1.8, 0.5, 56, 0 },
+					{ 18.5, -18, 12.5, 0.2, 0.6, 54, 2 },
+					{ 21, 4, 13, 1, 0.6, 55, 0 },
+					{ 22.6, 28, 16, 3.4, 0.3, 59, -2 },
+					{ 24.4, 70, 24, 9, -0.2, 64, 0 },
+				},
+				modeDekat = {
+					kepala = { jarak = 10.5, lihat = -0.3, naik = -1.1, nempel = 2.5 },
+					body = { jarak = 12, lihat = 0.9, naik = -1.1, nempel = 8 },
+					zoom = 50,
+					kilat = {},
+				},
+			},
+			{
+				judul = "Tersiksa batinku",
+				artis = "TikTok trend  •  Paris Bop",
+				emote = 124816316995014, -- ID emote di katalog
+				file = "BY1_trend_Tersiksa batinku.mp3",
+				link = "https://raw.githubusercontent.com/fathirraihan0-debug/biverr-musik/main/BY1_trend_Tersiksa%20batinku.mp3",
+				idSuara = 0,
+				durasi = 14.66,
+				mulaiDance = 3.97, -- sebelum detik ini karakter jalan
+				animJalan = 84434569028662, -- bundle animasi "Cute Sleepy Lazy Girl" (dipakai jalannya aja)
+				tempoJalan = 0.8, -- kecepatan gerak kaki: kaki ngesot = gedein, kecepetan = kecilin
+				jalanAwal = 5, -- jarak jalan per detik (stud)
+				geser = 0,
+				laju = 1,
+				kalibrasi = false,
+				ketat = true,
+				drop = 3.97,
+				balik = 12.8,
+				redup = 0.6,
+				halus = true,
+				penuh = true,
+				status = "Jalan dulu → joget pas drop",
+				fase = { "Jalan...", "Siap-siap drop..." },
+				-- { detik SEJAK mulaiDance, kiriX, kiriY, kananX, kananY } dari muka penari tengah
+				pose = {
+					{ 0.23, false, false, 0.87, 1.53 },
+					{ 0.63, false, false, 0.75, 1.90 },
+					{ 1.03, -0.92, 1.55, 1.10, 2.20 },
+					{ 1.43, -0.47, 1.83, 1.17, 1.70 },
+					{ 1.83, false, false, 0.80, 1.63 },
+					{ 2.23, false, false, 0.80, 1.80 },
+					{ 2.63, -1.15, 1.63, 1.13, 1.97 },
+					{ 3.03, -0.50, 1.83, 1.08, 2.08 },
+					{ 3.43, false, false, 1.03, 1.83 },
+					{ 3.83, false, false, 0.75, 1.67 },
+					{ 4.23, false, false, 0.88, 1.92 },
+					{ 4.63, -0.97, 1.53, 1.08, 2.03 },
+					{ 5.03, -0.93, 1.95, 1.12, 1.95 },
+					{ 5.43, false, false, 0.88, 1.83 },
+					{ 5.83, false, false, 0.85, 1.98 },
+					{ 6.23, false, false, 1.08, 2.28 },
+					{ 6.63, -0.77, 1.90, 1.15, 2.23 },
+					{ 7.03, false, false, 1.20, 1.70 },
+					{ 7.43, false, false, 0.83, 1.78 },
+					{ 7.83, false, false, 0.13, 2.12 },
+					{ 8.23, -0.87, 1.37, 1.05, 2.20 },
+					{ 8.63, -0.78, 1.78, 0.88, 1.53 },
+					{ 9.03, false, false, 0.63, 1.40 },
+					{ 9.43, false, false, 0.07, 1.95 },
+					{ 9.83, -1.22, 1.23, 0.92, 2.28 },
+					{ 10.23, -0.80, 1.95, 1.03, 1.62 },
+					{ 10.63, false, false, 1.08, 1.53 },
+				},
+				-- { detik, sudut (0 = depan muka), jarak, tinggi, titik yang dilihat, zoom, miring }
+				jalur = {
+					{ 0, 14, 75, 30, 0, 68, 0 }, -- jauh banget & tinggi
+					{ 0.9, 20, 55, 15, 0.2, 70, -2.5 }, -- menukik
+					{ 1.9, 7, 36, 2, 0.4, 67, -1 }, -- nyapu rendah
+					{ 2.9, -13, 23, 4.8, 0.5, 62, 2.5 }, -- meliuk sambil naik dikit
+					{ 3.97, 0, 14.5, 1.2, 0.6, 56, 0 }, -- berhenti jalan, joget mulai
+					{ 5.8, -5, 13, 0.6, 0.6, 55, 0 },
+					{ 7.6, 0, 13.5, 1.2, 0.5, 56, 0 },
+					{ 9.4, 5, 13, 0.8, 0.6, 55, 0 },
+					{ 11.2, 0, 18, 3, 0.5, 58, 0 },
+					{ 12.8, 6, 39, 12, 0.3, 63, 0 },
+					{ 14.66, 14, 75, 30, 0, 68, 0 },
+				},
+				modeDekat = {
+					kepala = { jarak = 10.5, lihat = -0.3, naik = -1.1, nempel = 2.5 },
+					body = { jarak = 12, lihat = 0.9, naik = -1.1, nempel = 8 },
+					zoom = 50,
+					kilat = {},
+				},
+			},
+			{
+				judul = "CHINESE KID DANCE",
+				artis = "TikTok trend  •  IShowSpeed",
+				emote = 108257466861032, -- ID emote di katalog
+				file = "BY1_trend_ChineseKid.mp3",
+				link = "https://raw.githubusercontent.com/fathirraihan0-debug/biverr-musik/main/BY1_trend_ChineseKid.mp3",
+				idSuara = 0,
+				durasi = 13.2,
+				mulaiDance = 4.3, -- hitungan joget mulai dari sini (bayi joget duluan)
+				utamaDance = 7.95, -- avatar utama baru joget di detik ini, sebelumnya tetap sway idle
+				emoteAwal = 109530712196727, -- pembuka "cutesy shy sway idle"
+				geser = 0,
+				laju = 1,
+				kalibrasi = false,
+				ketat = true,
+				drop = 4.3,
+				balik = 11.4,
+				redup = 0.6,
+				halus = true,
+				penuh = true,
+				status = "Bayi lari-lari → joget duluan → kita nyusul",
+				fase = { "Drone meluncur...", "Siap-siap drop..." },
+				-- { detik SEJAK mulaiDance, kiriX, kiriY, kananX, kananY } dari muka
+				pose = {
+					{ 0.10, 0.30, 1.97, false, false },
+					{ 0.40, 0.05, 1.27, false, false },
+					{ 0.70, 0.79, 0.87, false, false },
+					{ 1.00, 0.13, 1.88, -0.57, 2.23 },
+					{ 1.30, -0.39, 0.61, false, false },
+					{ 1.60, -0.31, 0.45, false, false },
+					{ 1.90, 0.28, 1.84, false, false },
+					{ 2.20, 0.35, 0.74, false, false },
+					{ 2.50, -0.79, 0.83, false, false },
+					{ 2.80, 0.39, 2.10, false, false },
+					{ 3.10, 0.79, 0.59, false, false },
+					{ 3.40, 0.70, 0.66, false, false },
+					{ 4.00, -0.39, 0.52, 1.44, 1.62 },
+					{ 4.30, 0.35, 1.44, -1.44, 1.57 },
+					{ 4.60, 0.17, 1.55, -1.44, 1.50 },
+					{ 4.90, -0.66, 0.54, 1.44, 1.77 },
+					{ 5.20, -0.35, 0.80, 1.49, 1.55 },
+					{ 5.50, -0.31, 0.52, 1.49, 1.62 },
+					{ 5.80, 0.61, 1.33, false, false },
+					{ 6.10, -0.52, 2.19, 0.35, 2.27 },
+					{ 6.40, -0.31, 1.05, 0.44, 1.22 },
+					{ 6.70, 0.70, 0.47, false, false },
+					{ 7.00, 0.39, 0.67, false, false },
+					{ 7.30, 0.79, 0.83, false, false },
+					{ 7.60, 0.17, 1.97, false, false },
+					{ 7.90, 0.17, 1.75, -0.92, 2.62 },
+					{ 8.20, 0.83, 0.83, false, false },
+					{ 8.50, 0.00, 1.70, -0.66, 2.26 },
+					{ 8.80, -0.39, 0.76, false, false },
+				},
+				-- mini karakter: lari-larian muterin kita, lalu ngambil posisi di depan kanan buat joget
+				mini = {
+					skala = 0.6, -- tinggi mini dibanding kita
+					bundle = 4881436112148, -- badan mini "Chubby Mini". 0 = badan kita sendiri
+					kepalaBundle = false, -- true = kepalanya juga ikut bundle
+					mendarat = 4.3,
+					ruang = 1.9, -- jatah lebar bayi di bingkai (stud). gedein kalau tangannya masih kepotong
+					lari = 742638842, -- ID animasi lari (Cartoony bawaan Roblox). 0 = pakai emoteTerbang
+					emoteTerbang = 0, -- dipakai kalau lari = 0. 0 = sama kayak pembuka
+					emoteDuduk = 0, -- ID emote setelah mendarat. 0 = joget bareng kita
+					-- { detik mulai, lama, tinggi, muter 360 }
+					lompat = {
+						{ 1.95, 0.22, 0.7 }, { 2.17, 0.43, 1.5, true }, -- kegirangan di depan kamera
+						{ 4.30, 0.28, 0.6 }, { 4.58, 0.26, 0.25 }, -- mentul pas sampai posisi
+					},
+					-- { detik, sudut (0 = depan kita, + = ke kanan layar), jari-jari, tinggi }
+					-- lari masuk dari kanan → 1 putaran → berhenti di depan → 1 putaran lagi → ngerem
+					jalur = {
+						{ 0.00, 90, 7.0, 0 }, { 0.50, 10, 3.8, 0 }, { 0.95, -100, 3.2, 0 },
+						{ 1.45, -240, 3.2, 0 }, { 1.90, -360, 3.3, 0 }, { 2.60, -360, 3.3, 0 },
+						{ 3.00, -430, 3.2, 0 }, { 3.40, -535, 3.2, 0 }, { 3.85, -635, 2.9, 0 },
+						{ 4.30, -680, 2.5, 0 },
+					},
+				},
+				-- { detik, sudut (0 = depan muka), jarak, tinggi, titik yang dilihat, zoom, miring }
+				jalur = {
+					{ 0, -16, 68, 24, 0, 68, 0 }, -- jauh & tinggi dari sisi kiri
+					{ 1, -22, 47, 9, 0.2, 68, 2.5 }, -- menukik
+					{ 2.1, -5, 31, 1.4, 0.3, 65, 1 }, -- nyapu rendah
+					{ 3.1, 14, 21, 4.2, 0.4, 61, -2.5 }, -- meliuk sambil naik dikit
+					{ 4.3, 0, 13.5, 0.8, 0.2, 56, 0 }, -- drop
+					{ 6, -6, 12.5, 0.2, 0.1, 55, 0 },
+					{ 7.8, 1, 13, 1, 0.2, 56, 0 },
+					{ 9.6, 7, 12.5, 0.5, 0.1, 55, 0 },
+					{ 11.4, 0, 16, 2.6, 0.2, 58, 0 },
+					{ 12.3, -7, 34, 10, 0.1, 63, 0 },
+					{ 13.2, -16, 68, 24, 0, 68, 0 },
+				},
+				modeDekat = {
+					kepala = { jarak = 10.5, lihat = -0.3, naik = -1.1, nempel = 2.5 },
+					body = { jarak = 12, lihat = 0.9, naik = -1.1, nempel = 8 },
+					zoom = 50,
+					kilat = {},
 				},
 			},
 		}
@@ -14021,7 +14290,11 @@ end
 			env.BY1_NamaDance = false
 			for _, papan in ipairs(s.papan) do papan:Destroy() end
 			s.papan = {}
-			for _, m in ipairs(s.teman) do m.model:Destroy() end
+			for _, m in ipairs(s.teman) do
+				if m.mini then m.mini.model:Destroy() end
+				m.model:Destroy()
+			end
+			if s.mini then s.mini.model:Destroy() s.mini = nil end
 			for _, a in ipairs(s.asli) do
 				pcall(function() a[1][a[2]] = a[3] end)
 			end
@@ -14257,6 +14530,557 @@ end
 		---------------------------------------------- STOP
 		local segarkanKartu
 
+		-- jalan beneran selama emote pembuka (cuma dance yang punya "jalanAwal")
+		function Teman.jalanBeneran(s, tr, humanoid, root, awal)
+			if awal and not s.lagiJalan then
+				if not s.cfAwal then
+					s.cfAwal = root.CFrame
+				elseif s.jam < 1 then -- di-loop: balik ke titik start biar gak makin jauh
+					root.CFrame = s.cfAwal
+					root.AssemblyLinearVelocity = Vector3.zero
+					s.pusat, s.Head, s.UpperTorso = s.cfAwal.Position + s.geserGrup, nil, nil
+				end
+			end
+			if awal then
+				humanoid:Move(s.depan * math.min(tr.jalanAwal / math.max(humanoid.WalkSpeed, 1), 1))
+				s.jalanSampai = os.clock() + 0.35
+			elseif s.lagiJalan then
+				humanoid:Move(Vector3.zero)
+			end
+			s.lagiJalan = awal
+
+			-- temen (kembaran) ikut jalan bareng, pakai emote jalan yang sama
+			local pindah = s.cfAwal and os.clock() < s.jalanSampai and root.Position - s.cfAwal.Position
+			for _, m in ipairs(s.teman) do
+				m.dasar = m.dasar or m.model:GetPivot()
+				if pindah then m.model:PivotTo(m.dasar + pindah) end
+				if tr.trackAwal and not m.pembuka then
+					local hk = m.model:FindFirstChildOfClass("Humanoid")
+					m.pembuka = hk:FindFirstChildOfClass("Animator"):LoadAnimation(tr.trackAwal.Animation)
+					m.pembuka.Priority, m.pembuka.Looped = Enum.AnimationPriority.Action4, true
+				end
+				if m.pembuka then
+					if awal ~= m.diAwal then
+						if awal then m.pembuka:Play(0.25, 1, tr.tempoJalan or 1) else m.pembuka:Stop(0.25) end
+					end
+					local t = m.track
+					if t and awal and t.WeightTarget > 0.01 then
+						t:AdjustWeight(0.001, 0.25)
+					elseif t and not awal and t.WeightTarget < 0.99 then
+						t:AdjustWeight(1, 0.25)
+					end
+					m.diAwal = awal
+				end
+			end
+		end
+
+		-- MINI KARAKTER (cuma dance yang punya "mini"): kembaran kecil kita yang terbang muterin,
+		-- terus mendarat di depan dan ikut joget
+		-- jalur: { detik, sudut (0 = depan kita, + = ke kanan layar), jari-jari, tinggi dari lantai }
+		function Teman.miniJalur(j, t)
+			local n = #j
+			if t <= j[1][1] then return j[1][2], j[1][3], j[1][4] end
+			if t >= j[n][1] then return j[n][2], j[n][3], j[n][4] end
+			local i = 1
+			while t >= j[i + 1][1] do i = i + 1 end
+			local h = j[i + 1][1] - j[i][1]
+			local u = (t - j[i][1]) / h
+			local u2, u3 = u * u, u * u * u
+			local hasil = {}
+			for k = 2, 4 do
+				local function lereng(x)
+					-- nilai sama dengan sebelah = lagi diam, jangan sampai kebablasan
+					if x <= 1 or x >= n or j[x][k] == j[x - 1][k] or j[x][k] == j[x + 1][k] then return 0 end
+					return (j[x + 1][k] - j[x - 1][k]) / (j[x + 1][1] - j[x - 1][1])
+				end
+				hasil[k] = (2 * u3 - 3 * u2 + 1) * j[i][k] + (u3 - 2 * u2 + u) * h * lereng(i)
+					+ (3 * u2 - 2 * u3) * j[i + 1][k] + (u3 - u2) * h * lereng(i + 1)
+			end
+			return hasil[2], hasil[3], math.max(hasil[4], 0)
+		end
+
+		-- BAYI BARENG (ada temen): rute main bareng di depan rombongan, lalu pulang ke depan pemiliknya
+		-- pemilik = { { x = ke kanan layar, z = ke depan }, ... } dalam satuan skala badan, urutan 1 = kita
+		-- jamnya pas buat lagu yang joget-nya mulai di detik 4.3
+		function Teman.jalurBareng(pemilik)
+			local n = #pemilik
+			local urut = {}
+			local minX, maxX, minZ, maxZ = math.huge, -math.huge, math.huge, -math.huge
+			for i, o in ipairs(pemilik) do
+				urut[i] = i
+				minX, maxX = math.min(minX, o.x), math.max(maxX, o.x)
+				minZ, maxZ = math.min(minZ, o.z), math.max(maxZ, o.z)
+			end
+			table.sort(urut, function(a, b) return pemilik[a].x < pemilik[b].x end) -- biar pulangnya gak silang-silangan
+			local cx, cz = (minX + maxX) / 2, (minZ + maxZ) / 2 + 4.6
+			local rx, rz = math.clamp((maxX - minX) / 2 + 1.2, 3.2, 5), 1.9 -- lingkaran kejar-kejaran, semuanya di depan kita
+			local q = 1.5 / math.sin(math.pi / n) -- lingkaran kumpul, cukup lebar biar gak tabrakan
+			local hasil = {}
+			for k, i in ipairs(urut) do
+				local sudut = -math.pi + (k - 0.5) * 2 * math.pi / n
+				local dari = math.sin(sudut) < -0.01 and -1 or 1 -- masuk dari sisi layar yang paling dekat
+				local kumpulX, kumpulZ = cx + math.sin(sudut) * q, cz + math.cos(sudut) * q
+				local rumahX, rumahZ = pemilik[i].x + 0.9, pemilik[i].z + 2.5
+				local tunda = (k - 1) * 0.07
+				hasil[i] = {
+					rute = function(t)
+						local u = math.clamp((t - 0.1) / 2.4, 0, 1)
+						local a = sudut - 2 * math.pi * u * u * (3 - 2 * u) -- satu putaran penuh
+						local masuk = mulus(t / 0.7)
+						local x = cx + math.sin(a) * rx + dari * 4.5 * (1 - masuk)
+						local z = cz + math.cos(a) * rz
+						local kumpul = mulus((t - 2.3) / 0.6)
+						x, z = lerp(x, kumpulX, kumpul), lerp(z, kumpulZ, kumpul)
+						local pulang = mulus((t - 3.65) / 0.65)
+						return lerp(x, rumahX, pulang), lerp(z, rumahZ, pulang)
+					end,
+					lompat = {
+						{ 2.85, 0.45, 1.5, true }, -- hore bareng-bareng sambil muter
+						{ 3.35 + tunda, 0.3, 0.9 }, -- lompat gantian kayak ombak
+						{ 4.3 + tunda, 0.28, 0.6 }, { 4.58 + tunda, 0.26, 0.25 },
+					},
+				}
+			end
+			return hasil
+		end
+
+		-- temen ikut sway dulu selama kita sway, baru joget bareng (cuma dance yang punya "utamaDance")
+		function Teman.pembukaTeman(s, tr, awal)
+			for _, m in ipairs(s.teman) do
+				if not m.pembuka then
+					local hk = m.model:FindFirstChildOfClass("Humanoid")
+					m.pembuka = hk:FindFirstChildOfClass("Animator"):LoadAnimation(tr.trackAwal.Animation)
+					m.pembuka.Priority, m.pembuka.Looped = Enum.AnimationPriority.Action4, true
+				end
+				local halus = awal and 0.25 or 0.45
+				if awal ~= m.diAwal then
+					if awal then m.pembuka:Play(0.25) else m.pembuka:Stop(halus) end
+					m.diAwal = awal
+				end
+				local t = m.track
+				if t and awal and t.WeightTarget > 0.01 then
+					t:AdjustWeight(0.001, 0.25)
+				elseif t and not awal and t.WeightTarget < 0.99 then
+					t:AdjustWeight(1, halus)
+				end
+			end
+		end
+
+		-- semua bayi: punya kita, plus satu buat tiap temen
+		function Teman.miniSemua(s, tr, char, humanoid, root, track)
+			if not tr.mini then return end
+			local rute = {}
+			if #s.teman > 0 then
+				local skala = math.clamp(root.Size.Y / 2, 0.7, 3)
+				local pemilik = { { x = 0, z = 0 } }
+				for i, m in ipairs(s.teman) do
+					local beda = m.model:FindFirstChild("HumanoidRootPart").Position - root.Position
+					pemilik[i + 1] = { x = -beda:Dot(s.kanan) / skala, z = beda:Dot(s.depan) / skala }
+				end
+				rute = Teman.jalurBareng(pemilik)
+			end
+			Teman.miniPasang(s, tr, char, humanoid, root, track, nil, rute[1])
+			for i, m in ipairs(s.teman) do
+				Teman.miniPasang(s, tr, char, humanoid, root, track, m, rute[i + 1])
+			end
+		end
+
+		-- posisi + arah hadap mini di detik ke-t
+		function Teman.miniPosisi(s, tr, t, bayi)
+			local m, info = bayi or s.mini, tr.mini
+			local function titik(waktu)
+				if m.rute then
+					local x, z = m.rute(waktu)
+					return m.tengah + (s.depan * z - s.kanan * x) * m.skala + Vector3.new(0, m.tinggi, 0)
+				end
+				local sudut, jari, tinggi = Teman.miniJalur(info.jalur, waktu)
+				local a = math.rad(sudut)
+				-- kanan layar = kirinya karakter (kamera ada di depan)
+				return m.tengah + (s.depan * math.cos(a) - s.kanan * math.sin(a)) * (jari * m.skala)
+					+ Vector3.new(0, m.tinggi + tinggi * m.skala, 0)
+			end
+			local letak = titik(t)
+			local hadap = CFrame.lookAt(letak, letak + s.depan)
+			local gerak = (titik(t + 0.05) - titik(t - 0.05)) * Vector3.new(10, 0, 10) -- stud per detik
+			local laju = gerak.Magnitude
+			if laju > 0.5 then -- lagi lari: hadap arah lari, noleh ke kamera lagi pas mau sampai
+				local bobot = mulus((laju / m.skala - 0.5) / 4) * (1 - mulus((t - (info.mendarat - 0.45)) / 0.45))
+				hadap = hadap:Lerp(CFrame.lookAt(letak, letak + gerak.Unit), bobot)
+			end
+			return hadap, laju
+		end
+
+		-- badan mini dari bundle (mis. Chubby Mini): kepala & warna tetap punya kita, kakinya selalu kaki bundle
+		-- dipanggil sebelum joget mulai karena perlu nunggu Roblox merakit badannya
+		function Teman.miniBadan(tr, humanoid, userId)
+			local info = tr.mini
+			if (info.bundle or 0) == 0 then return end
+			local ok, hasil = pcall(function()
+				if not info.descBundle then
+					local Aset, paket = game:GetService("AssetService"), nil
+					if not pcall(function() paket = Aset:GetBundleDetailsAsync(info.bundle) end) then
+						paket = Aset:GetBundleDetails(info.bundle)
+					end
+					for _, item in ipairs(paket.Items) do
+						if item.Type == "UserOutfit" then
+							local d
+							if not pcall(function() d = Players:GetHumanoidDescriptionFromOutfitId(item.Id) end) then
+								d = Players:GetHumanoidDescriptionFromOutfitIdAsync(item.Id)
+							end
+							info.descBundle = d
+							break
+						end
+					end
+				end
+				local badan = assert(info.descBundle, "itu bukan bundle badan")
+
+				local punya
+				pcall(function() punya = humanoid:GetAppliedDescription():Clone() end)
+				if not punya or punya.Torso == 0 then
+					local id = userId or player.UserId
+					if not pcall(function() punya = Players:GetHumanoidDescriptionFromUserId(id) end) then
+						punya = Players:GetHumanoidDescriptionFromUserIdAsync(id)
+					end
+				end
+				for _, nama in ipairs({ "Torso", "LeftArm", "RightArm" }) do
+					if badan[nama] ~= 0 then punya[nama] = badan[nama] end
+				end
+				punya.LeftLeg, punya.RightLeg = badan.LeftLeg, badan.RightLeg -- jangan warisi kaki avatar asli
+				if info.kepalaBundle and badan.Head ~= 0 then punya.Head, punya.Face = badan.Head, badan.Face end
+				for _, nama in ipairs({ "HeightScale", "WidthScale", "DepthScale", "BodyTypeScale", "ProportionScale" }) do
+					punya[nama] = badan[nama]
+				end
+				punya:SetAccessories({}, true) -- aksesoris disalin langsung dari karakter, biar persis
+
+				local m
+				if not pcall(function() m = Players:CreateHumanoidModelFromDescription(punya, Enum.HumanoidRigType.R15) end) then
+					m = Players:CreateHumanoidModelFromDescriptionAsync(punya, Enum.HumanoidRigType.R15)
+				end
+				return m
+			end)
+			if ok and hasil then return hasil end
+			warn("[Panel by #1] badan mini:", hasil)
+			notif("Badan bundle gagal dimuat, mini pakai badan kita")
+		end
+
+		-- samakan penampilan badan bundle dengan karakter kita sekarang
+		function Teman.miniDandani(kembar, char)
+			local function salin(v)
+				local bolehDulu = v.Archivable
+				v.Archivable = true
+				local c = v:Clone()
+				v.Archivable = bolehDulu
+				-- buang sambungan yang masih nempel ke badan asli
+				local function dalam(o) return o ~= nil and (o == c or o:IsDescendantOf(c)) end
+				for _, d in ipairs(c:GetDescendants()) do
+					if d:IsA("JointInstance") or d:IsA("WeldConstraint") then
+						if not (dalam(d.Part0) and dalam(d.Part1)) then d:Destroy() end
+					elseif d:IsA("Constraint") then
+						if not (dalam(d.Attachment0) and dalam(d.Attachment1)) then d:Destroy() end
+					end
+				end
+				return c
+			end
+			local function lem(induk, obj, c0, c1)
+				obj.Anchored, obj.CanCollide, obj.Massless = false, false, true
+				obj.CFrame = induk.CFrame * c0 * c1:Inverse()
+				local w = Instance.new("Weld")
+				w.Part0, w.Part1, w.C0, w.C1 = induk, obj, c0, c1
+				w.Parent = obj
+			end
+
+			-- baju & warna kulit
+			local adaWarna = char:FindFirstChildOfClass("BodyColors") ~= nil
+			for _, v in ipairs(kembar:GetChildren()) do
+				if v:IsA("Shirt") or v:IsA("Pants") or v:IsA("ShirtGraphic") or v:IsA("Accessory")
+					or (adaWarna and v:IsA("BodyColors")) then
+					v:Destroy()
+				end
+			end
+			for _, v in ipairs(char:GetChildren()) do
+				if v:IsA("Shirt") or v:IsA("Pants") or v:IsA("ShirtGraphic") or v:IsA("BodyColors") then
+					salin(v).Parent = kembar
+				end
+			end
+
+			-- aksesoris (rambut, topi, tas, dll.)
+			local BAGIAN = { "Head", "UpperTorso", "LowerTorso", "LeftUpperArm", "LeftLowerArm", "LeftHand",
+				"RightUpperArm", "RightLowerArm", "RightHand", "LeftUpperLeg", "LeftLowerLeg", "LeftFoot",
+				"RightUpperLeg", "RightLowerLeg", "RightFoot", "HumanoidRootPart" }
+			local function tempatnya(handle, handleAsli)
+				for _, att in ipairs(handle:GetChildren()) do
+					if att:IsA("Attachment") then
+						for _, nama in ipairs(BAGIAN) do
+							local bagian = kembar:FindFirstChild(nama)
+							local pas = bagian and bagian:FindFirstChild(att.Name)
+							if pas and pas:IsA("Attachment") then return bagian, pas.CFrame, att.CFrame end
+						end
+					end
+				end
+				-- tanpa attachment: tiru posisinya di badan asli
+				local w = handleAsli:FindFirstChildWhichIsA("JointInstance")
+				if w and w.Part0 and w.Part1 then
+					local lain = w.Part0 == handleAsli and w.Part1 or w.Part0
+					local bagian = kembar:FindFirstChild(lain.Name)
+					if bagian then return bagian, lain.CFrame:ToObjectSpace(handleAsli.CFrame), CFrame.new() end
+				end
+			end
+			for _, v in ipairs(char:GetChildren()) do
+				local handleAsli = v:IsA("Accessory") and v:FindFirstChild("Handle")
+				if handleAsli then
+					local obj = salin(v)
+					local handle = obj:FindFirstChild("Handle")
+					local induk, c0, c1 = tempatnya(handle, handleAsli)
+					if induk then
+						lem(induk, handle, c0, c1)
+						obj.Parent = kembar
+					else
+						obj:Destroy()
+					end
+				end
+			end
+
+			-- efek panel: headless, api mata, larp aksesoris (korblox sengaja tidak, mini pakai kaki bayi)
+			local head, kepala = char:FindFirstChild("Head"), kembar:FindFirstChild("Head")
+			if head and kepala then
+				if head.Transparency >= 0.98 then
+					kepala.Transparency = 1
+					for _, d in ipairs(kepala:GetDescendants()) do
+						if d:IsA("Decal") then d.Transparency = 1 end
+					end
+				end
+				for _, v in ipairs(head:GetChildren()) do
+					if string.sub(v.Name, 1, 7) == "BY1_Api" then
+						local obj, w = salin(v), v:FindFirstChildOfClass("Weld")
+						if obj:IsA("BasePart") and w then
+							lem(kepala, obj, w.C0, w.C1)
+							obj.Parent = kembar
+						else
+							obj.Parent = kepala
+						end
+					end
+				end
+				for _, v in ipairs(char:GetChildren()) do
+					local w = v.Name == "BY1_Acc" and v:FindFirstChildOfClass("Weld")
+					if w then
+						local obj = salin(v)
+						lem(kepala, obj, w.C0, w.C1)
+						obj.Parent = kembar
+					end
+				end
+			end
+		end
+
+		-- tinggi badan (lantai sampai puncak kepala), dihitung dari sendinya
+		function Teman.miniTinggi(model, hk)
+			local y = hk.HipHeight + model:FindFirstChild("HumanoidRootPart").Size.Y / 2
+			for _, s in ipairs({ { "HumanoidRootPart", "LowerTorso", "RootRigAttachment" },
+				{ "LowerTorso", "UpperTorso", "WaistRigAttachment" }, { "UpperTorso", "Head", "NeckRigAttachment" } }) do
+				local induk, anak = model:FindFirstChild(s[1]), model:FindFirstChild(s[2])
+				local a, b = induk and induk:FindFirstChild(s[3]), anak and anak:FindFirstChild(s[3])
+				if a and b then y = y + a.Position.Y - b.Position.Y end
+			end
+			return y + model:FindFirstChild("Head").Size.Y / 2
+		end
+
+		-- teman = isi s.teman yang mau dibikinin bayi (nil = bayi kita), bareng = rute dari jalurBareng
+		function Teman.miniPasang(s, tr, char, humanoid, root, track, teman, bareng)
+			local info = tr.mini
+			if not info then return end
+			local kembar, bayi
+			local ok, galat = pcall(function()
+				local orang, badanOrang = char, humanoid -- pemilik bayinya
+				local siap
+				if teman then
+					orang = teman.model
+					badanOrang = orang:FindFirstChildOfClass("Humanoid")
+					siap = info.modelTeman and info.modelTeman[teman.p.UserId]
+					if siap then info.modelTeman[teman.p.UserId] = nil end
+				else
+					siap, info.model = info.model, nil
+				end
+				if siap then
+					kembar = siap
+					Teman.miniDandani(kembar, orang)
+				else
+					local bolehDulu = orang.Archivable
+					orang.Archivable = true
+					kembar = orang:Clone()
+					orang.Archivable = bolehDulu
+					for sisi, pihak in pairs({ Kanan = "Right", Kiri = "Left" }) do
+						local korblox = kembar:FindFirstChild("BY1_Kaki" .. sisi)
+						if korblox then
+							korblox:Destroy()
+							for _, nama in ipairs({ "UpperLeg", "LowerLeg", "Foot" }) do
+								local r = kembar:FindFirstChild(pihak .. nama)
+								if r then r.Transparency = 0 end
+							end
+						end
+					end
+				end
+				local akar = kembar:FindFirstChild("HumanoidRootPart")
+				local badan = {}
+				for _, d in ipairs(kembar:GetDescendants()) do
+					if d:IsA("LuaSourceContainer") or d:IsA("Sound") or d:IsA("Tool")
+						or (d:IsA("BillboardGui") and d:FindFirstChildWhichIsA("TextLabel", true)) then
+						d:Destroy()
+					elseif d:IsA("BasePart") then
+						d.Anchored = d == akar
+						d.CanCollide, d.CanTouch, d.CanQuery, d.Massless = false, false, false, true
+						table.insert(badan, d)
+					end
+				end
+				local hk = kembar:FindFirstChildOfClass("Humanoid")
+				hk.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+				hk.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+				hk.AutomaticScalingEnabled = false
+				hk.RequiresNeck, hk.BreakJointsOnDeath = false, false
+				for _, d in ipairs(kembar:GetDescendants()) do
+					if d:IsA("AnimationConstraint") then
+						pcall(function() d.IsKinematic = true end) -- biar badannya gak lemas
+					elseif d:IsA("BallSocketConstraint") then
+						d.Enabled = false
+					end
+				end
+				kembar.PrimaryPart = akar
+				-- dihitung sebelum diskala
+				local faktor = info.skala * Teman.miniTinggi(orang, badanOrang) / Teman.miniTinggi(kembar, hk)
+				local tinggiMini = (hk.HipHeight + akar.Size.Y / 2) * faktor
+				kembar:ScaleTo(kembar:GetScale() * faktor)
+				kembar.Name = "BY1_Mini"
+				local tinggiRoot = humanoid.HipHeight + root.Size.Y / 2
+				bayi = {
+					model = kembar,
+					skala = math.clamp(root.Size.Y / 2, 0.7, 3),
+					tengah = root.Position - Vector3.new(0, tinggiRoot, 0), -- titik di lantai
+					tinggi = tinggiMini,
+				}
+				if bareng then bayi.rute, bayi.lompat = bareng.rute, bareng.lompat end
+				if teman then teman.mini = bayi else s.mini = bayi end
+				bayi.cf = Teman.miniPosisi(s, tr, 0, bayi)
+				kembar:PivotTo(bayi.cf)
+				kembar.Parent = workspace
+
+				local animator = hk:FindFirstChildOfClass("Animator") or buat("Animator", {}, hk)
+				local function muat(anim)
+					local t = animator:LoadAnimation(anim)
+					t.Priority, t.Looped = Enum.AnimationPriority.Action4, true
+					return t
+				end
+				bayi.joget = muat(info.animDuduk or track.Animation)
+				local terbang = info.animTerbang or (tr.trackAwal and tr.trackAwal.Animation)
+				if (info.lari or 0) > 0 then
+					terbang = buat("Animation", { AnimationId = "rbxassetid://" .. info.lari }, kembar)
+				end
+				if terbang then bayi.terbang = muat(terbang) end
+				-- jangan sampai mini nyenggol / ngedorong badan kita
+				table.insert(s.sambungan, RunService.Stepped:Connect(function()
+					for _, d in ipairs(badan) do d.CanCollide = false end
+				end))
+			end)
+			if not ok then
+				if kembar then kembar:Destroy() end
+				if teman then teman.mini = nil else s.mini = nil end
+				warn("[Panel by #1] mini karakter:", galat)
+				notif("Mini karakter gagal dibuat")
+			end
+		end
+
+		-- dipanggil tiap frame
+		function Teman.miniGerak(s, tr, dt, track, bayi)
+			local m = bayi or s.mini
+			if not m then return end
+			local info = tr.mini
+			local t = s.mulai and s.jam or 0
+			local cf, laju = Teman.miniPosisi(s, tr, t, m)
+			if m.jamLama and t < m.jamLama - 1 then -- lagu di-loop: meluncur balik, gak loncat
+				m.dari, m.sambung = m.cf, 0
+			end
+			m.jamLama = t
+			if m.dari then
+				m.sambung = m.sambung + dt / 0.5
+				cf = m.dari:Lerp(cf, mulus(m.sambung))
+				if m.sambung >= 1 then m.dari = nil end
+			end
+			-- badan mini muternya diredam biar gak nyentak pas ganti arah
+			local putar = (m.cf - m.cf.Position):Lerp(cf - cf.Position, 1 - math.exp(-math.min(dt, 0.1) * 16))
+			cf = putar + cf.Position
+			m.cf = cf
+			-- gaya lari bocah: condong ke depan, megal-megol, lompat kegirangan
+			local lari = mulus(laju / (6 * m.skala)) * (1 - mulus((t - (info.mendarat - 0.45)) / 0.45))
+			local naik, putaran = 0, 0
+			for _, l in ipairs(m.lompat or info.lompat or {}) do
+				local u = (t - l[1]) / l[2]
+				if u > 0 and u < 1 then
+					naik = math.sin(u * math.pi) * l[3]
+					if l[4] then putaran = math.pi * 2 * mulus(u) end
+				end
+			end
+			m.model:PivotTo((cf + Vector3.new(0, naik * m.skala, 0)) * CFrame.Angles(0, putaran, 0)
+				* CFrame.Angles(-math.rad(10) * lari, 0, math.rad(7) * math.sin(t * math.pi * 4) * lari))
+			if not s.mulai then return end
+
+			local pakaiLari = (info.lari or 0) > 0
+			local pindah = pakaiLari and 0.35 or 0.2 -- lama peralihan ke joget
+			local duduk = t >= info.mendarat - (pakaiLari and 0.2 or 0) or not m.terbang
+			if duduk ~= m.duduk then
+				m.duduk = duduk
+				if duduk then
+					if m.terbang then m.terbang:Stop(pindah) end
+					m.joget:Play(pindah)
+				else
+					m.joget:Stop(pindah)
+					m.terbang:Play(0.2)
+				end
+			end
+			if pakaiLari and not duduk then -- langkah kaki ngikutin kecepatan, pas berhenti = lari di tempat
+				m.terbang:AdjustSpeed(math.clamp(laju / (9.6 * m.skala), 0.9, 1.8))
+			end
+			if duduk and not info.animDuduk and m.joget.Length > 0 then -- jogetnya dikunci bareng kita
+				local panjang = m.joget.Length
+				local beda = (track.TimePosition - m.joget.TimePosition + panjang / 2) % panjang - panjang / 2
+				if math.abs(beda) > 0.06 then m.joget.TimePosition = track.TimePosition % panjang end
+				m.joget:AdjustSpeed(track.Speed)
+			end
+		end
+
+		-- ambil animasi "walk" / "idle" dari bundle animasi (dance yang punya "animJalan" / "animIdle")
+		-- bundle 0 = pakai bawaan karakter. hasil kedua = true kalau bundle gagal dan terpaksa pakai bawaan
+		function Teman.muatJalan(humanoid, bundle, slot)
+			slot = slot or "walk"
+			local animator = humanoid:FindFirstChildOfClass("Animator")
+			if not animator then return end
+			local function muat(a)
+				local ok, t = pcall(function() return animator:LoadAnimation(a) end)
+				return ok and t or nil
+			end
+			local Aset, info = game:GetService("AssetService"), nil
+			if bundle > 0 and not pcall(function() info = Aset:GetBundleDetailsAsync(bundle) end) then
+				pcall(function() info = Aset:GetBundleDetails(bundle) end)
+			end
+			for _, item in ipairs(info and info.Items or {}) do
+				local ok, objs = false, nil
+				if item.Type == "Asset" then
+					ok, objs = pcall(function() return game:GetObjects(url(item.Id)) end)
+				end
+				for _, obj in ipairs(ok and objs or {}) do
+					local isi = obj:GetDescendants()
+					table.insert(isi, obj)
+					table.sort(isi, function(x, y) return x.Name == "Animation1" and y.Name ~= "Animation1" end)
+					for _, a in ipairs(isi) do
+						if a:IsA("Animation") and a.Parent and string.lower(a.Parent.Name) == slot then
+							local t = muat(a)
+							if t then return t end
+						end
+					end
+				end
+			end
+			local animate = humanoid.Parent and humanoid.Parent:FindFirstChild("Animate")
+			local asli = animate and animate:FindFirstChild(slot)
+			local a = asli and (asli:FindFirstChild("Animation1") or asli:FindFirstChildOfClass("Animation"))
+			return a and muat(a), bundle > 0
+		end
+
 		local function stopTrend()
 			nomor = nomor + 1
 			memuat = false
@@ -14266,9 +15090,11 @@ end
 			if s then
 				RunService:UnbindFromRenderStep("BY1_Trend")
 				for _, c in ipairs(s.sambungan) do c:Disconnect() end
+				if s.lagiJalan then pcall(function() s.humanoid:Move(Vector3.zero) end) end
 				pcall(function()
 					s.track:AdjustSpeed(1)
 					s.track:Stop(0.25)
+					if s.tr.trackAwal then s.tr.trackAwal:Stop(0.25) end
 				end)
 				if s.lagu then s.lagu:Destroy() end
 				local kamera = workspace.CurrentCamera
@@ -14311,6 +15137,7 @@ end
 			aktif.trending = true
 			Teman.pasang(s, root, humanoid, track)
 			Teman.nama(s, char)
+			Teman.miniSemua(s, tr, char, humanoid, root, track)
 
 			-- layar bersih buat rekam
 			if bersih then
@@ -14387,7 +15214,7 @@ end
 
 			local sisaBar = 2.8
 			local kal -- tombol pasin joget sambil main
-			if tr.kalibrasi then
+			if false and tr.kalibrasi then -- kotak pasin dimatikan untuk rilis
 				kal = kotak(s.layar, 0, 0, 340, 84, rgb(14, 13, 22), 14, 4)
 				kal.AnchorPoint = Vector2.new(0.5, 0)
 				kal.Position = UDim2.new(0.5, 0, 0, 100)
@@ -14466,7 +15293,8 @@ end
 				if jalan ~= s then return end
 				if not root.Parent or humanoid.Health <= 0 then stopTrend() catUniversal() return end
 				umur = umur + dt
-				if umur > 0.5 and (humanoid.MoveDirection.Magnitude > 0.1 or humanoid.Jump) then
+				local otomatis = s.jalanSampai and os.clock() < s.jalanSampai -- lagi jalan otomatis
+				if umur > 0.5 and ((humanoid.MoveDirection.Magnitude > 0.1 and not otomatis) or humanoid.Jump) then
 					stopTrend() -- jalan / lompat = berhenti
 					catUniversal()
 					return
@@ -14538,7 +15366,31 @@ end
 					end
 				end
 
+				if (tr.emoteAwal or tr.animJalan or tr.animIdle) and s.mulai then -- emote pembuka, lalu pindah ke dance utama
+					local awal = mulaiMode == "bawaan" and s.jam < (tr.utamaDance or tr.mulaiDance)
+					if awal ~= s.diAwal or track ~= s.trackUtama then
+						local halus = (tr.utamaDance and not awal) and 0.45 or 0.25
+						local pembuka = tr.trackAwal
+						if pembuka and awal ~= s.diAwal then
+							if awal then pembuka:Play(0.25, 1, tr.tempoJalan or 1) else pembuka:Stop(halus) end
+						end
+						s.diAwal, s.trackUtama = awal, track
+						track:AdjustWeight(awal and 0.001 or 1, halus)
+					end
+				end
+
 				Teman.sinkron(s, track)
+				if tr.utamaDance and tr.trackAwal and s.mulai then
+					Teman.pembukaTeman(s, tr, mulaiMode == "bawaan" and s.jam < tr.utamaDance)
+				end
+				Teman.miniGerak(s, tr, dt, track)
+				for _, t in ipairs(s.teman) do
+					if t.mini then Teman.miniGerak(s, tr, dt, track, t.mini) end
+				end
+
+				if tr.jalanAwal and s.mulai then
+					Teman.jalanBeneran(s, tr, humanoid, root, mulaiMode == "bawaan" and s.jam < tr.mulaiDance)
+				end
 
 				if info then -- penunjuk timing, cuma muncul kalau "Layar bersih" dimatiin
 					info.Text = string.format("lagu %.2f  |  dance %.2f / %.2f  |  geser %+.1f",
@@ -14664,7 +15516,11 @@ end
 				for _, p in ipairs(Players:GetPlayers()) do
 					if p.Character then table.insert(buangan, p.Character) end
 				end
-				for _, m in ipairs(s.teman) do table.insert(buangan, m.model) end
+				for _, m in ipairs(s.teman) do
+					table.insert(buangan, m.model)
+					if m.mini then table.insert(buangan, m.mini.model) end
+				end
+				if s.mini then table.insert(buangan, s.mini.model) end
 				saring.FilterDescendantsInstances = buangan
 				local jarak = posisi - sasaran
 				local kena = workspace:Raycast(sasaran, jarak, saring)
@@ -14715,6 +15571,63 @@ end
 					-- mundurnya cepet (biar gak sempet kepotong), majunya lagi pelan (biar gak goyang)
 					s.mundurPas = lerp(lama, perlu, redam(perlu > lama and 14 or 2))
 					posisi = posisi - lensa.LookVector * s.mundurPas
+				end
+
+				-- BAYI JANGAN KEPOTONG: pas dia ambil posisi & joget, kamera geser ke tengah berdua, mundur kalau masih kurang
+				local semuaBayi = {}
+				if s.mini then table.insert(semuaBayi, s.mini) end
+				for _, m in ipairs(s.teman) do
+					if m.mini then table.insert(semuaBayi, m.mini) end
+				end
+				if #semuaBayi > 0 then
+					local info = tr.mini
+					-- rame-rame: bayinya udah dijaga sejak kumpul bareng
+					local nyala = s.mulai and s.jam >= info.mendarat - (#s.teman > 0 and 2.1 or 0.8)
+					s.bobotBayi = lerp(s.bobotBayi or 0, nyala and 1 or 0, redam(3))
+					if s.bobotBayi > 0.001 then
+						local lensa = CFrame.lookAt(posisi, sasaran)
+						local tanTegak = math.tan(math.rad(zoom) / 2)
+						local tanSamping = tanTegak * s.aspek
+						local isi = {}
+						local function tambah(akar, setengah)
+							if not akar then return end
+							local rel = lensa:PointToObjectSpace(akar.Position)
+							local titiknya = { x = rel.X, y = rel.Y, z = -rel.Z, r = setengah }
+							table.insert(isi, titiknya)
+							return titiknya
+						end
+						local perlu = 0
+						for _, m in ipairs(semuaBayi) do
+							local ruang = (info.ruang or 1.9) * m.skala
+							local a = tambah(m.model:FindFirstChild("HumanoidRootPart"), ruang)
+							-- tegak cuma dihitung buat bayi, biar close-up badan kita gak ikut berubah
+							if a then perlu = math.max(perlu, (math.abs(a.y) + ruang) / tanTegak - a.z) end
+						end
+						tambah(root, 1.8 * skalaBadan)
+						for _, m in ipairs(s.teman) do
+							tambah(m.model:FindFirstChild("HumanoidRootPart"), Teman.RUANG_SAMPING * skalaBadan)
+						end
+						for _, a in ipairs(isi) do
+							for _, b in ipairs(isi) do
+								perlu = math.max(perlu, (a.x + a.r - b.x + b.r) / (2 * tanSamping) - (a.z + b.z) / 2)
+							end
+						end
+						local minX, maxX, batasKiri, batasKanan = math.huge, -math.huge, -math.huge, math.huge
+						for _, a in ipairs(isi) do
+							local lebarnya = (a.z + perlu) * tanSamping
+							minX, maxX = math.min(minX, a.x - a.r), math.max(maxX, a.x + a.r)
+							batasKiri, batasKanan = math.max(batasKiri, a.x + a.r - lebarnya), math.min(batasKanan, a.x - a.r + lebarnya)
+						end
+						local tengah = math.clamp((minX + maxX) / 2, batasKiri, math.max(batasKiri, batasKanan))
+						s.geserBayi = lerp(s.geserBayi or tengah, tengah, redam(6))
+						local lama = s.mundurBayi or perlu
+						s.mundurBayi = lerp(lama, perlu, redam(perlu > lama and 10 or 2))
+						local geserKe = lensa.RightVector * (s.geserBayi * s.bobotBayi)
+						posisi = posisi + geserKe - lensa.LookVector * (s.mundurBayi * s.bobotBayi)
+						sasaran = sasaran + geserKe
+					else
+						s.geserBayi, s.mundurBayi = nil, nil
+					end
 				end
 
 				kamera.CameraType = Enum.CameraType.Scriptable
@@ -14803,6 +15716,15 @@ end
 					if giliran ~= nomor then return end
 				end
 				pcall(Teman.siapkan) -- karakter temen dari User ID dimuat dulu
+				if tr.mini then
+					tr.mini.model = Teman.miniBadan(tr, humanoid)
+					tr.mini.modelTeman = {}
+					for i, p in ipairs(Teman.terpilih()) do -- badan bayi buat tiap temen
+						if i > Teman.MAKS then break end
+						local h = Teman.bisaKlon(Teman.karakter(p.UserId)) or Teman.bisaKlon(Teman.model[p.UserId])
+						if h then tr.mini.modelTeman[p.UserId] = Teman.miniBadan(tr, h, p.UserId) end
+					end
+				end
 				if giliran ~= nomor then
 					if lagu then lagu:Destroy() end
 					return
@@ -14815,16 +15737,43 @@ end
 						return
 					end
 					if not beres then warn("[Panel by #1] cocok joget:", ragu) end
-					if not beres or ragu then
-						tr.kalibrasi = true
-						notif("Belum yakin pas, cek pakai tombol di atas")
-					end
 				end
 				memuat = false
 				if not humanoid.Parent or humanoid.Health <= 0 then
 					if lagu then lagu:Destroy() end
 					segarkanKartu()
 					return
+				end
+				if tr.emoteAwal or tr.animJalan or tr.animIdle then
+					if tr.animJalan or tr.animIdle then
+						local cadangan
+						tr.trackAwal, cadangan = Teman.muatJalan(humanoid, tr.animJalan or tr.animIdle, tr.animIdle and "idle")
+						if cadangan and giliran == nomor then notif("Animasi bundle gagal, pakai animasi bawaan") end
+					else
+						tr.trackAwal = muatDance(humanoid, tr.emoteAwal)
+					end
+					if giliran ~= nomor then
+						if lagu then lagu:Destroy() end
+						return
+					end
+					if tr.trackAwal then
+						tr.trackAwal.Priority, tr.trackAwal.Looped = Enum.AnimationPriority.Action4, true
+					else
+						notif("Emote pembuka gagal dimuat")
+					end
+				end
+				if tr.mini then -- emote khusus mini (kalau diisi)
+					for _, p in ipairs({ { "emoteTerbang", "animTerbang" }, { "emoteDuduk", "animDuduk" } }) do
+						local id = tr.mini[p[1]]
+						if id > 0 and not tr.mini[p[2]] then
+							local t = muatDance(humanoid, id)
+							tr.mini[p[2]] = t and t.Animation
+						end
+					end
+					if giliran ~= nomor then
+						if lagu then lagu:Destroy() end
+						return
+					end
 				end
 				jalankan(tr, char, humanoid, root, track, lagu)
 				segarkanKartu()
@@ -19103,7 +20052,119 @@ local function tampil(ya)
 	end
 end
 kecilkan.Activated:Connect(function() tampil(false) end)
-buka.Activated:Connect(function() tampil(true) end)
+buka.Activated:Connect(function()
+	if not buka:GetAttribute("baruDigeser") then tampil(true) end -- habis digeser = bukan klik
+end)
+
+---------------------------------------------------------------- LOGO TOMBOL BUKA (Biverr#1, kanan atas)
+-- gambar BY1_logo_1.png .. BY1_logo_8.png diambil dari folder workspace executor, kalau belum ada
+-- di-download dari LINK. Executor yang gak bisa muat file lokal tetap pakai tombol #1 biasa.
+;(function()
+	local LINK = "https://raw.githubusercontent.com/fathirraihan0-debug/biverr-musik/main/"
+	local LEBAR_HP, LEBAR_PC = 130, 220 -- lebar logo (pixel). kecilin / gedein di sini
+	local LEMBAR, PER_LEMBAR, KOLOM, JUMLAH, FPS = 8, 40, 4, 300, 12
+	local FILE_POSISI = "BY1_logo_posisi.txt" -- PC: posisi hasil geser disimpan di sini
+
+	local hp = UIS.TouchEnabled and not UIS.KeyboardEnabled
+	local lebar, tinggi = hp and 48 or 64, hp and 48 or 64 -- ukuran tombol #1 cadangan
+	-- jarak dari tepi kanan & atas. di PC agak ke kiri biar gak ketutup daftar pemain Roblox
+	local kanan, atas = hp and 8 or 210, 8
+
+	local function taruh()
+		local layar = gui.AbsoluteSize
+		if layar.X > 0 then
+			kanan = math.clamp(kanan, 0, math.max(layar.X - lebar, 0))
+			atas = math.clamp(atas, 0, math.max(layar.Y - tinggi, 0))
+		end
+		buka.Position = UDim2.new(1, -(kanan + lebar / 2), 0, atas + tinggi / 2)
+	end
+
+	if not hp then
+		pcall(function()
+			if isfile and isfile(FILE_POSISI) then
+				local x, y = string.match(readfile(FILE_POSISI), "^(%d+),(%d+)$")
+				if x then kanan, atas = tonumber(x), tonumber(y) end
+			end
+		end)
+	end
+	buka.Size = UDim2.fromOffset(lebar, tinggi)
+	taruh()
+
+	-- PC: tombol bisa digeser pakai mouse (klik biasa tetap buka panel)
+	if not hp then
+		local tahan, awal, kananAwal, atasAwal = false, nil, 0, 0
+		buka.InputBegan:Connect(function(input)
+			if input.UserInputType ~= Enum.UserInputType.MouseButton1 then return end
+			tahan, awal, kananAwal, atasAwal = true, input.Position, kanan, atas
+			buka:SetAttribute("baruDigeser", false)
+		end)
+		sambung(UIS.InputChanged, function(input)
+			if not tahan or input.UserInputType ~= Enum.UserInputType.MouseMovement then return end
+			local d = input.Position - awal
+			if not buka:GetAttribute("baruDigeser") and math.abs(d.X) + math.abs(d.Y) < 6 then return end
+			buka:SetAttribute("baruDigeser", true)
+			kanan, atas = math.floor(kananAwal - d.X), math.floor(atasAwal + d.Y)
+			taruh()
+		end)
+		sambung(UIS.InputEnded, function(input)
+			if not tahan or input.UserInputType ~= Enum.UserInputType.MouseButton1 then return end
+			tahan = false
+			if buka:GetAttribute("baruDigeser") then
+				pcall(function() writefile(FILE_POSISI, math.floor(kanan) .. "," .. math.floor(atas)) end)
+			end
+		end)
+	end
+
+	task.spawn(function()
+		local ok, pesan = pcall(function()
+			local ambil = getcustomasset or getsynasset
+			assert(ambil and writefile and isfile, "executor tidak bisa memuat gambar")
+			local aset = {}
+			for i = 1, LEMBAR do
+				local file = "BY1_logo_" .. i .. ".png"
+				if not isfile(file) then
+					local data = game:HttpGet(LINK .. file)
+					assert(string.sub(data, 2, 4) == "PNG", "link bukan gambar PNG: " .. file)
+					writefile(file, data)
+				end
+				aset[i] = ambil(file)
+			end
+			if not gui.Parent then return end
+
+			-- semua lembar dipasang sekaligus (yang tidak dipakai dibuat transparan) biar gak kedip
+			local gambar = {}
+			for i = 1, LEMBAR do
+				gambar[i] = buat("ImageLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
+					Image = aset[i], ImageTransparency = 1, ImageRectSize = Vector2.new(254, 93), ZIndex = 3 }, buka)
+			end
+			pcall(function() game:GetService("ContentProvider"):PreloadAsync(gambar) end)
+			if not gui.Parent then return end
+
+			-- tombol bulatnya disembunyikan, tinggal logo
+			buka.Text, buka.BackgroundTransparency = "", 1
+			local garis = buka:FindFirstChildOfClass("UIStroke")
+			if garis then garis.Enabled = false end
+			lebar = hp and LEBAR_HP or LEBAR_PC
+			tinggi = math.floor(lebar * 93 / 254 + 0.5)
+			buka.Size = UDim2.fromOffset(lebar, tinggi)
+			taruh()
+
+			local mulai, frameLama, lembarLama = os.clock(), -1, 1
+			sambung(RunService.RenderStepped, function()
+				if not buka.Visible then return end
+				local f = math.floor((os.clock() - mulai) * FPS) % JUMLAH
+				if f == frameLama then return end
+				frameLama = f
+				local n, k = math.floor(f / PER_LEMBAR) + 1, f % PER_LEMBAR
+				gambar[n].ImageRectOffset = Vector2.new(k % KOLOM * 256 + 1, math.floor(k / KOLOM) * 96 + 1)
+				gambar[lembarLama].ImageTransparency = 1
+				gambar[n].ImageTransparency = 0
+				lembarLama = n
+			end)
+		end)
+		if not ok then warn("[Panel by #1] logo:", pesan) end
+	end)
+end)()
 
 -- animasi karakter mini
 sambung(RunService.RenderStepped, function(dt)
