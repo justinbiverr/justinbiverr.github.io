@@ -7818,6 +7818,20 @@ do
 		local w = Instance.new("Weld")
 		w.Part0, w.Part1, w.C0, w.C1 = head, p, c0, c1
 		w.Parent = p
+		if a.kepala and p:IsA("MeshPart") then
+			-- Roblox cuma nyampur tekstur face + warna kulit di kepala asli. Di tempelan, bagian kosongnya jadi item.
+			-- Jadi dibikin 2 lapis: bawahnya warna kulit polos, atasnya tekstur face yang tembus pandang
+			local kulit = p:Clone()
+			kulit:ClearAllChildren()
+			kulit.Name, kulit.TextureID, kulit.Transparency = "BY1_Kulit", "", 0
+			kulit.Size = p.Size * 0.996
+			local las = Instance.new("WeldConstraint")
+			las.Part0, las.Part1 = p, kulit
+			las.Parent = kulit
+			kulit.Parent = p
+			p.Transparency = 0.02 -- harus sedikit di atas 0 biar bagian kosong teksturnya tembus
+			print(string.format("[Panel by #1] face: warna kulit %d,%d,%d", head.Color.R * 255, head.Color.G * 255, head.Color.B * 255))
+		end
 		p.Parent = char
 		return p
 	end
@@ -7939,38 +7953,59 @@ do
 
 	tulisan(listItem, "FACE TRENDING", 4, 96, 300, 22, 12, TEKS, Enum.Font.GothamBlack)
 	local ketFace = tulisan(listItem, "", 4, 120, 450, 20, 11, REDUP)
-	local waktuFace, memuatFace, tombolFace = nil, false, {}
+	local FILE_FACE = "BY1_face_trending.json" -- daftar terakhir disimpan di sini
+	local Http = game:GetService("HttpService")
+	local waktuFace, mulaiFace, tombolFace = nil, nil, {}
+
+	local function gambarFace(hasil)
+		ketFace.Visible = false
+		for _, b in ipairs(tombolFace) do b:Destroy() end
+		table.clear(tombolFace)
+		for i, it in ipairs(hasil) do
+			local b = tombol(listItem, 4 + ((i - 1) % 6) * 75, 120 + math.floor((i - 1) / 6) * 94, 72, 90, "", MATI, 10)
+			buat("ImageLabel", { Position = UDim2.fromOffset(8, 4), Size = UDim2.fromOffset(56, 56),
+				BackgroundTransparency = 1, ZIndex = 3,
+				Image = "rbxthumb://type=BundleThumbnail&id=" .. it.Id .. "&w=150&h=150" }, b)
+			local teks = tulisan(b, it.Name, 3, 60, 66, 28, 9, TEKS, Enum.Font.GothamBold, TENGAH)
+			teks.TextWrapped = true
+			teks.TextTruncate = Enum.TextTruncate.AtEnd
+			b.Activated:Connect(function()
+				pakaiFace("face:b" .. it.Id, it.Name, function() return muatBundle(it.Id) end)
+			end)
+			table.insert(tombolFace, b)
+		end
+		listItem.CanvasSize = UDim2.fromOffset(0, 120 + math.ceil(#hasil / 6) * 94 + 4)
+	end
+
 	local function isiFace()
-		if memuatFace or (waktuFace and os.clock() - waktuFace < 300) or not env.BY1_CariBundle then return end
-		memuatFace = true
+		if (waktuFace and os.clock() - waktuFace < 300) or not env.BY1_CariBundle then return end
+		if mulaiFace and os.clock() - mulaiFace < 15 then return end -- masih nunggu Roblox
+		local mulai = os.clock()
+		mulaiFace = mulai
 		ketFace.Text, ketFace.Visible = "Memuat face trending...", #tombolFace == 0
+		task.delay(8, function()
+			if mulaiFace == mulai then ketFace.Text = "Marketplace Roblox lagi lambat, tunggu bentar..." end
+		end)
 		task.spawn(function()
 			local hasil = env.BY1_CariBundle("dynamichead", "bestselling")
-			memuatFace = false
+			if mulaiFace == mulai then mulaiFace = nil end
 			if not listItem.Parent then return end
 			if not hasil or #hasil == 0 then
 				ketFace.Text = "Daftar face gagal dimuat, buka lagi menu ini buat coba ulang"
 				return
 			end
-			waktuFace, ketFace.Visible = os.clock(), false
-			for _, b in ipairs(tombolFace) do b:Destroy() end
-			table.clear(tombolFace)
-			for i, it in ipairs(hasil) do
-				local b = tombol(listItem, 4 + ((i - 1) % 6) * 75, 120 + math.floor((i - 1) / 6) * 94, 72, 90, "", MATI, 10)
-				buat("ImageLabel", { Position = UDim2.fromOffset(8, 4), Size = UDim2.fromOffset(56, 56),
-					BackgroundTransparency = 1, ZIndex = 3,
-					Image = "rbxthumb://type=BundleThumbnail&id=" .. it.Id .. "&w=150&h=150" }, b)
-				local teks = tulisan(b, it.Name, 3, 60, 66, 28, 9, TEKS, Enum.Font.GothamBold, TENGAH)
-				teks.TextWrapped = true
-				teks.TextTruncate = Enum.TextTruncate.AtEnd
-				b.Activated:Connect(function()
-					pakaiFace("face:b" .. it.Id, it.Name, function() return muatBundle(it.Id) end)
-				end)
-				table.insert(tombolFace, b)
-			end
-			listItem.CanvasSize = UDim2.fromOffset(0, 120 + math.ceil(#hasil / 6) * 94 + 4)
+			waktuFace = os.clock()
+			local daftarFace = {}
+			for _, it in ipairs(hasil) do table.insert(daftarFace, { Id = it.Id, Name = it.Name }) end
+			gambarFace(daftarFace)
+			print(string.format("[Panel by #1] face trending: %d item, %.1f dtk", #daftarFace, os.clock() - mulai))
+			pcall(function() writefile(FILE_FACE, Http:JSONEncode(daftarFace)) end)
 		end)
 	end
+	pcall(function() -- daftar dari execute sebelumnya langsung tampil
+		if isfile(FILE_FACE) then gambarFace(Http:JSONDecode(readfile(FILE_FACE))) end
+	end)
+	env.BY1_SiapFace = isiFace -- dipanggil begitu pencari bundle siap
 	larp:GetPropertyChangedSignal("Visible"):Connect(function()
 		if larp.Visible then isiFace() end
 	end)
@@ -9075,7 +9110,11 @@ end
 			or kamera:FindFirstChild("BY1_Raksasa") ~= nil
 		for v in pairs(boneka.asli) do v.LocalTransparencyModifier = dekat and 1 or 0 end
 		for _, x in pairs(boneka.kaki) do x.obj.LocalTransparencyModifier = dekat and 1 or 0 end
-		for _, x in pairs(boneka.larp) do x.obj.LocalTransparencyModifier = dekat and 1 or 0 end
+		for _, x in pairs(boneka.larp) do
+			x.obj.LocalTransparencyModifier = dekat and 1 or 0
+			local kulit = x.obj:FindFirstChild("BY1_Kulit")
+			if kulit then kulit.LocalTransparencyModifier = dekat and 1 or 0 end
+		end
 
 		-- sembunyikan badan asli
 		for _, v in ipairs(char:GetChildren()) do
@@ -9276,6 +9315,7 @@ end
 
 	env.BY1_BukaAnim = function() bukaPanel(panelAnim) bukaAnim() end
 	env.BY1_CariBundle, env.BY1_DetailBundle = cariBundle, detailBundle -- dipakai menu Face
+	if env.BY1_SiapFace then env.BY1_SiapFace() end -- daftar face disiapin dari awal
 	env.BY1_BukaBody = function() bukaPanel(panelBody) bukaBody() end
 	env.BY1_BersihAnimBody = function()
 		resetAnim()
