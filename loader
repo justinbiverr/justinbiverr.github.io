@@ -445,7 +445,12 @@ local function updateKepala(char, humanoid, cfg, simpan)
 	local head = char:FindFirstChild("Head")
 	if not head then return end
 
-	if cfg.headless then
+	local pakaiFace = false
+	for _, d in pairs(cfg.aks or {}) do
+		if d.kepala then pakaiFace = true end
+	end
+
+	if cfg.headless or pakaiFace then
 		-- 0.99, bukan 1: kalau kepala transparan penuh, Roblox ikut nyembunyiin display name & darah
 		if simpan[head] == nil then simpan[head] = head.Transparency end
 		head.Transparency = 0.99
@@ -7713,7 +7718,7 @@ for i, e in ipairs(DAFTAR_EFEK) do
 	end)
 end
 
----------------------------------------------------------------- LARP ACCESSORIES
+---------------------------------------------------------------- LARP FACE & ACCESSORIES
 local bersihAks -- dipakai waktu panel dimatikan
 
 do
@@ -7727,12 +7732,14 @@ do
 		local b = tombol(kartu, x, y, 220, 34, "", KARTU, 12)
 		tepi(b, TEPI, 1)
 		ikutTema(kotak(b, 10, 8, 4, 18, PUTIH, 2, 2), "BackgroundColor3")
-		tulisan(b, judul, 22, 0, 164, 34, 13, TEKS, Enum.Font.GothamBlack)
+		local label = tulisan(b, judul, 22, 0, 166, 34, 13, TEKS, Enum.Font.GothamBlack)
+		label.TextScaled = true -- judul panjang otomatis dikecilin
+		buat("UITextSizeConstraint", { MaxTextSize = 13 }, label)
 		tulisan(b, "›", 190, 0, 16, 34, 16, REDUP, Enum.Font.GothamBlack, Enum.TextXAlignment.Right)
 		b.Activated:Connect(aksi)
 	end
 
-	menu(4, 160, "Larp accessories", function() bukaPanel(larp) end)
+	menu(4, 160, "Larp Face & Accessories", function() bukaPanel(larp) end)
 	menu(232, 160, "Pasang ke pemain lain", function() bukaPanel(daftar) end)
 	menu(4, 199, "Baju & Celana", function() bukaPanel(bajuPanel) end)
 	menu(232, 199, "Emote", function() bukaPanel(emotePanel) end)
@@ -7740,13 +7747,19 @@ do
 	menu(232, 238, "Body & Bundle", function() if env.BY1_BukaBody then env.BY1_BukaBody() end end)
 	kecil(daftar, 4, 4, 100, "‹ Kembali", function() bukaPanel(kartu) end)
 	kecil(larp, 4, 4, 100, "‹ Kembali", function() bukaPanel(kartu) end)
-	tulisan(larp, "LARP ACCESSORIES", 116, 4, 300, 28, 12, TEKS, Enum.Font.GothamBlack)
+	tulisan(larp, "LARP FACE & ACCESSORIES", 116, 4, 300, 28, 12, TEKS, Enum.Font.GothamBlack)
 
-	local listItem = kotak(larp, 0, 72, 462, 92)
+	local listItem = buat("ScrollingFrame", { Position = UDim2.fromOffset(0, 72), Size = UDim2.fromOffset(462, 192),
+		BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 4,
+		ScrollingDirection = Enum.ScrollingDirection.Y, CanvasSize = UDim2.fromOffset(0, 144) }, larp)
+	ikutTema(listItem, "ScrollBarImageColor3")
 	local cariID = kotak(larp, 0, 72, 462, 92)
 	cariID.Visible = false
 	local atur = kotak(larp, 0, 166, 462, 96)
 	atur.Visible = false
+	atur:GetPropertyChangedSignal("Visible"):Connect(function() -- daftar diciutin kalau slider muncul
+		listItem.Size = UDim2.fromOffset(462, atur.Visible and 92 or 192)
+	end)
 	local judulAcc = tulisan(atur, "", 4, 0, 350, 28, 12, TEKS, Enum.Font.GothamBlack)
 	local dipilih = nil
 	local terpasang = {} -- [Player] = { [id] = { part, data } }
@@ -7769,20 +7782,36 @@ do
 		if not head then return end
 		local p = a.asli:Clone()
 		for _, v in ipairs(p:GetDescendants()) do
-			if v:IsA("LuaSourceContainer") or v:IsA("JointInstance") then v:Destroy() end
+			if v:IsA("LuaSourceContainer") or v:IsA("JointInstance") or (a.kepala and v:IsA("Constraint")) then v:Destroy() end
 		end
-		local at = p:FindFirstChildOfClass("Attachment")
-		local tempel = at and head:FindFirstChild(at.Name)
-		local mesh = p:FindFirstChildOfClass("SpecialMesh")
-		if mesh then
-			mesh.Scale, mesh.Offset = mesh.Scale * a.besar, mesh.Offset * a.besar
+		local c0, c1
+		if a.kepala then -- face = kepala baru, ditumpuk pas di sambungan leher
+			local hum = char:FindFirstChildOfClass("Humanoid")
+			local hs = hum and hum:FindFirstChild("HeadScale")
+			local k = a.besar * (hs and hs.Value or 1)
+			p.Size = p.Size * k
+			p.Color, p.Transparency = head.Color, 0
+			local leher, leherBaru = head:FindFirstChild("NeckRigAttachment"), p:FindFirstChild("NeckRigAttachment")
+			local dasar = CFrame.new()
+			c1 = CFrame.new()
+			if leher and leherBaru then
+				dasar, c1 = leher.CFrame, CFrame.new(leherBaru.Position * k)
+			end
+			c0 = CFrame.new(0, a.naik, 0) * dasar * CFrame.Angles(0, math.rad(a.putar), math.rad(a.miring))
 		else
-			p.Size = p.Size * a.besar
+			local at = p:FindFirstChildOfClass("Attachment")
+			local tempel = at and head:FindFirstChild(at.Name)
+			local mesh = p:FindFirstChildOfClass("SpecialMesh")
+			if mesh then
+				mesh.Scale, mesh.Offset = mesh.Scale * a.besar, mesh.Offset * a.besar
+			else
+				p.Size = p.Size * a.besar
+			end
+			c0 = CFrame.new(0, a.naik, 0)
+				* (tempel and tempel.CFrame or CFrame.new(0, head.Size.Y / 2, 0))
+				* CFrame.Angles(0, math.rad(a.putar), math.rad(a.miring))
+			c1 = at and (at.CFrame - at.Position * (1 - a.besar)) or CFrame.new()
 		end
-		local c0 = CFrame.new(0, a.naik, 0)
-			* (tempel and tempel.CFrame or CFrame.new(0, head.Size.Y / 2, 0))
-			* CFrame.Angles(0, math.rad(a.putar), math.rad(a.miring))
-		local c1 = at and (at.CFrame - at.Position * (1 - a.besar)) or CFrame.new()
 		p.Name, p.Anchored, p.CanCollide, p.Massless = "BY1_Acc", false, false, true
 		p.CanTouch, p.CanQuery = false, false
 		p.CFrame = head.CFrame * c0 * c1:Inverse()
@@ -7795,18 +7824,19 @@ do
 
 	sambung(RunService.RenderStepped, function()
 		for _, pemain in ipairs(Players:GetPlayers()) do
-			local mau = cfgUntuk(pemain).aks or {}
+			local cfg = cfgUntuk(pemain)
+			local mau = cfg.aks or {}
 			local t = terpasang[pemain] or {}
 			terpasang[pemain] = t
 			local char = (next(mau) or next(t)) and karakterUntuk(pemain)
 			for id, x in pairs(t) do
-				if mau[id] ~= x.data or x.part.Parent ~= char then
+				if mau[id] ~= x.data or x.part.Parent ~= char or (x.data.kepala and cfg.headless) then
 					x.part:Destroy()
 					t[id] = nil
 				end
 			end
 			for id, data in pairs(mau) do
-				if char and not t[id] then
+				if char and not t[id] and not (data.kepala and cfg.headless) then
 					local part = pasangAcc(data, char)
 					if part then t[id] = { part = part, data = data } end
 				end
@@ -7851,6 +7881,99 @@ do
 	local function tutupAtur()
 		dipilih, atur.Visible = nil, false
 	end
+
+	-- FACE: ambil kepala (dynamic head) dari Marketplace
+	local function muatKepala(isi) -- isi = { Head = id } atau { Face = id }
+		local d = Instance.new("HumanoidDescription")
+		for k, v in pairs(isi) do d[k] = v end
+		local m
+		if not pcall(function() m = Players:CreateHumanoidModelFromDescription(d, Enum.HumanoidRigType.R15) end) then
+			pcall(function() m = Players:CreateHumanoidModelFromDescriptionAsync(d, Enum.HumanoidRigType.R15) end)
+		end
+		local head = m and m:FindFirstChild("Head")
+		local salinan = head and head:Clone()
+		if m then m:Destroy() end
+		return salinan
+	end
+	local function muatBundle(id)
+		local info = env.BY1_DetailBundle and env.BY1_DetailBundle(id)
+		for _, item in ipairs(info and info.Items or {}) do
+			if item.Type == "UserOutfit" then
+				local desc
+				if not pcall(function() desc = Players:GetHumanoidDescriptionFromOutfitId(item.Id) end) then
+					pcall(function() desc = Players:GetHumanoidDescriptionFromOutfitIdAsync(item.Id) end)
+				end
+				if desc and desc.Head ~= 0 then return muatKepala({ Head = desc.Head, Face = desc.Face }) end
+			end
+		end
+	end
+
+	local giliranFace = 0
+	local function pakaiFace(kunci, nama, ambil)
+		giliranFace = giliranFace + 1
+		local giliran = giliranFace
+		local data = punya(kunci)
+		if not data then
+			local awal = target
+			notif("Memuat face...")
+			local h = ambil()
+			if giliran ~= giliranFace or target ~= awal then return end
+			if not h then notif("Face gagal dimuat") return end
+			data = { asli = h, nama = nama, kepala = true, naik = 0, besar = 1, miring = 0, putar = 0 }
+			local c = cfgUbah()
+			local baru = {} -- face cuma bisa satu, aksesoris lain tetap
+			for id, x in pairs(c.aks or {}) do
+				if not x.kepala then baru[id] = x end
+			end
+			baru[kunci] = data
+			c.aks, c.headless = baru, false -- Headless dimatiin biar face kelihatan
+			catUI()
+			catDaftar()
+			reaksi(true)
+			notif("Face dipakai")
+		end
+		dipilih = kunci
+		judulAcc.Text = data.nama .. " → " .. namaTarget()
+		atur.Visible = true
+	end
+
+	tulisan(listItem, "FACE TRENDING", 4, 96, 300, 22, 12, TEKS, Enum.Font.GothamBlack)
+	local ketFace = tulisan(listItem, "", 4, 120, 450, 20, 11, REDUP)
+	local waktuFace, memuatFace, tombolFace = nil, false, {}
+	local function isiFace()
+		if memuatFace or (waktuFace and os.clock() - waktuFace < 300) or not env.BY1_CariBundle then return end
+		memuatFace = true
+		ketFace.Text, ketFace.Visible = "Memuat face trending...", #tombolFace == 0
+		task.spawn(function()
+			local hasil = env.BY1_CariBundle("dynamichead", "bestselling")
+			memuatFace = false
+			if not listItem.Parent then return end
+			if not hasil or #hasil == 0 then
+				ketFace.Text = "Daftar face gagal dimuat, buka lagi menu ini buat coba ulang"
+				return
+			end
+			waktuFace, ketFace.Visible = os.clock(), false
+			for _, b in ipairs(tombolFace) do b:Destroy() end
+			table.clear(tombolFace)
+			for i, it in ipairs(hasil) do
+				local b = tombol(listItem, 4 + ((i - 1) % 6) * 75, 120 + math.floor((i - 1) / 6) * 94, 72, 90, "", MATI, 10)
+				buat("ImageLabel", { Position = UDim2.fromOffset(8, 4), Size = UDim2.fromOffset(56, 56),
+					BackgroundTransparency = 1, ZIndex = 3,
+					Image = "rbxthumb://type=BundleThumbnail&id=" .. it.Id .. "&w=150&h=150" }, b)
+				local teks = tulisan(b, it.Name, 3, 60, 66, 28, 9, TEKS, Enum.Font.GothamBold, TENGAH)
+				teks.TextWrapped = true
+				teks.TextTruncate = Enum.TextTruncate.AtEnd
+				b.Activated:Connect(function()
+					pakaiFace("face:b" .. it.Id, it.Name, function() return muatBundle(it.Id) end)
+				end)
+				table.insert(tombolFace, b)
+			end
+			listItem.CanvasSize = UDim2.fromOffset(0, 120 + math.ceil(#hasil / 6) * 94 + 4)
+		end)
+	end
+	larp:GetPropertyChangedSignal("Visible"):Connect(function()
+		if larp.Visible then isiFace() end
+	end)
 	larp:GetPropertyChangedSignal("Visible"):Connect(tutupAtur)
 	judulTarget:GetPropertyChangedSignal("Text"):Connect(tutupAtur)
 
@@ -7868,13 +7991,35 @@ do
 	end
 
 	local isian = buat("TextBox", { Position = UDim2.fromOffset(4, 4), Size = UDim2.fromOffset(360, 28),
-		BackgroundColor3 = DALAM, BorderSizePixel = 0, Text = "", PlaceholderText = "Tempel ID atau link item Roblox",
+		BackgroundColor3 = DALAM, BorderSizePixel = 0, Text = "", PlaceholderText = "Tempel ID atau link item / face",
 		TextColor3 = TEKS, TextSize = 12, Font = Enum.Font.GothamMedium, ClearTextOnFocus = false }, cariID)
 	bulat(isian, 8)
 	kecil(cariID, 372, 4, 80, "Pakai", function()
-		local id = string.match(isian.Text, "%d+")
-		if id then tambah(tonumber(id), "ID " .. id) else notif("Isi ID-nya dulu") end
+		local teks = isian.Text
+		local idBundle = string.match(teks, "bundles/(%d+)")
+		local id = tonumber(idBundle or string.match(teks, "catalog/(%d+)") or string.match(teks, "%d+"))
+		if not id then notif("Isi ID-nya dulu") return end
+		local function dariBundle()
+			pakaiFace("face:b" .. id, "Face " .. id, function() return muatBundle(id) end)
+		end
+		task.spawn(function()
+			if idBundle then dariBundle() return end
+			local ok, info = pcall(function() return game:GetService("MarketplaceService"):GetProductInfo(id) end)
+			local jenis = ok and info and info.AssetTypeId
+			if jenis == 79 or jenis == 17 then -- dynamic head
+				pakaiFace("face:" .. id, info.Name, function() return muatKepala({ Head = id }) end)
+			elseif jenis == 18 then -- face klasik
+				pakaiFace("face:" .. id, info.Name, function() return muatKepala({ Face = id }) end)
+			elseif jenis == 8 or (jenis and jenis >= 41 and jenis <= 47) or string.find(teks, "catalog/") then
+				tambah(id, "ID " .. id) -- aksesoris, termasuk aksesoris wajah
+			elseif env.BY1_DetailBundle and env.BY1_DetailBundle(id) then
+				dariBundle() -- angka doang, ternyata ID bundle
+			else
+				tambah(id, "ID " .. id)
+			end
+		end)
 	end)
+	tulisan(cariID, "Bisa ID / link: aksesoris, face (dynamic head), atau bundle face", 4, 40, 450, 20, 11, REDUP)
 
 	kecil(atur, 372, 0, 80, "Lepas", function()
 		if punya(dipilih) then simpanAks(dipilih, nil) end
@@ -8913,7 +9058,11 @@ end
 		-- headless, korblox, kepala polos tetap berlaku di badan bundle
 		for v, nilai in pairs(boneka.asli) do
 			local nama = v:IsA("Decal") and v.Parent and v.Parent.Name or v.Name
-			local tutup = (diri.headless and nama == "Head")
+			local pakaiFace = false
+			for _, d in pairs(diri.aks or {}) do
+				if d.kepala then pakaiFace = true end
+			end
+			local tutup = ((diri.headless or pakaiFace) and nama == "Head")
 				or (diri.Kanan and (nama == "RightUpperLeg" or nama == "RightLowerLeg" or nama == "RightFoot"))
 				or (diri.Kiri and (nama == "LeftUpperLeg" or nama == "LeftLowerLeg" or nama == "LeftFoot"))
 			local aks = v:FindFirstAncestorOfClass("Accessory")
@@ -9126,6 +9275,7 @@ end
 	end
 
 	env.BY1_BukaAnim = function() bukaPanel(panelAnim) bukaAnim() end
+	env.BY1_CariBundle, env.BY1_DetailBundle = cariBundle, detailBundle -- dipakai menu Face
 	env.BY1_BukaBody = function() bukaPanel(panelBody) bukaBody() end
 	env.BY1_BersihAnimBody = function()
 		resetAnim()
@@ -19817,6 +19967,7 @@ do
 		for _, v in ipairs(char:GetDescendants()) do
 			if v:IsA("BasePart") then
 				table.insert(t, v.Name .. v.Transparency .. tostring(v.Size))
+				if v:IsA("MeshPart") then table.insert(t, v.MeshId .. v.TextureID) end
 			elseif v:IsA("Weld") then
 				table.insert(t, tostring(v.C0))
 			elseif v:IsA("Shirt") then
