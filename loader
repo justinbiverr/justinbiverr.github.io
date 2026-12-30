@@ -16505,6 +16505,124 @@ end
 			end)
 		end
 
+		------------------------------------------------ TOOLS: GARUK & SUJUD (emote, kelihatan semua pemain)
+		local EMOTE_TOOL = { Garuk = 121550235574040, Sujud = 132274872521428 }
+		local punya, dipakai, alat, lintasan, nomorTool = {}, {}, {}, {}, {}
+		local lamaSujud
+
+		local function muatEmoteTool(humanoid, id)
+			local animator = humanoid:FindFirstChildOfClass("Animator")
+			if not animator then return nil end
+			-- cara 1: ID emote katalog
+			local ok, obj = pcall(function() return game:GetObjects(url(id))[1] end)
+			if ok and obj then
+				local anim = obj:IsA("Animation") and obj or obj:FindFirstChildWhichIsA("Animation", true)
+				if anim then
+					local berhasil, t = pcall(function() return animator:LoadAnimation(anim) end)
+					if berhasil then return t end
+				end
+			end
+			-- cara 2: lewat daftar emote
+			local berhasil, main, t = pcall(function()
+				humanoid:FindFirstChildOfClass("HumanoidDescription"):AddEmote("BY1A_" .. id, id)
+				return humanoid:PlayEmoteAndGetAnimTrackById(id)
+			end)
+			if berhasil and main and t then
+				t:Stop(0)
+				return t
+			end
+			-- cara 3: ternyata ID animasi biasa
+			local jadi, t2 = pcall(function()
+				return animator:LoadAnimation(buat("Animation", { AnimationId = "rbxassetid://" .. id }, nil))
+			end)
+			if jadi then
+				local batas = os.clock() + 3
+				while t2.Length == 0 and os.clock() < batas do task.wait(0.1) end
+				if t2.Length > 0 then return t2 end
+			end
+		end
+
+		local function lepasTool(nama)
+			dipakai[nama] = false
+			nomorTool[nama] = (nomorTool[nama] or 0) + 1
+			if lintasan[nama] then
+				pcall(function() lintasan[nama]:Stop(0.25) end)
+				lintasan[nama] = nil
+			end
+			if nama == "Sujud" and lamaSujud then
+				local h = lamaSujud[1]
+				if h.Parent then h.WalkSpeed, h.JumpPower, h.JumpHeight = lamaSujud[2], lamaSujud[3], lamaSujud[4] end
+				lamaSujud = nil
+			end
+		end
+
+		local function pakaiTool(nama)
+			local _, hum = karakterSiap()
+			if not hum or hum.Health <= 0 then return end
+			if hum.RigType ~= Enum.HumanoidRigType.R15 then notif(nama .. " cuma bisa di R15") return end
+			lepasTool(nama)
+			dipakai[nama] = true
+			local giliran = nomorTool[nama]
+			task.spawn(function()
+				local t = muatEmoteTool(hum, EMOTE_TOOL[nama])
+				if giliran ~= nomorTool[nama] then return end -- keburu dilepas
+				if not t then notif("Emote " .. nama .. " gagal dimuat") return end
+				t.Priority, t.Looped = Enum.AnimationPriority.Action4, true
+				t:Play(0.25)
+				lintasan[nama] = t
+				if nama == "Sujud" then
+					lamaSujud = { hum, hum.WalkSpeed, hum.JumpPower, hum.JumpHeight }
+					hum.WalkSpeed, hum.JumpPower, hum.JumpHeight = 0, 0, 0
+				end
+			end)
+		end
+
+		local function buatTool(nama)
+			local tas = player:FindFirstChildOfClass("Backpack")
+			if not tas then return nil end
+			local t = buat("Tool", { Name = nama, RequiresHandle = false, CanBeDropped = false }, nil)
+			t.Equipped:Connect(function()
+				pakaiTool(nama)
+				catTroll()
+			end)
+			t.Unequipped:Connect(function()
+				lepasTool(nama)
+				catTroll()
+			end)
+			t.Parent = tas
+			alat[nama] = t
+			return t
+		end
+
+		local function buangTool(nama)
+			punya[nama] = false
+			lepasTool(nama)
+			if alat[nama] then alat[nama]:Destroy() alat[nama] = nil end
+		end
+
+		local function ambilTool(nama)
+			buangTool(nama)
+			local _, hum = karakterSiap()
+			local t = hum and buatTool(nama)
+			if not t then notif("Karakter belum siap") return end
+			punya[nama] = true
+			hum:EquipTool(t)
+		end
+
+		local function bersihTools()
+			for nama in pairs(EMOTE_TOOL) do buangTool(nama) end
+		end
+
+		sambung(player.CharacterAdded, function() -- tool yang dimiliki dibalikin setelah respawn
+			for nama in pairs(EMOTE_TOOL) do lepasTool(nama) end
+			task.delay(1.5, function()
+				for nama in pairs(EMOTE_TOOL) do
+					if punya[nama] and not (alat[nama] and alat[nama].Parent) then buatTool(nama) end
+				end
+				catTroll()
+			end)
+		end)
+
 		------------------------------------------------ MATIKAN SEMUA
 		local function matikanSemua()
 			setCreepy(false)
@@ -16512,6 +16630,7 @@ end
 			setFitur.freeze(false)
 			stopRaksasa()
 			buangBonk()
+			bersihTools()
 			catTroll()
 		end
 		env.BY1_BersihTroll = matikanSemua
@@ -16525,15 +16644,15 @@ end
 		end)
 
 		------------------------------------------------ KARTU DI DAFTAR UNIVERSAL
-		local f = { kunci = "troll", judul = "Troll", jenis = "TROLL", ket = "Kumpulan fitur jahil",
+		local f = { kunci = "troll", judul = "Trolling", jenis = "TROLLING", ket = "Kumpulan fitur jahil",
 			info = "Pilih fiturnya di bawah.", tanpaSaklar = true }
 		table.insert(FITUR, f)
 		local kartuT = tombol(listFitur, 6, 2 + (#FITUR - 1) * 66, 220, 60, "", KARTU, 14)
 		local garis = tepi(kartuT, TEPI, 2)
 		tulisan(kartuT, f.judul, 12, 9, 148, 20, 14, TEKS, Enum.Font.GothamBlack)
-		local lencana = kotak(kartuT, 12, 35, 50, 16, MATI, 8, 2)
-		tulisan(lencana, f.jenis, 0, 0, 50, 16, 9, TEKS, Enum.Font.GothamBlack, TENGAH)
-		tulisan(kartuT, f.ket, 69, 35, 148, 16, 10, REDUP)
+		local lencana = kotak(kartuT, 12, 35, 60, 16, MATI, 8, 2)
+		tulisan(lencana, f.jenis, 0, 0, 60, 16, 9, TEKS, Enum.Font.GothamBlack, TENGAH)
+		tulisan(kartuT, f.ket, 79, 35, 138, 16, 10, REDUP)
 		kartuT.Activated:Connect(function()
 			dipilih = f.kunci
 			catUniversal()
@@ -16562,6 +16681,8 @@ end
 			{ "Freeze", "VISUAL", "Es & salju cuma di layar kamu." },
 			{ "Giant", "VISUAL", "Ukuran cuma berubah di layar kamu." },
 			{ "Bonk", "VISUAL", "Pukulan baseball & bintang pusing." },
+			{ "Garuk", "SERVER", "Tool emote garuk. Khusus R15." },
+			{ "Sujud", "SERVER", "Tool emote sujud. Khusus R15." },
 		}
 		local sub, subTombol, subAktif = {}, {}, 1
 		tepi(kotak(isi.troll, 12, 0, 112, 282, KARTU, 14), TEPI, 1)
@@ -16574,7 +16695,7 @@ end
 		kotak(kartuIsi, 14, 56, 298, 1, TEPI)
 
 		for i, m in ipairs(MENU) do
-			local b = tombol(isi.troll, 18, 6 + (i - 1) * 55, 100, 48, m[1], MATI, 10)
+			local b = tombol(isi.troll, 18, 7 + (i - 1) * 39, 100, 34, m[1], MATI, 9)
 			b.TextSize = 12
 			subTombol[i] = b
 			sub[i] = kotak(kartuIsi, 0, 64, 326, 210)
@@ -16658,13 +16779,13 @@ end
 		end
 
 		label(sub[1], 0, "Kecepatan")
-		deretPilih(sub[1], 18, { { "Lambat", 0.5 }, { "Normal", 1 }, { "Cepat", 1.8 } },
+		deretPilih(sub[1], 16, { { "Lambat", 0.5 }, { "Normal", 1 }, { "Cepat", 1.8 } },
 		function() return lajuCreepy end, function(v) lajuCreepy = v end)
-		label(sub[1], 56, "Gaya jalan")
-		deretPilih(sub[1], 74, { { "Zombie", false }, { "Patah-patah", true } },
+		label(sub[1], 52, "Gaya jalan")
+		deretPilih(sub[1], 68, { { "Zombie", false }, { "Patah-patah", true } },
 		function() return patah end, function(v) patah = v end)
-		label(sub[1], 112, "Mata merah (cuma di kamu)")
-		deretPilih(sub[1], 130, { { "Nyala", true }, { "Mati", false } },
+		label(sub[1], 104, "Mata merah (cuma di kamu)")
+		deretPilih(sub[1], 120, { { "Nyala", true }, { "Mati", false } },
 		function() return mataMerah end, function(v) mataMerah = v pasangMata() end)
 		tombolUtama(sub[1], function() return aktif.creepy end, setCreepy)
 
@@ -16675,12 +16796,12 @@ end
 		tombolUtama(sub[3], function() return aktif.freeze end, function(v) setFitur.freeze(v) end)
 
 		label(sub[4], 0, "Target")
-		pemilih(sub[4], 18, true, function() return sasaranRaksasa end, function(p)
+		pemilih(sub[4], 16, true, function() return sasaranRaksasa end, function(p)
 			sasaranRaksasa = p
 			if aktif.giant then mulaiRaksasa() end
 		end)
-		label(sub[4], 56, "Ukuran")
-		deretPilih(sub[4], 74, { { "2x", 2 }, { "3x", 3 }, { "5x", 5 } },
+		label(sub[4], 52, "Ukuran")
+		deretPilih(sub[4], 68, { { "2x", 2 }, { "3x", 3 }, { "5x", 5 } },
 		function() return kaliRaksasa end,
 		function(v)
 			kaliRaksasa = v
@@ -16692,12 +16813,28 @@ end
 		end)
 
 		label(sub[5], 0, "Target")
-		pemilih(sub[5], 18, false, function() return sasaranBonk end, function(p) sasaranBonk = p end)
-		label(sub[5], 56, "Jumlah pukulan")
-		deretPilih(sub[5], 74, { { "1x", 1 }, { "3x", 3 } },
+		pemilih(sub[5], 16, false, function() return sasaranBonk end, function(p) sasaranBonk = p end)
+		label(sub[5], 52, "Jumlah pukulan")
+		deretPilih(sub[5], 68, { { "1x", 1 }, { "3x", 3 } },
 		function() return jumlahPukul end, function(v) jumlahPukul = v end)
 		local pukul = tombol(sub[5], 14, 164, 298, 40, "PUKUL!", BLURPLE, 12)
 		pukul.Activated:Connect(bonk)
+
+		for i, nama in ipairs({ "Garuk", "Sujud" }) do
+			local induk = sub[5 + i]
+			status(induk, function() return dipakai[nama] end, nama .. " lagi dipakai",
+				"Ambil tool-nya, lalu pegang dari tas")
+			local b = tombol(induk, 14, 164, 298, 40, "", MATI, 12)
+			b.Activated:Connect(function()
+				if punya[nama] then buangTool(nama) else ambilTool(nama) end
+				catTroll()
+			end)
+			table.insert(segarkan, function()
+				b.Text = punya[nama] and "BUANG TOOL" or "AMBIL TOOL"
+				isiChrome(b, punya[nama], BLURPLE)
+				b.TextColor3 = punya[nama] and HITAM or TEKS
+			end)
+		end
 
 		table.insert(saatGantiTema, catTroll)
 		catTroll()
