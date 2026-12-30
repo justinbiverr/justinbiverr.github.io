@@ -16511,9 +16511,7 @@ end
 		-- yang paling atas dipakai pertama
 		local PILIHAN_EMOTE = {
 			Garuk = {
-				{ "Gatal", 80717221031017 },
-				{ "Kepala", 133755316797250 },
-				{ "Ala anjing", 132057458780040 },
+				{ "Gatal", 72042024 },
 			},
 			Sujud = {
 				{ "Dogeza", 140047944678027 },
@@ -16524,7 +16522,7 @@ end
 		local idDipilih = { Garuk = PILIHAN_EMOTE.Garuk[1][2], Sujud = PILIHAN_EMOTE.Sujud[1][2] }
 		local jalan = {} -- [nama] = { char, humanoid, track }
 		-- R6 tidak punya emote Marketplace: pakai animasi lengan bawaan Roblox yang dinyalakan-matikan cepat
-		local ANIM_GARUK_R6 = 182393478 -- animasi pegang tool R6
+		local ANIM_GARUK_R6 = 698251653 -- animasi pegang tool R6
 		local KOCOK_R6 = 0.11   -- detik tiap naik / turun (kecil = makin cepat)
 		local ANGKAT_R6 = 0.5   -- seberapa tinggi lengan diangkat (0 - 1)
 		local lamaSujud
