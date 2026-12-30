@@ -16505,256 +16505,68 @@ end
 			end)
 		end
 
-		------------------------------------------------ TOOLS: GARUK & SUJUD (gerakan lewat kode, cuma di layar kamu)
+		------------------------------------------------ TOOLS: GARUK & SUJUD (emote Marketplace, orang lain bisa liat)
 		local EMOTE_TOOL = { Garuk = true, Sujud = true }
-		local punya, dipakai, alat, nomorTool = {}, {}, {}, {}
-		local GERAK, jalan = {}, {} -- gerakan dibuat lewat kode, tanpa ID animasi
+		-- ganti / tambah emote di sini: { "Nama tombol", ID dari link roblox.com/catalog/ID/... }
+		-- yang paling atas dipakai pertama
+		local PILIHAN_EMOTE = {
+			Garuk = {
+				{ "Gatal", 80717221031017 },
+				{ "Kepala", 133755316797250 },
+				{ "Ala anjing", 132057458780040 },
+			},
+			Sujud = {
+				{ "Dogeza", 140047944678027 },
+				{ "Minta maaf", 96412032904736 },
+			},
+		}
+		local punya, dipakai, alat = {}, {}, {}
+		local idDipilih = { Garuk = PILIHAN_EMOTE.Garuk[1][2], Sujud = PILIHAN_EMOTE.Sujud[1][2] }
+		local jalan = {} -- [nama] = { char, humanoid, track }
+		-- R6 tidak punya emote Marketplace: pakai animasi lengan bawaan Roblox yang dinyalakan-matikan cepat
+		local ANIM_GARUK_R6 = 182393478 -- animasi pegang tool R6
+		local KOCOK_R6 = 0.11   -- detik tiap naik / turun (kecil = makin cepat)
+		local ANGKAT_R6 = 0.5   -- seberapa tinggi lengan diangkat (0 - 1)
 		local lamaSujud
 
-		GERAK.Garuk = (function()
-		-- SETELAN
-		local KE_KANAN = 0.40      -- jarak pergelangan ke kanan dari udel
-		local NAIK = -0.7          -- naik (+) atau turun (-)
-		local PANJANG_GARUK = 0.30 -- panjang tiap garukan
-		local KECEPATAN = 40
-		local function buatData(char)
-			local humanoid = char:FindFirstChildOfClass("Humanoid")
-			if not humanoid then return nil end
-			local r15 = humanoid.RigType == Enum.HumanoidRigType.R15
-
-			local torso = char:FindFirstChild(r15 and "LowerTorso" or "Torso")
-			local lenganAtas = char:FindFirstChild(r15 and "RightUpperArm" or "Right Arm")
-			local lenganBawah = char:FindFirstChild(r15 and "RightLowerArm" or "Right Arm")
-			local ujung = lenganBawah and lenganBawah:FindFirstChild(r15 and "RightWristRigAttachment" or "RightGripAttachment")
-			if not (torso and lenganAtas and ujung) then return nil end
-
-			local target = Instance.new("Attachment")
-			target.Name = "GarukTarget"
-			target.Parent = torso
-
-			local pole = Instance.new("Attachment")
-			pole.Name = "GarukPole"
-			pole.Position = Vector3.new(3, 0, 0.5) -- siku mengarah ke luar
-			pole.Parent = torso
-
-			local ik = Instance.new("IKControl")
-			ik.Type = Enum.IKControlType.Position
-			ik.ChainRoot = lenganAtas
-			ik.EndEffector = ujung
-			ik.Target = target
-			if r15 then ik.Pole = pole end
-			ik.SmoothTime = 0
-			ik.Weight = 0
-			ik.Parent = humanoid
-
-			local tangan = char:FindFirstChild("RightHand")
-			local kepala = char:FindFirstChild("Head")
-
-			return {
-				humanoid = humanoid,
-				ik = ik,
-				target = target,
-				pole = pole,
-				udel = Vector3.new(0, r15 and torso.Size.Y / 2 or -0.4, -torso.Size.Z / 2),
-				pergelangan = r15 and tangan and tangan:FindFirstChild("RightWrist") or nil,
-				leher = r15 and kepala and kepala:FindFirstChild("Neck") or nil,
-				bobot = 0,
-				tenaga = 0,
-				waktu = 0,
-				fase = 0,
-			}
-		end
-		local function hapus(d)
-			d.ik:Destroy()
-			d.target:Destroy()
-			d.pole:Destroy()
-			if d.pergelangan then d.pergelangan.Transform = CFrame.identity end
-			if d.leher then d.leher.Transform = CFrame.identity end
-		end
-		local function jalankan(d, dt)
-				d.waktu += dt
-
-				-- ritme: garuk, jeda sebentar, garuk lagi
-				local sasaran = (d.waktu % 1.75 < 1.4) and 1 or 0.1
-				d.tenaga += (sasaran - d.tenaga) * (1 - math.exp(-12 * dt))
-				d.fase += dt * (KECEPATAN + math.noise(d.waktu * 1.5, 0.5) * 6)
-
-				local gesek = math.cos(d.fase) * PANJANG_GARUK * d.tenaga
-				local angkat = math.max(0, -math.sin(d.fase)) * 0.08 * d.tenaga -- kuku diangkat saat naik
-				local geser = math.noise(d.waktu * 0.9, 7.1) * 0.15 -- titik garuk pindah dikit
-
-				d.target.Position = d.udel + Vector3.new(KE_KANAN + geser, NAIK + gesek, -0.15 - angkat)
-				d.ik.Weight = d.bobot
-
-				if d.pergelangan then
-					local kibas = CFrame.Angles(math.rad(math.cos(d.fase - 0.9) * 22 * d.tenaga), 0, 0)
-					d.pergelangan.Transform = d.pergelangan.Transform:Lerp(kibas, d.bobot)
-				end
-				if d.leher then
-					-- kepala agak nunduk
-					d.leher.Transform = d.leher.Transform:Lerp(CFrame.Angles(math.rad(-14), 0, 0), d.bobot)
-				end
-		end
-		return { buat = buatData, hapus = hapus, jalankan = jalankan, halus = 8 }
-		end)()
-
-		GERAK.Sujud = (function()
-		-- PENGATURAN
-		local LAMA_AYUNAN = 2.4 -- detik untuk satu kali memohon (kecil = makin cepat)
-		local GEMETAR = 1.5     -- getaran tangan saat memohon (0 = mati)
-		local LAMA_MAJU_MUNDUR = 1.2 -- detik untuk satu kali maju mundur
-		local JARAK_GOYANG = 28      -- seberapa jauh maju mundur, dalam derajat paha (0 = mati)
-
-		local function X(a) return CFrame.Angles(math.rad(a), 0, 0) end
-		local function Y(a) return CFrame.Angles(0, math.rad(a), 0) end
-		local function Z(a) return CFrame.Angles(0, 0, math.rad(a)) end
-
-		-- rapat = kedua tangan didekatkan, putar = telapak tangan menengadah
-		local function buatPose(p)
-			return {
-				Root = X(p.root), Waist = X(p.waist), Neck = X(p.neck),
-				RightShoulder = Z(p.rapat) * X(p.bahu), LeftShoulder = Z(-p.rapat) * X(p.bahu),
-				RightElbow = X(p.siku) * Y(-p.putar), LeftElbow = X(p.siku) * Y(p.putar),
-				RightWrist = X(p.tangan) * Y(-p.putar), LeftWrist = X(p.tangan) * Y(p.putar),
-				RightHip = X(p.paha), LeftHip = X(p.paha),
-				RightKnee = X(p.lutut), LeftKnee = X(p.lutut),
-				RightAnkle = CFrame.identity, LeftAnkle = CFrame.identity,
-			}
-		end
-
-		-- turun = seberapa rendah badan (makin besar, makin ke bawah)
-		local DUDUK = { turun = 0.226, sendi = buatPose({
-			root = 0, waist = -5, neck = -10, bahu = 25, rapat = 0, siku = 15,
-			tangan = 0, putar = 0, paha = 0, lutut = -90 }) }
-
-		-- dahi di lantai, kedua tangan lurus ke depan
-		local SUJUD = { turun = 0.25, sendi = buatPose({
-			root = -85, waist = -20, neck = 8, bahu = 165, rapat = 30, siku = 27,
-			tangan = 8, putar = 45, paha = 110, lutut = -115 }) }
-
-		-- kepala mendongak, tangan menengadah diangkat (memohon)
-		local MOHON = { turun = 0.25, sendi = buatPose({
-			root = -62, waist = -10, neck = 58, bahu = 135, rapat = 30, siku = 32,
-			tangan = 12, putar = 45, paha = 92, lutut = -115 }) }
-		local function buatData(char)
-			local humanoid = char:FindFirstChildOfClass("Humanoid")
-			local root = char:FindFirstChild("HumanoidRootPart")
-			if not (humanoid and root) then return nil end
-
-			local sendi = {}
-			for _, obj in char:GetDescendants() do
-				if (obj:IsA("Motor6D") or obj:IsA("AnimationConstraint")) and DUDUK.sendi[obj.Name] then
-					sendi[obj.Name] = obj
-				end
+		local function muatEmote(humanoid, id, masih)
+			local function siap(t) -- animasi yang ditolak Roblox panjangnya tetap 0
+				local batas = os.clock() + 3
+				while t.Length <= 0 and os.clock() < batas and masih() do task.wait() end
+				return t.Length > 0 and masih()
+			end
+			local function pasang(t)
+				t.Priority = Enum.AnimationPriority.Action4
+				t.Looped = true
+				if not t.IsPlaying then t:Play(0.25) end
+				if siap(t) then return t end
+				t:Stop(0)
 			end
 
-			return {
-				humanoid = humanoid, root = root, sendi = sendi,
-				pose = table.clone(DUDUK.sendi), turun = DUDUK.turun,
-				bobot = 0, waktu = 0, gerak = 0, langkah = 0,
-			}
-		end
-		local function hapus(d)
-			for _, obj in d.sendi do
-				obj.Transform = CFrame.identity
-			end
-		end
-		local function jalankan(d, dt)
-				d.waktu += dt
-
-				-- urutan: berlutut -> sujud -> naik turun sambil memohon
-				local ayun = 0
-				if d.waktu > 2.4 then
-					ayun = (1 - math.cos((d.waktu - 2.4) / LAMA_AYUNAN * 2 * math.pi)) / 2
-				end
-
-				local halus = 1 - math.exp(-5 * dt)
-				local tinggi = d.humanoid.HipHeight + d.root.Size.Y / 2
-				local turun = d.waktu < 0.9 and DUDUK.turun or SUJUD.turun
-				d.turun += (turun - d.turun) * halus
-
-				local getar = X(math.sin(d.waktu * 24) * GEMETAR * ayun)
-
-				-- maju mundur: badan berporos di lutut, mulai setelah sujud
-				local goyang = 0
-				if d.waktu > 2.4 then
-					local mulai = math.min(1, (d.waktu - 2.4) / 0.6)
-					goyang = math.sin((d.waktu - 2.4) / LAMA_MAJU_MUNDUR * 2 * math.pi) * mulai
-				end
-				-- merangkak saat karakter bergerak
-				local kecepatan = d.root.AssemblyLinearVelocity
-				local laju = Vector3.new(kecepatan.X, 0, kecepatan.Z).Magnitude
-				d.gerak += (math.clamp(laju / 4, 0, 1) - d.gerak) * halus
-				d.langkah += dt * laju * 1.5
-				local rangkak = math.sin(d.langkah) * d.gerak
-				goyang *= 1 - d.gerak -- goyang maju mundur berhenti selagi merangkak
-
-				local geser = goyang * JARAK_GOYANG -- positif = maju
-				local paha0 = math.rad(25 + 5 * ayun) -- kemiringan paha sebelum digoyang
-				local paha1 = paha0 - math.rad(geser)
-				local panjangPaha = 0.82 * tinggi / 3
-				local naik = panjangPaha * (math.cos(paha1) - math.cos(paha0))
-				local maju = panjangPaha * (math.sin(paha1) - math.sin(paha0)) -- minus = ke depan
-
-				for nama, obj in d.sendi do
-					local tujuan = DUDUK.sendi[nama]
-					if d.waktu >= 0.9 then
-						tujuan = SUJUD.sendi[nama]:Lerp(MOHON.sendi[nama], ayun)
-					end
-					d.pose[nama] = d.pose[nama]:Lerp(tujuan, halus)
-
-					local hasil = d.pose[nama]
-					if nama == "Root" then
-						hasil = CFrame.new(0, -d.turun * tinggi + naik, maju) * hasil
-					elseif string.find(nama, "Hip") then
-						hasil *= X(-geser)
-					elseif string.find(nama, "Knee") then
-						hasil *= X(geser)
-					elseif string.find(nama, "Shoulder") then
-						hasil *= X(math.max(0, -goyang) * JARAK_GOYANG / 4) -- tangan tidak tembus lantai
-					elseif string.find(nama, "Wrist") then
-						hasil *= getar
-					end
-
-					-- lutut dan tangan bergantian secara menyilang
-					local sisi = string.find(nama, "Right") and 1 or -1
-					if string.find(nama, "Hip") then
-						hasil *= X(sisi * rangkak * 14)
-					elseif string.find(nama, "Knee") then
-						hasil *= X(-sisi * rangkak * 14)
-					elseif string.find(nama, "Shoulder") then
-						hasil *= X(math.max(0, -sisi * rangkak) * 12)
-					end
-
-					obj.Transform = obj.Transform:Lerp(hasil, d.bobot)
-				end
-		end
-		return { buat = buatData, hapus = hapus, jalankan = jalankan, halus = 5 }
-		end)()
-
-		local function hentikan(nama)
-			local x = jalan[nama]
-			if x then
-				jalan[nama] = nil
-				pcall(GERAK[nama].hapus, x.d)
-			end
-		end
-
-		sambung(RunService.PreSimulation, function(dt)
-			for nama, x in pairs(jalan) do
-				local d = x.d
-				local nyala = dipakai[nama] and x.char.Parent and d.humanoid.Health > 0
-				d.bobot += ((nyala and 1 or 0) - d.bobot) * (1 - math.exp(-GERAK[nama].halus * dt))
-				if not x.char.Parent or (not nyala and d.bobot < 0.01) then
-					hentikan(nama)
-				else
-					GERAK[nama].jalankan(d, dt)
+			local ok, obj = pcall(function() return game:GetObjects(url(id))[1] end)
+			if not masih() then return nil end
+			if ok and obj then
+				local anim = obj:IsA("Animation") and obj or obj:FindFirstChildWhichIsA("Animation", true)
+				local animator = humanoid:FindFirstChildOfClass("Animator")
+				if anim and animator then
+					local berhasil, t = pcall(function() return pasang(animator:LoadAnimation(anim)) end)
+					if berhasil and t then return t end
 				end
 			end
-		end)
+			if not masih() then return nil end
+			local berhasil, t = pcall(function() -- cara cadangan
+				humanoid:FindFirstChildOfClass("HumanoidDescription"):AddEmote("BY1G_" .. id, id)
+				local main, tk = humanoid:PlayEmoteAndGetAnimTrackById(id)
+				return main and tk and pasang(tk) or nil
+			end)
+			return berhasil and t or nil
+		end
 
 		local function lepasTool(nama)
+			local x = jalan[nama]
+			jalan[nama] = nil
 			dipakai[nama] = false
+			if x and x.track then pcall(function() x.track:Stop(0.25) end) end
 			if nama == "Sujud" and lamaSujud then
 				local h = lamaSujud[1]
 				if h.Parent then h.WalkSpeed, h.JumpPower, h.JumpHeight = lamaSujud[2], lamaSujud[3], lamaSujud[4] end
@@ -16764,19 +16576,86 @@ end
 
 		local function pakaiTool(nama)
 			local char, hum = karakterSiap()
-			if not hum or hum.Health <= 0 then return end
-			if nama == "Sujud" and hum.RigType ~= Enum.HumanoidRigType.R15 then notif("Sujud cuma bisa di R15") return end
+			if not hum then return end
+			local r6 = hum.RigType ~= Enum.HumanoidRigType.R15
+			if r6 and nama ~= "Garuk" then notif(nama .. " cuma bisa di R15") return end
 			lepasTool(nama)
-			hentikan(nama)
-			local d = GERAK[nama].buat(char)
-			if not d then notif("Karakter belum siap") return end
-			jalan[nama] = { char = char, d = d }
+			local x = { char = char, humanoid = hum }
+			jalan[nama] = x
 			dipakai[nama] = true
 			if nama == "Sujud" then
 				lamaSujud = { hum, hum.WalkSpeed, hum.JumpPower, hum.JumpHeight }
-				hum.WalkSpeed, hum.JumpPower, hum.JumpHeight = 6, 0, 0 -- bisa merangkak, tidak bisa lompat
+				hum.WalkSpeed, hum.JumpPower, hum.JumpHeight = 0, 0, 0 -- diam di tempat selagi sujud
 			end
+
+			if r6 then
+				local t = muatAnim(hum, ANIM_GARUK_R6, Enum.AnimationPriority.Action4)
+				if not t then
+					notif("Animasi Garuk gagal dimuat")
+					lepasTool(nama)
+					return
+				end
+				t.Looped = true
+				x.track, x.r6, x.mulai, x.ganti = t, true, os.clock(), 0
+				return
+			end
+
+			task.spawn(function()
+				local function masih() return jalan[nama] == x end
+				-- emote yang dipilih dulu, kalau gagal coba yang lain
+				local urutan = {}
+				for _, o in ipairs(PILIHAN_EMOTE[nama]) do
+					if o[2] == idDipilih[nama] then
+						table.insert(urutan, 1, o)
+					else
+						table.insert(urutan, o)
+					end
+				end
+				for _, o in ipairs(urutan) do
+					local t = muatEmote(hum, o[2], masih)
+					if not masih() then
+						if t then t:Stop(0) end
+						return
+					end
+					if t then
+						x.track = t
+						if o[2] ~= idDipilih[nama] then notif("Emote pilihan gagal, pakai: " .. o[1]) end
+						return
+					end
+				end
+				notif("Emote " .. nama .. " gagal dimuat")
+				lepasTool(nama)
+				catTroll()
+			end)
 		end
+
+		sambung(RunService.Heartbeat, function()
+			for nama, x in pairs(jalan) do
+				if not x.char.Parent or x.humanoid.Health <= 0 then
+					lepasTool(nama)
+					catTroll()
+				elseif x.r6 then
+					-- ritme: garuk, jeda sebentar, garuk lagi (cuma lengan, jadi tetap bisa sambil jalan)
+					local kini = os.clock()
+					if kini >= x.ganti then
+						x.ganti = kini + KOCOK_R6
+						if x.track.IsPlaying or (kini - x.mulai) % 1.75 > 1.4 then
+							x.track:Stop(KOCOK_R6)
+						else
+							x.track:Play(KOCOK_R6, ANGKAT_R6)
+						end
+					end
+				elseif x.track then
+					-- jalan / terbang = emote dijeda biar kaki tidak meluncur
+					local diam = x.humanoid.MoveDirection.Magnitude < 0.1 and not aktif.fly
+					if diam and not x.track.IsPlaying then
+						x.track:Play(0.25)
+					elseif not diam and x.track.IsPlaying then
+						x.track:Stop(0.2)
+					end
+				end
+			end
+		end)
 
 		local function buatTool(nama)
 			local tas = player:FindFirstChildOfClass("Backpack")
@@ -16814,7 +16693,7 @@ end
 		end
 
 		local function bersihTools()
-			for nama in pairs(EMOTE_TOOL) do buangTool(nama) hentikan(nama) end
+			for nama in pairs(EMOTE_TOOL) do buangTool(nama) end
 		end
 
 		sambung(player.CharacterAdded, function() -- tool yang dimiliki dibalikin setelah respawn
@@ -16885,8 +16764,8 @@ end
 			{ "Freeze", "VISUAL", "Es & salju cuma di layar kamu." },
 			{ "Giant", "VISUAL", "Ukuran cuma berubah di layar kamu." },
 			{ "Bonk", "VISUAL", "Pukulan baseball & bintang pusing." },
-			{ "Garuk", "VISUAL", "Tool garuk. Cuma di layar kamu." },
-			{ "Sujud", "VISUAL", "Tool sujud R15. Cuma di layar kamu." },
+			{ "Garuk", "SERVER", "Tool garuk R6 & R15. Orang lain bisa liat." },
+			{ "Sujud", "SERVER", "Tool sujud R15. Orang lain bisa liat." },
 		}
 		local sub, subTombol, subAktif = {}, {}, 1
 		tepi(kotak(isi.troll, 12, 0, 112, 282, KARTU, 14), TEPI, 1)
@@ -17026,8 +16905,16 @@ end
 
 		for i, nama in ipairs({ "Garuk", "Sujud" }) do
 			local induk = sub[5 + i]
-			status(induk, function() return dipakai[nama] end, nama .. " lagi dipakai",
-				"Ambil tool-nya, lalu pegang dari tas")
+			local k = kotak(induk, 14, 4, 298, 94, DALAM, 12)
+			local t = tulisan(k, "", 0, 0, 298, 94, 14, TEKS, Enum.Font.GothamBlack, TENGAH)
+			table.insert(segarkan, function()
+				t.Text = dipakai[nama] and (nama .. " lagi dipakai") or "Ambil tool-nya, lalu pegang dari tas"
+			end)
+			label(induk, 104, nama == "Garuk" and "Pilih emote (R15, R6 otomatis)" or "Pilih emote (R15)")
+			deretPilih(induk, 120, PILIHAN_EMOTE[nama], function() return idDipilih[nama] end, function(id)
+				idDipilih[nama] = id
+				if dipakai[nama] then pakaiTool(nama) end
+			end)
 			local b = tombol(induk, 14, 164, 298, 40, "", MATI, 12)
 			b.Activated:Connect(function()
 				if punya[nama] then buangTool(nama) else ambilTool(nama) end
