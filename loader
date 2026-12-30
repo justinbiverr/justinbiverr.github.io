@@ -16507,22 +16507,15 @@ end
 
 		------------------------------------------------ TOOLS: GARUK & SUJUD (emote Marketplace, orang lain bisa liat)
 		local EMOTE_TOOL = { Garuk = true, Sujud = true }
-		-- ganti / tambah emote di sini: { "Nama tombol", ID dari link roblox.com/catalog/ID/... }
-		-- yang paling atas dipakai pertama
-		local PILIHAN_EMOTE = {
-			Garuk = {
-				{ "Gatal", 72042024 },
-			},
-			Sujud = {
-				{ "Dogeza", 140047944678027 },
-				{ "Minta maaf", 96412032904736 },
-			},
+		-- satu tool satu emote. Ganti di sini (ID dari link roblox.com/catalog/ID/...)
+		local EMOTE_ID = {
+			Garuk = 133755316797250, -- Head Scratch
+			Sujud = 140047944678027, -- Dogeza
 		}
 		local punya, dipakai, alat = {}, {}, {}
-		local idDipilih = { Garuk = PILIHAN_EMOTE.Garuk[1][2], Sujud = PILIHAN_EMOTE.Sujud[1][2] }
 		local jalan = {} -- [nama] = { char, humanoid, track }
 		-- R6 tidak punya emote Marketplace: pakai animasi lengan bawaan Roblox yang dinyalakan-matikan cepat
-		local ANIM_GARUK_R6 = 698251653 -- animasi pegang tool R6
+		local ANIM_GARUK_R6 = 182393478 -- animasi pegang tool R6
 		local KOCOK_R6 = 0.11   -- detik tiap naik / turun (kecil = makin cepat)
 		local ANGKAT_R6 = 0.5   -- seberapa tinggi lengan diangkat (0 - 1)
 		local lamaSujud
@@ -16600,26 +16593,14 @@ end
 
 			task.spawn(function()
 				local function masih() return jalan[nama] == x end
-				-- emote yang dipilih dulu, kalau gagal coba yang lain
-				local urutan = {}
-				for _, o in ipairs(PILIHAN_EMOTE[nama]) do
-					if o[2] == idDipilih[nama] then
-						table.insert(urutan, 1, o)
-					else
-						table.insert(urutan, o)
-					end
+				local t = muatEmote(hum, EMOTE_ID[nama], masih)
+				if not masih() then
+					if t then t:Stop(0) end
+					return
 				end
-				for _, o in ipairs(urutan) do
-					local t = muatEmote(hum, o[2], masih)
-					if not masih() then
-						if t then t:Stop(0) end
-						return
-					end
-					if t then
-						x.track = t
-						if o[2] ~= idDipilih[nama] then notif("Emote pilihan gagal, pakai: " .. o[1]) end
-						return
-					end
+				if t then
+					x.track = t
+					return
 				end
 				notif("Emote " .. nama .. " gagal dimuat")
 				lepasTool(nama)
@@ -16903,16 +16884,8 @@ end
 
 		for i, nama in ipairs({ "Garuk", "Sujud" }) do
 			local induk = sub[5 + i]
-			local k = kotak(induk, 14, 4, 298, 94, DALAM, 12)
-			local t = tulisan(k, "", 0, 0, 298, 94, 14, TEKS, Enum.Font.GothamBlack, TENGAH)
-			table.insert(segarkan, function()
-				t.Text = dipakai[nama] and (nama .. " lagi dipakai") or "Ambil tool-nya, lalu pegang dari tas"
-			end)
-			label(induk, 104, nama == "Garuk" and "Pilih emote (R15, R6 otomatis)" or "Pilih emote (R15)")
-			deretPilih(induk, 120, PILIHAN_EMOTE[nama], function() return idDipilih[nama] end, function(id)
-				idDipilih[nama] = id
-				if dipakai[nama] then pakaiTool(nama) end
-			end)
+			status(induk, function() return dipakai[nama] end, nama .. " lagi dipakai",
+				"Ambil tool-nya, lalu pegang dari tas")
 			local b = tombol(induk, 14, 164, 298, 40, "", MATI, 12)
 			b.Activated:Connect(function()
 				if punya[nama] then buangTool(nama) else ambilTool(nama) end
